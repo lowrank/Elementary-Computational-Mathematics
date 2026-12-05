@@ -16,8 +16,6 @@
 
 % \usepackage[cam,a3,center,pdftex]{crop}
 
-\usepackage{marginnote}
-\usepackage{tabularx}
 \usepackage{fontspec}
 \setmainfont[ Path = font/, 
 UprightFont = *-Regular,
@@ -33,30 +31,17 @@ UprightFont = *-Regular,
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \usepackage{graphicx}
 \graphicspath{{./Figures/}}
-\usepackage{subfigure}
-\usepackage{lipsum}
 \usepackage{titling}
-\usepackage{lettrine}
-\usepackage{GoudyIn}
-\renewcommand{\LettrineFontHook}{\color{Mahogany!70!black}\GoudyInfamily{}}
-% \LettrineTextFont{\itshape}
-\setcounter{DefaultLines}{3}%
 
 % \usepackage[Conny]{fncychap}
 % \usepackage[Rejne]{fncychap}
 \usepackage[Lenny]{fncychap}
-\usepackage{framed}
 \usepackage{latexsym}
 \usepackage{xfrac}
-\usepackage{romannum}
 \usepackage{amssymb}
-\usepackage{textcomp} 
 \usepackage{marvosym} 
-\usepackage{pifont}
-\usepackage{extarrows}% http://ctan.org/pkg/extarrows
 % include setspace package
 \usepackage{setspace}
-\usepackage{wrapfig}
 % include ams math package
 \usepackage{amsmath}
 
@@ -64,17 +49,19 @@ UprightFont = *-Regular,
 \usepackage{mathrsfs,amsfonts}
 
 % include ams theorem package
-\usepackage{amsthm,amsxtra}
-% include the showkeys package
-%\usepackage{showkeys}
-\usepackage[final]{showkeys}
-
-% include the stmaryrd package
-% that contains many math symbols
-\usepackage{stmaryrd}
+\usepackage{amsthm}
+% Review mode: corrections from the review are printed in magenta (\corr, corrblock).
+% Set \reviewmodefalse for a clean copy. (showkeys was removed: loaded before hyperref,
+% it never printed the label keys.)
+% Review finished (round 33): the highlight is off. Set \reviewmodetrue to show the corrections again.
+\newif\ifreviewmode
+\reviewmodefalse
+% Repository of the sample codes and test cases (first sentence of every "Computational Part").
+% Put the URL between the braces, e.g. \newcommand{\coderepo}{https://github.com/user/repo};
+% while it is empty, the sentence is printed without a link.
+\newcommand{\coderepo}{}
 
 \usepackage[makeroom]{cancel}
-\usepackage{imakeidx}
 \usepackage[dvipsnames]{xcolor}
 \usepackage{tcolorbox}
 
@@ -96,24 +83,22 @@ UprightFont = *-Regular,
 % \usepackage{algpseudocode}
 \usepackage{mathtools}
 \usepackage{booktabs}
-\usepackage{multirow}
-\usepackage{extarrows}
-\usepackage{mdframed}
-\mdfsetup{skipabove=1em,skipbelow=1em}
 %%%%%%%%%%%%% tikz
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
-\usepackage{tikz-cd}
 \usetikzlibrary{arrows, arrows.meta, decorations.markings, positioning}
 \usepackage{tikz}
 %%%%%%%%%%%%%
 % code
-\usepackage{minted}
+% minted is currently unused and makes the build fail unless LaTeX is run with -shell-escape
+% (both run.sh and the GitHub workflow call it without). Re-enable together with -shell-escape
+% once code listings are added.
+% \usepackage{minted}
 
 
 % include hyperref package
 % \ifPDF
-\usepackage[debug,colorlinks=true, 
+\usepackage[colorlinks=true, 
 linkcolor=blue, bookmarksopen=false,
 plainpages=false,pdfpagelabels]{hyperref}
 % \else
@@ -122,11 +107,6 @@ plainpages=false,pdfpagelabels]{hyperref}
 
 % use pdf version 1.6
 % \pdfminorversion=6
-
-\usepackage[openbib]{currvita}
-
-% To define headers and footers
-\usepackage{fancyhdr}
 
 \usepackage[affil-it]{authblk}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -145,7 +125,7 @@ plainpages=false,pdfpagelabels]{hyperref}
 \newtheorem{definition}[theorem]{\color{BrickRed}Definition}
 \newtheorem{corollary}[theorem]{\color{teal}Corollary}
 \newtheorem{proposition}[theorem]{\color{teal}Proposition}
-\newtheorem{question}[theorem]{\color{Periwinkle}Definition}
+\newtheorem{question}[theorem]{\color{Periwinkle}Question}
 \newtheorem{problem}[theorem]{\coffee\color{Violet}Problem}
 \newtheorem{hardproblem}[theorem]{\coffee\color{Violet}Problem}
 \newtheorem{easyproblem}[theorem]{\hotspring\color{Violet}Problem}
@@ -307,6 +287,21 @@ plainpages=false,pdfpagelabels]{hyperref}
 \colorlet{gray}{gray!70}
 
 %%%%%%%%%%%%%%%%%%%%%%
+% Review highlighting: corrections and additions are shown in magenta.
+% \corr{...} for inline text or math, \begin{corrblock}...\end{corrblock} for whole
+% paragraphs, displays or theorem/proof environments.
+% Magenta only in review mode (\reviewmodetrue near the top of the preamble).
+\ifreviewmode\newcommand{\corrcolor}{\color{magenta}}\else\newcommand{\corrcolor}{}\fi
+\newcommand{\corr}[1]{{\corrcolor #1}}
+\newenvironment{corrblock}{\corrcolor}{}
+% Running heads are uppercased, which turns \color{magenta} into \color{MAGENTA}.
+\ifreviewmode\colorlet{MAGENTA}{magenta}\fi
+% First sentence of every "Computational Part"; the URL is set by \coderepo near the top.
+\newcommand{\samplecodes}{The sample codes and test cases are available on GitHub%
+  \if\relax\detokenize\expandafter{\coderepo}\relax\else\ at \expandafter\url\expandafter{\coderepo}\fi.}
+%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%
 % setup page layout
 %%%%%%%%%%%%%%%%%%%%%%
 % pt - points (about 1/72 inch)
@@ -329,12 +324,8 @@ plainpages=false,pdfpagelabels]{hyperref}
 
 \setlength{\parindent}{0mm}
 \setlength{\parskip}{1mm}
-
-\newenvironment{keywords}
-{\noindent{\bf Key words.}\small}{\par\vspace{1ex}}
-\newenvironment{AMS}
-{\noindent{\bf AMS subject classifications 2000.}\small}{\par}
-\newenvironment{PACS}{\noindent{\bf PACS number(s):}\small}{\par}
+% Extra stretch used only for paragraphs that cannot be broken otherwise (avoids overfull lines).
+\setlength{\emergencystretch}{1.5em}
 
 \newcommand{\subtitle}[1]{%
   \posttitle{%
@@ -345,15 +336,6 @@ plainpages=false,pdfpagelabels]{hyperref}
 
 
 
-\makeatletter
-\newcommand{\chapterauthor}[1]{%
-	{\parindent0pt\vspace*{-25pt}%
-		\linespread{1.1}\large\scshape#1%
-		\par\nobreak\vspace*{35pt}}
-	\@afterheading%
-}
-
-\makeatother
 
 \setstretch{1.05}
 
@@ -363,10 +345,8 @@ plainpages=false,pdfpagelabels]{hyperref}
 \includegraphics[scale=0.6]{Figures/mountain.png}}
 \date{}
 \affil{\vspace{1cm}Department of Mathematics and Statistics,\\Auburn University}
-\makeindex
 % \date{\today}
 
-\makeindex
 \begin{document}
 \maketitle
 \frontmatter
@@ -382,13 +362,14 @@ plainpages=false,pdfpagelabels]{hyperref}
 \include{chap5}
 \include{chap6}
 \include{chap7}
-\part{Foundations}
 \include{chap8}
+\part{\texorpdfstring{\corr{Advances}}{Advances}}
 \include{chap9}
 \include{chap10}
 \include{chap11}
 \part{Topics}
-\include{topic}
+\include{chap12}
+\include{chap13}
 \part{Miscellany}
 \include{lean}
 \part{Solutions to Exercises}

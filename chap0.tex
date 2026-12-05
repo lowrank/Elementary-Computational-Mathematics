@@ -13,7 +13,7 @@ where $e$ is an integer exponent and $d_1=1$, the other binary digits $d_i\in \{
 $$0.d_1 d_2 d_3\dots =  \frac{d_1}{2} + \frac{d_2}{2^2} + \frac{d_3}{2^3} + \cdots.$$
 
 \begin{remark}
-    To guarantee the uniqueness of the above representation, we need a further assumption that there exists an infinite subset $S\subset \bbN$ that $d_j\neq 1$ for $j\in S$. For example, under binary representation
+    To guarantee the uniqueness of the above representation, we need a further assumption that there exists an infinite subset $S\subset \bbN$ such that $d_j\neq 1$ for $j\in S$. For example, under binary representation
     $$0.111\dots = (0.1)\times 2^1,$$
     then we will take the latter representation.
 \end{remark}
@@ -23,21 +23,28 @@ $$0.d_1 d_2 d_3\dots =  \frac{d_1}{2} + \frac{d_2}{2^2} + \frac{d_3}{2^3} + \cdo
 
 The floating point numbers generally refer to a set of real numbers with \emph{finite} mantissa length. More precisely, we consider the set of real numbers $\mathbb{F} = \mathbb{F}(t, e_{\min}, e_{\max})\subset \bbR$ that
 $$\mathbb{F} := \{x\in \bbR\mid x = \pm (0.d_1 d_2 d_3\dots d_{t-1} d_t) \times 2^e, d_1 =1,  e_{\min}\le e\le e_{\max}\}\cup \{0\}.$$
-It can be seen that there are only finite numbers in $\mathbb{F}$ with the smallest positive element $x_{\min} = 2^{e_{\min}-1}$ and the largest element $x_{\max} = ( 1- 2^{-t} )\times 2^{e_{\max} }$. Therefore $$\mathbb{F}\subset \overline{\mathbb{F}}:= \{ x\in \bbR\mid x_{\min} \le |x| \le x_{\max}\}\cup \{ 0\}.$$
+It can be seen that there are only finitely many numbers in $\mathbb{F}$ with the smallest positive element $x_{\min} = 2^{e_{\min}-1}$ and the largest element $x_{\max} = ( 1- 2^{-t} )\times 2^{e_{\max} }$. Therefore $$\mathbb{F}\subset \overline{\mathbb{F}}:= \{ x\in \bbR\mid x_{\min} \le |x| \le x_{\max}\}\cup \{ 0\}.$$
 
 \begin{remark}
-    The elements in $\mathbb{F}$ are called normalized. If we allow $d_1 = 0$ in the definition of $\mathbb{F}$, then the numbers in the set are called denormalized.
+    The elements in $\mathbb{F}$ are called normalized. If we allow $d_1 = 0$ in the definition of $\mathbb{F}$, then the numbers in the set are called denormalized (\emph{subnormal} in IEEE 754-2008 and later).
+    \begin{corrblock}
+    Only the nonzero numbers $(0.0d_2\dots d_t)\times 2^{e_{\min}}$ are new. Indeed, if $d_1 = 0$ and $e > e_{\min}$, we can shift the digits and decrease $e$, then the number either lies in $\mathbb{F}$ or has the exponent $e = e_{\min}$. The new numbers are
+    \begin{equation*}
+        j\times 2^{e_{\min}-t},\quad 1\le j < 2^{t-1},
+    \end{equation*}
+    which fill the gap $(0, x_{\min})$ with the same distance $2^{e_{\min}-t}$ as on $[2^{e_{\min}-1}, 2^{e_{\min}})$. This is called \emph{gradual underflow}. Rounding to them has absolute error at most $2^{e_{\min}-t-1}$, but the relative error bound $\mathrm{u}$ in Theorem~\ref{Thm: 1-Rou-err} below does not hold on $(0, x_{\min})$.
+    \end{corrblock}
 \end{remark}
 
-\begin{theorem}[Distribution of floating numbers]
+\begin{theorem}[Distribution of floating point numbers]
 \label{Thm: 1-Dis-flo-num}
-    For any $e_{\min} \le e\le e_{\max}$, the distribution of the floating point number system $\mathbb{F}$ on interval $[2^{e-1}, 2^e]$ is equidistant with distances of length $2^{e-t}$.
+    For any $e_{\min} \le e\le e_{\max}$, the distribution of the floating point number system $\mathbb{F}$ on the interval $[2^{e-1}, 2^e]$ is equidistant with distances of length $2^{e-t}$.
 \end{theorem}
 
 \begin{proof}
-    For any  $x \in \mathbb{F}\cap [2^{e-1}, 2^e]$ it can be represented by 
+    For any  $x \in \mathbb{F}\cap [2^{e-1}, 2^e\corr{)}$ it can be represented by
     $$x = (0.d_1d_2\dots d_t)\times 2^{e}$$
-    where $d_1 = 1$. The mantissa is equidistantly distributed with distance $2^{-t}$, therefore the floating point numbers are equidistantly distributed with distances of length $2^{e-t}$. 
+    where $d_1 = 1$. The mantissa is equidistantly distributed with distance $2^{-t}$, therefore the floating point numbers are equidistantly distributed with distances of length $2^{e-t}$. \corr{The right endpoint $2^e = (0.1)\times 2^{e+1}$ belongs to $\mathbb{F}$ if $e < e_{\max}$, and its distance to the largest of these numbers, $(1 - 2^{-t})\times 2^e$, is again $2^{e-t}$.}
 \end{proof}
 
 To understand the approximation to real numbers by the floating point number system $\mathbb{F}$, it is important to consider the maximal relative distance between the numbers in $\overline{\mathbb{F}}$ and their respective closest element in $\mathbb{F}$, which is the following quantity:
@@ -57,12 +64,47 @@ The following holds:
 \end{proof}
 
 \begin{remark}
-On modern computers, the following two floating point number systems $$\mathbb{F}_{32}:= \mathbb{F}(24, -125, 128),\quad\mathbb{F}_{64}:= \mathbb{F}(53, -1021, 1024)$$ are supported, they are often called single precision and double precision, respectively.  
+\label{Rem: 1-IEEE-for}
+On modern computers, the following two floating point number systems $$\mathbb{F}_{32}:= \mathbb{F}(24, -125, 128),\quad\mathbb{F}_{64}:= \mathbb{F}(53, -1021, 1024)$$ are supported, they are often called single precision and double precision, respectively.
+\corr{They are called binary32 and binary64 in the IEEE standard for floating point arithmetic. The current revision IEEE 754-2019 of the standard was published by~\cite{ieee754-2019}, and it supersedes IEEE 754-2008.}
+\begin{corrblock}
+
+The standard writes a normalized number as $\pm(1.d_2\dots d_t)\times 2^{E}$ with $E_{\min}\le E\le E_{\max}$. Since
+\begin{equation*}
+    (1.d_2\dots d_t)\times 2^{E} = (0.1d_2\dots d_t)\times 2^{E+1},
+\end{equation*}
+we have $e_{\min} = E_{\min}+1$ and $e_{\max} = E_{\max}+1$ in our notation. For example, binary64 has $E_{\min} = -1022$ and $E_{\max} = 1023$. The following table also lists the half and quadruple precision formats of IEEE 754-2019 and the low precision formats used on GPUs and other accelerators for machine learning.
+\begin{center}
+\small
+\begin{tabular}{lrrrcc}
+\toprule
+format & $t$ & $e_{\min}$ & $e_{\max}$ & $\mathrm{u} = 2^{-t}$ & $x_{\max}$\\
+\midrule
+binary16 (half) & $11$ & $-13$ & $16$ & $4.9\times 10^{-4}$ & $65504$\\
+binary32 (single) & $24$ & $-125$ & $128$ & $6.0\times 10^{-8}$ & $3.4\times 10^{38}$\\
+binary64 (double) & $53$ & $-1021$ & $1024$ & $1.1\times 10^{-16}$ & $1.8\times 10^{308}$\\
+binary128 (quadruple) & $113$ & $-16381$ & $16384$ & $9.6\times 10^{-35}$ & $1.2\times 10^{4932}$\\
+bfloat16 & $8$ & $-125$ & $128$ & $3.9\times 10^{-3}$ & $3.4\times 10^{38}$\\
+FP8 E5M2 & $3$ & $-13$ & $16$ & $1.25\times 10^{-1}$ & $57344$\\
+FP8 E4M3 & $4$ & $-5$ & $9$ & $6.25\times 10^{-2}$ & $448$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The format binary128 is mostly implemented in software. The format bfloat16 has the same exponent range as binary32, but only $t = 8$.
+
+The two 8-bit formats are defined in the OCP 8-bit floating point specification by~\cite{ocp2023ofp8}. The format E5M2 has $5$ exponent bits and $2$ stored mantissa bits, and E4M3 has $4$ exponent bits and $3$ stored mantissa bits. Note that E4M3 is not exactly of the form $\mathbb{F}(t, e_{\min}, e_{\max})$, because the bit pattern of $(1-2^{-4})\times 2^{9} = 480$ encodes NaN. Therefore its largest number is
+\begin{equation*}
+    x_{\max} = (1-2^{-3})\times 2^{9} = 448.
+\end{equation*}
+Besides the numbers of $\mathbb{F}$, these formats also contain the subnormal numbers, a signed zero $-0$, NaN (not a number) and $\pm\infty$ (except E4M3).
+
+The error bounds in Section~\ref{Sec: 1-Ari-Ope} require $n\mathrm{u} < 1$. In binary16, this fails already for $n\ge 2^{11}$, therefore low precision computations usually accumulate sums in a higher precision, which is called \emph{mixed precision}.
+\end{corrblock}
 \end{remark}
 
 \section{Rounding}
 \label{Sec: 1-Rou}
-The rounding operation $\textsc{fl}$ is to map any real numbers of $\overline{\mathbb{F}}$ into the floating point number system $\mathbb{F}$ with the smallest error. Such rounding operation can be written out explicitly, let $ = \pm (0.d_1 d_2\dots d_t d_{t+1}\dots )\times 2^e$, then
+The rounding operation $\textsc{fl}$ is to map any real number of $\overline{\mathbb{F}}$ into the floating point number system $\mathbb{F}$ with the smallest error. Such a rounding operation can be written out explicitly, let $x = \pm (0.d_1 d_2\dots d_t d_{t+1}\dots )\times 2^e$, then
 
 \begin{equation*}
     \textsc{fl}(x) =\begin{cases}
@@ -99,13 +141,24 @@ It is clear that rounding $\textsc{fl}$ is monotone and idempotent, which means
     For any $x\in\overline{\mathbb{F}}$, $\textsc{fl}(x) = x(1+\delta)$ with $|\delta|\le \mathrm{u}$.
 \end{corollary}
 
+\begin{corrblock}
+\begin{remark}[Ties]
+\label{Rem: 1-Tie}
+    If $x$ lies exactly halfway between two neighbouring elements of $\mathbb{F}$, that is, $d_{t+1} = 1$ and $d_j = 0$ for all $j > t+1$, then the rule above rounds $x$ away from zero. This rule is called roundTiesToAway in IEEE 754.
+
+    The default rounding of IEEE 754 is \emph{round to nearest, ties to even}. It agrees with $\textsc{fl}$ except in a tie, where we choose the neighbour with the last digit $d_t = 0$. For example, let $t = 3$ and $x = (0.1001)_2 = \frac{9}{16}$. The rule above rounds $x$ to $(0.101)_2 = \frac{5}{8}$, while ties to even rounds $x$ to $(0.100)_2 = \frac{1}{2}$. Rounding ties to even avoids the systematic drift of always rounding ties up in magnitude.
+
+    In a tie, both neighbours have the same distance $2^{e-t-1}$ to $x$, so either rule returns a nearest element of $\mathbb{F}$. Therefore Theorem~\ref{Thm: 1-Rou-err}, Corollary~\ref{Cor: 1-Rel-err}, and the monotonicity and idempotence of $\textsc{fl}$ hold for both rules. IEEE 754 also provides the directed roundings toward $0$, $+\infty$ and $-\infty$, which are used, for example, in interval arithmetic.
+\end{remark}
+\end{corrblock}
+
 
 \setlength\fboxsep{2pt}
 \section{Arithmetic Operations}
 \label{Sec: 1-Ari-Ope}
 Let $\mathbb{F} = \mathbb{F}(t, e_{\min}, e_{\max})$ be a given floating point number system and we consider the basic binary operation $\circ\in \{ +, -, *, /\}$ on $\mathbb{F}$, to represent the outcome in $\mathbb{F}$, a straightforward realization is to define the binary operation $\boxed{\circ}$ as the following (for the case of division, we assume $y\neq 0$):
 $$x \,\boxed{\circ}\, y := \textsc{fl}(x\circ y),$$
-then for any $x, y\in\mathbb{F}$, if $x\circ y\in \overline{\mathbb{F}}$, then $x \,\boxed{\circ}\, y = (x\circ y)(1 + \delta)$ with $|\delta| \le \mathrm{u}$ from the Corollary~\ref{Cor: 1-Rel-err}.
+then for any $x, y\in\mathbb{F}$, if $x\circ y\in \overline{\mathbb{F}}$, then $x \,\boxed{\circ}\, y = (x\circ y)(1 + \delta)$ with $|\delta| \le \mathrm{u}$ from Corollary~\ref{Cor: 1-Rel-err}.
 
 \begin{remark}[Cancellation error]
 \label{Rem: 1-Can-err}
@@ -142,19 +195,19 @@ For complicated computations on modern computers, the errors from arithmetic ope
 \end{proof}
 
 
-Next, we consider the naive floating point product $P_n$ of $n$ real numbers $\{x_j\}_{j=1}^n \subset \bbR$ with assumption that $(2n-1)\textup{u} < 1$ by the following iteration
+Next, we consider the naive floating point product $P_n$ of $n$ real numbers $\{x_j\}_{j=1}^n \subset \bbR$ with the assumption that $(2n-1)\textup{u} < 1$ by the following iteration
 \begin{equation*}
     \begin{cases}
         P_k = \fl{x_1} & k=1,\\
         P_k = P_{k-1}~\boxed{\ast}~ \fl{x_k} & k\ge 2.
     \end{cases}
 \end{equation*}
-Let $\fl{x_k} = x_k(1 + \tau_k)$, then $|\tau_k|\le \textup{u}$. From the $n$-th iteration step $$P_n = P_{n-1}~\boxed{\ast}~ \fl{x_k} = \fl{\fl{P_{n-1}}\fl{x_n}} = \fl{P_{n-1}}\fl{x_n}(1 + \delta_n)$$ such that $|\delta_n|\le \textup{u}$, since $P_{n-1}\in \mathbb{F}$, $\fl{P_{n-1}} = P_{n-1}$, then 
+Let $\fl{x_k} = x_k(1 + \tau_k)$, then $|\tau_k|\le \textup{u}$. From the $n$-th iteration step $$P_n = P_{n-1}~\boxed{\ast}~ \fl{x_n} = \fl{\fl{P_{n-1}}\fl{x_n}} = \fl{P_{n-1}}\fl{x_n}(1 + \delta_n)$$ such that $|\delta_n|\le \textup{u}$, since $P_{n-1}\in \mathbb{F}$, $\fl{P_{n-1}} = P_{n-1}$, then 
 \begin{equation*}
     \begin{aligned}
-        P_n &= P_{n-1} \fl{x_n}(1 + \delta_n) = P_{n-2} \fl{x_{n-1}}(1 + \delta_{n-1}) (1 + \delta_k) = \cdots \\
+        P_n &= P_{n-1} \fl{x_n}(1 + \delta_n) = P_{n-2} \fl{x_{n-1}}\fl{x_n}(1 + \delta_{n-1}) (1 + \delta_n) = \cdots \\
         &=  \fl{x_1} \fl{x_2}\cdots \fl{x_n} \prod_{j=2}^n (1 + \delta_j) = \prod_{j=1}^n x_j (1 + \tau_j)  \prod_{j=2}^n (1 + \delta_j) \\
-        &\le  (1 + \eta_n) \prod_{j=1}^n x_j,
+        &=  (1 + \eta_n) \prod_{j=1}^n x_j,
     \end{aligned}
 \end{equation*}
 where $|\eta_n|\le \frac{(2n-1)\textup{u}}{1 - (2n-1)\textup{u}}$ by Lemma~\ref{Lem: 1-Acc}. 
@@ -175,55 +228,55 @@ we can carry out a similar analysis. Let $S^{\ast}_j = \sum_{k=1}^j x_k$ and  $\
         &= \Delta S_{j-1}(1 + \delta_j) - \delta_j S_{j}^{\ast} - x_j\tau_j(1+\delta_j),
     \end{aligned}
 \end{equation*}
-where $|\tau_j|, |\delta_j|\le \textup{u}$. Therefore
+where $|\tau_j|, |\delta_j|\le \textup{u}$. Since $|S_j^{\ast}|\le \sum_{k=1}^{j}|x_k|$, this gives the recursive bound
+\begin{equation*}
+    |\Delta S_j| \le (1 + \textup{u})|\Delta S_{j-1}| + \textup{u}\sum_{k=1}^{j}|x_k| + \textup{u}(1+\textup{u})|x_j|, \quad j\ge 2.
+\end{equation*}
+The first step only rounds the input: $S_1 = 0~\boxed{+}~\fl{x_1} = \fl{x_1}$ exactly, so $\delta_1 = 0$ and $|\Delta S_1| = |x_1\tau_1|\le \textup{u}|x_1|$. Unrolling the recursion down to $j = 1$ and bounding every partial sum by $\sum_{k=1}^{n}|x_k|$, we obtain
 \begin{equation*}
     \begin{aligned}
-        |\Delta S_n|&\le |\Delta S_{n-1}|(1 + \textup{u}) + \textup{u} \sum_{k=1}^n |x_k| + |x_n| \textup{u}(1 + \textup{u}) \\
-        &\le |\Delta S_{n-2}|(1 + \textup{u})^2 + \textup{u}(1+\textup{u})  \sum_{k=1}^j |x_k| + |x_j| \textup{u}(1 + \textup{u})^2 \\
-        &\quad +  \textup{u} \sum_{k=1}^{j-1} |x_k| + |x_{j-1}| \textup{u}(1 + \textup{u})\\
-        &\le  \cdots \\
-        &\le  \sum_{l=1}^{n} \left( \textup{u}(1 + \textup{u})^{l-1} 
- \sum_{k=1}^l |x_k| + |x_{l}|\text{u}(1 + \textup{u})^{l-1} \right) \\
-        & \le \sum_{l=1}^{n} \left( \textup{u}(1 + \textup{u})^{l-1} \sum_{k=1}^n |x_k|  \right) + \left(\sum_{l=1}^n |x_{l}|\right)\text{u}(1 + \textup{u})^{n-1}\\
-        &= \left(\sum_{l=1}^n |x_{l}|\right) ((1 + \textup{u})^n - 1).
-        \end{aligned}
+        |\Delta S_n| &\le (1+\textup{u})^{n-1}|\Delta S_1| + \sum_{j=2}^{n}(1+\textup{u})^{n-j}\left(\textup{u}\sum_{k=1}^{j}|x_k| + \textup{u}(1+\textup{u})|x_j|\right)\\
+        &\le \textup{u}\sum_{j=2}^{n}(1+\textup{u})^{n-j}\sum_{k=1}^{n}|x_k| + \textup{u}\left((1+\textup{u})^{n-1}|x_1| + \sum_{j=2}^{n}(1+\textup{u})^{n-j+1}|x_j|\right)\\
+        &\le \left((1+\textup{u})^{n-1} - 1\right)\sum_{k=1}^{n}|x_k| + \textup{u}(1+\textup{u})^{n-1}\sum_{k=1}^{n}|x_k|\\
+        &= \left((1 + \textup{u})^n - 1\right)\sum_{k=1}^{n} |x_k|,
+    \end{aligned}
 \end{equation*}
-Using the previous Lemma~\ref{Lem: 1-Acc} will provide an estimate of $ ((1 + \textup{u})^n - 1)$ as long as $n\textup{u} < 1$.
+where we used $\textup{u}\sum_{j=2}^{n}(1+\textup{u})^{n-j} = (1+\textup{u})^{n-1}-1$ and $(1+\textup{u})^{n-j+1}\le (1+\textup{u})^{n-1}$ for $j\ge 2$. Using the previous Lemma~\ref{Lem: 1-Acc} will provide an estimate of $ ((1 + \textup{u})^n - 1)$ as long as $n\textup{u} < 1$.
 
 \section{Exercises}
 \label{Sec: Exe-1}
-Assume $n\in \bbN$ and $n\textup{u} < 1$, let $\{x_j\}_{j=1}^n$ be a sequence of real numbers, $\textsc{fl}:\overline{\mathbb{F}}\mapsto \mathbb{F}$ is the rounding operation, $\textup{u}$ is the machine epsilon. In the following, we briefly discuss the rounding error for floating point summation (sum reduction). 
+Assume $n\in \bbN$ and $n\textup{u} < 1$, let $\{x_j\}_{j=1}^n$ be a sequence of real numbers, $\textsc{fl}:\overline{\mathbb{F}}\to \mathbb{F}$ is the rounding operation, $\textup{u}$ is the machine precision. In the following, we briefly discuss the rounding error for floating point summation (sum reduction). 
 
 \begin{definition}
     A reduction $\Pi$ of the floating point summation 
-    $$\fl{x_1} ~\boxed{+}~ \fl{x_2} ~\boxed{+}~\cdots ~\boxed{+}~ \fl{x_n}$$ is an evaluation order for the $~\boxed{+}~$ operations. For example, $n = 4$, then the reduction $\Pi = (3,1,2)$ is corresponding to the following calculation
-$$\fl{x_1} ~\boxed{+}~ \fl{x_2} + \underbrace{(\fl{x_3} ~\boxed{+}~ \fl{x_4})}_{=y_1}\to \underbrace{(\fl{x_1} ~\boxed{+}~ \fl{x_2})}_{=y_2} ~\boxed{+}~ y_1 \to \underbrace{(y_2 ~\boxed{+}~ y_1)}_{=y_3},$$
-where $y_i$ denotes the result of $i$-th $\boxed{+}$ operation in the reduction. The final summation will be $y_{n-1}$. We denote $T_n(\Pi)$ as the result of floating point summation with reduction order $\Pi$.
+    $$\fl{x_1} ~\boxed{+}~ \fl{x_2} ~\boxed{+}~\cdots ~\boxed{+}~ \fl{x_n}$$ is an evaluation order for the $~\boxed{+}~$ operations. For example, $n = 4$, then the reduction $\Pi = (3,1,2)$ corresponds to the following calculation
+$$\begin{aligned} &\fl{x_1} ~\boxed{+}~ \fl{x_2} ~\boxed{+}~ \underbrace{(\fl{x_3} ~\boxed{+}~ \fl{x_4})}_{=y_1}\\&\quad\to \underbrace{(\fl{x_1} ~\boxed{+}~ \fl{x_2})}_{=y_2} ~\boxed{+}~ y_1 \to \underbrace{(y_2 ~\boxed{+}~ y_1)}_{=y_3},\end{aligned}$$
+where $y_i$ denotes the result of the $i$-th $\boxed{+}$ operation in the reduction. The final summation will be $y_{n-1}$. We denote $T_n(\Pi)$ as the result of floating point summation with reduction order $\Pi$.
 \end{definition}
 
 
 \subsection{Theoretical Part}
 \begin{problem}
-    Prove that the native summation has the following error estimate
+    Prove that the naive summation has the following error estimate
     \begin{equation}
-    |T_n(\Pi) - S_n|\le \left( \frac{\textup{u} n }{1 - \textup{u} n } \right)\sum_{j=1}^n |x_j|,
+    |T_n(\Pi) - S_n\corr{^{\ast}}|\le \left( \frac{\textup{u} n }{1 - \textup{u} n } \right)\sum_{j=1}^n |x_j|,
     \end{equation}
-    where $S_n = \sum_{j=1}^n x_j$ and $\Pi = (1,2,\dots, (n-1))$.
+    where $S_n\corr{^{\ast}} = \sum_{j=1}^n x_j$ and $\Pi = (1,2,\dots, (n-1))$.
 \end{problem}
 
 \begin{problem}
     Prove that
     \begin{equation}
-    \min_{\Pi}|T_n(\Pi) - S_n| \le \left(\frac{ \textup{u} H }{1 - \textup{u} H  }\right)\sum_{j=1}^n |x_j|,
+    \min_{\Pi}|T_n(\Pi) - S_n\corr{^{\ast}}| \le \left(\frac{ \textup{u} H }{1 - \textup{u} H  }\right)\sum_{j=1}^n |x_j|,
     \end{equation}
-    where $H = \lceil\log_2 n \rceil$ and $T_n(\Pi)$ is the floating point summation with reduction order $\Pi$.
+    where $H = \lceil\log_2 n \rceil + 1$ and $T_n(\Pi)$ is the floating point summation with reduction order $\Pi$.
 \end{problem}
 
 \begin{problem}[Horner's scheme]
 \label{Prb: 1-Theo-3}
-The evaluation of polynomial 
+The evaluation of the polynomial 
     $$p(x) = a_0 + a_1 x + \dots + a_n x^n$$
-is mostly using Horner's scheme, which writes the polynomial in `nested' form:
+is mostly done using Horner's scheme, which writes the polynomial in `nested' form:
 \begin{equation}
 p(x) = a_0 + x (a_1 + x(a_2 + \dots x(a_{n-1} + x(a_n)))).
 \end{equation}                                
@@ -231,15 +284,15 @@ Please find an upper bound of the rounding error for this scheme.
 \end{problem}
 
 \subsection{Computational Part}
-The sample codes and test cases are available on GitHub. 
+\samplecodes
 \begin{problem}[Pairwise summation]
     Based on the theoretical part, implement an algorithm for the summation $\sum_{j=1}^n x_j$ which has $\cO(\textup{u}\log_2 n)$ rounding error.
 \end{problem}
 
 \begin{problem}[Kahan compensated summation] 
 \label{Prb: 1-Kahan-Sum}
-Suppose $a, b\in\mathbb{R}$, the rounding error for the sum $s = \fl{\fl{a}+\fl{b}}$ ($a\ge b$) can be computed using 
-    $$\fl{\fl{s - \fl{a}}-\fl{b}}$$
+Suppose $a, b\in\mathbb{R}$, the rounding error for the sum $s = \fl{\fl{a}+\fl{b}}$ ($|a|\ge |b|$) can be computed using 
+    $$\fl{\fl{s - \fl{a}}-\fl{b}}\corr{.}$$
     Based on this property, one can keep track of the rounding error. 
 \begin{algorithm}[!htb]
     \SetAlgoLined
@@ -256,15 +309,15 @@ Suppose $a, b\in\mathbb{R}$, the rounding error for the sum $s = \fl{\fl{a}+\fl{
     }
     \label{ALG: KAHAN}
 \end{algorithm}
-    Implement the Algorithm~\ref{ALG: KAHAN} described below and compare the accuracy with naive summation and pairwise summation with test cases.
+    Implement Algorithm~\ref{ALG: KAHAN} described above and compare the accuracy with naive summation and pairwise summation with test cases.
 \end{problem}
 
 
 \begin{problem}
-    Suppose the inputs $\{x_j\}_{j=1}^n\subset \mathbb{R}$ are randomly distributed (say $x_j\sim U(0,1)$ i.i.d), what is the estimated growth of the expected rounding error in terms of the total number of inputs $n$ for the naive summation and pairwise summation? Please explain your result. You can use Algorithm~\ref{ALG: KAHAN} as the accurate result approximately. 
+    Suppose the inputs $\{x_j\}_{j=1}^n\subset \mathbb{R}$ are randomly distributed (say $x_j\sim U(0,1)$ i.i.d.), what is the estimated growth of the expected rounding error in terms of the total number of inputs $n$ for the naive summation and pairwise summation? Please explain your result. You can use Algorithm~\ref{ALG: KAHAN} as the accurate result approximately. 
 \end{problem}
 \newpage
 % \section{Extended Reading}
-\nocite{higham1993accuracy,higham2019new,muller2006elementary}
+\nocite{higham1993accuracy,higham2019new,muller2016elementary,goldberg1991what,higham2002accuracy,ieee754-2019,ocp2023ofp8}
 \bibliographystyle{apalike}
 \bibliography{chap0}

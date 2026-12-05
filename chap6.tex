@@ -1,18 +1,1748 @@
 \chapter{Partial Differential Equations}
+\begin{corrblock}
+\label{Ch: 6-PDE}
+A time-dependent partial differential equation describes how a function $u(x, t)$ of space and time evolves from its initial value. If we replace the derivatives in space by finite differences on a grid with $N$ points, the values $U_k(t)\approx u(x_k, t)$ satisfy a system of ordinary differential equations
+\begin{equation*}
+    U'(t) = A_hU(t) + F(t),\quad U(t)\in\bbR^N,
+\end{equation*}
+where the matrix $A_h$ depends on the grid size $h$. We call it the \emph{semi-discrete system}, and solving it with a method of the previous chapter is called the \emph{method of lines}. Two features distinguish this system from the systems of the previous chapter. Its dimension $N$ is large, of the order $h^{-d}$ in $d$ space dimensions. The eigenvalues of $A_h$ grow like a negative power of the grid size as the grid is refined. Therefore the conditions of absolute stability become conditions on the ratio of the time step $\Delta t$ and a power of $h$. An implicit time step needs the solution of a large sparse linear system.
+
+The stationary problems are elliptic. We solved the one-dimensional boundary value problem by finite differences in the previous chapter, and the two-dimensional model problem~\eqref{EQ: 8-Poi-2D} is the main example of Chapter~\ref{Ch: 8-Mat-Com}. We use both results without repeating them. This chapter treats the time-dependent problems. Three model equations in one space dimension show their different natures,
+\begin{equation*}
+    u_t = u_{xx},\qquad u_t + au_x = 0,\qquad u_{tt} = c^2u_{xx},
+\end{equation*}
+which are the \emph{heat equation}, the \emph{advection equation} with the velocity $a$, and the \emph{wave equation} with the speed $c > 0$. For the initial value $e^{i\kappa x}$, where $\kappa$ is a real wave number, their solutions are
+\begin{equation*}
+    e^{-\kappa^2t}e^{i\kappa x},\qquad e^{i\kappa(x - at)},\qquad e^{i\kappa(x\pm ct)},
+\end{equation*}
+where the wave equation has two waves. It needs the initial velocity $u_t(x, 0)$ as well. The heat equation damps the high wave numbers within a short time and smooths the solution, while the other two equations move every mode without damping, which means that a jump of the initial value persists for all times. The advection equation and the wave equation carry information with the finite speeds $|a|$ and $c$, and the heat equation with infinite speed. These properties decide which schemes work and how large their time steps can be.
+
+The four sections compute the following.
+\begin{enumerate}
+    \item The finite difference method gives the largest stable time step of an explicit scheme, which is $\Delta t\le h^2/2$ for the heat equation and $\Delta t\le h/|a|$ for the advection equation. It also gives the cost of an implicit time step, and the error from the local truncation error and the stability constant.
+    \item The finite volume method solves nonlinear conservation laws, whose solutions develop shocks. Its schemes compute the correct shock speed and the physically relevant weak solution, and the high-resolution schemes resolve shocks without oscillations.
+    \item The pseudospectral method computes derivatives by the fast Fourier transform with spectral accuracy. We remove the aliasing error of nonlinear terms by the $2/3$ rule, and we use Chebyshev points and Legendre polynomials for nonperiodic problems.
+    \item The IMEX methods treat the stiff linear part implicitly and the nonlinear part explicitly. The time step is then limited only by the nonstiff part, and with Fourier modes in space, one time step costs $\cO(N\log N)$ operations.
+\end{enumerate}
+\end{corrblock}
 
 \section{Finite Difference Method}
+\begin{corrblock}
+\label{Sec: 6-FDM}
+The finite difference method replaces the derivatives in space and time by difference quotients on the uniform grid
+\begin{equation*}
+    x_k = kh,\qquad t_n = n\Delta t,
+\end{equation*}
+and computes the approximations $U^n_k\approx u(x_k, t_n)$ step by step in time. In this chapter, $h$ is the grid size in space and $\Delta t$ is the time step, whereas $h$ denoted the time step in the previous chapter. For the second difference, we write
+\begin{equation*}
+    \delta^2U_k = U_{k+1} - 2U_k + U_{k-1}.
+\end{equation*}
+The quotient $h^{-2}\delta^2U_k$ is the central difference of the second derivative, which we used for the boundary value problem in Subsection~\ref{SSec: 5-Fin-Dif}. The local errors of the schemes follow from Taylor expansions, as for the ordinary differential equations. The new question is the stability, because the matrices of the schemes change with the grid.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The Heat Equation}}{The Heat Equation}}
+\begin{corrblock}
+We consider the heat equation on the unit interval with zero boundary values,
+\begin{equation*}
+    u_t = u_{xx},\quad 0 < x < 1,\ t > 0,\qquad u(0, t) = u(1, t) = 0,\qquad u(x, 0) = u_0(x).
+\end{equation*}
+Let $h = 1/N$. The central difference at the interior grid points gives the semi-discrete system
+\begin{equation*}
+    U'(t) = -A_0U(t),\qquad U(t) = \left(U_1(t), \dots, U_{N-1}(t)\right)^{\top},
+\end{equation*}
+where $A_0 = h^{-2}\,\mathrm{tridiag}(-1, 2, -1)$ is the matrix~\eqref{EQ: 5-FD-A0} of the boundary value problem on $[0, 1]$. By~\eqref{EQ: 8-Mod-Eig}, the eigenvalues of $A_0$ are
+\begin{equation*}
+    \lambda_j = \frac{4}{h^2}\sin^2\frac{j\pi h}{2},\quad j = 1, \dots, N-1,
+\end{equation*}
+with the eigenvectors $v^{(j)} = \left(\sin(kj\pi h)\right)_{k=1}^{N-1}$. The smallest eigenvalue is $\lambda_1\approx\pi^2$ and the largest one is $\lambda_{N-1}\approx 4/h^2$. The solution of the semi-discrete system decays like $e^{-\lambda_1t}$, while its most oscillatory component decays within the time $1/\lambda_{N-1}\approx h^2/4$. Therefore the system is stiff, and the ratio $\lambda_{N-1}/\lambda_1\approx 4/(\pi^2h^2)$ grows as the grid is refined.
+\begin{definition}[$\theta$-scheme]
+    Let $0\le\theta\le 1$. The $\theta$-scheme for the heat equation is
+    \begin{equation}
+        \frac{U^{n+1}_k - U^n_k}{\Delta t} = \frac{\theta\,\delta^2U^{n+1}_k + (1 - \theta)\,\delta^2U^n_k}{h^2},\quad k = 1, \dots, N-1,
+    \end{equation}
+    with $U^n_0 = U^n_N = 0$. In matrix form, it reads
+    \begin{equation*}
+        (I + \theta\Delta tA_0)\,U^{n+1} = \left(I - (1 - \theta)\Delta tA_0\right)U^n.
+    \end{equation*}
+\end{definition}
+For $\theta = 0$, $1$ and $\frac{1}{2}$, we obtain the forward Euler method, the implicit Euler method and the trapezoidal rule, applied to the semi-discrete system. The last one is the Crank--Nicolson scheme, which~\cite{6crank1947practical} proposed for the heat equation. Only the scheme with $\theta = 0$ is explicit. We denote the mesh ratio by
+\begin{equation*}
+    \mu = \frac{\Delta t}{h^2}.
+\end{equation*}
+Both matrices of the scheme have the eigenvectors $v^{(j)}$. If we expand $U^n = \sum_jc^n_jv^{(j)}$, then one step multiplies each coefficient by
+\begin{equation*}
+    g_j = \frac{1 - (1 - \theta)\Delta t\lambda_j}{1 + \theta\Delta t\lambda_j} = R(-\Delta t\lambda_j),\qquad R(z) = \frac{1 + (1 - \theta)z}{1 - \theta z},
+\end{equation*}
+where $R$ is the stability function of the $\theta$-scheme for the test equation~\eqref{EQ: ASTAB}.
+\begin{theorem}
+    Let $B = (I + \theta\Delta tA_0)^{-1}(I - (1 - \theta)\Delta tA_0)$ be the matrix of one step of the $\theta$-scheme. If $\theta\ge\frac{1}{2}$, or if $\theta < \frac{1}{2}$ and
+    \begin{equation}
+        (1 - 2\theta)\mu\le\frac{1}{2},
+    \end{equation}
+    then $\|B\|_2\le 1$, and the scheme satisfies $\|U^n\|_2\le\|U^0\|_2$.
+\end{theorem}
+\begin{proof}
+    The matrix $B$ is a rational function of the symmetric matrix $A_0$. Therefore it is symmetric with the eigenvalues $g_j$, and $\|B\|_2 = \max_j|g_j|$. It is clear that $g_j < 1$, and $g_j\ge -1$ holds if and only if $(1 - 2\theta)\Delta t\lambda_j\le 2$. This is true for $\theta\ge\frac{1}{2}$, and for $\theta < \frac{1}{2}$ it follows from the condition, since $\Delta t\lambda_j < 4\mu$.
+\end{proof}
+For the forward Euler method, the condition is the time step restriction
+\begin{equation*}
+    \Delta t\le\frac{h^2}{2},
+\end{equation*}
+which is the condition $\Delta t\lambda_{N-1}\le 2$ of absolute stability at the largest eigenvalue. Since $\lambda_{N-1}h^2\to 4$, it cannot be improved as $h\to 0$. The regions of absolute stability of explicit Runge--Kutta methods are bounded, which means that every explicit method needs a time step of the order $h^2$. For $\theta\ge\frac{1}{2}$, the time step is limited only by the accuracy.
+
+The heat equation also satisfies a maximum principle. A nonnegative initial value gives a nonnegative solution, and the maximum of $|u(\cdot, t)|$ does not increase in time. The scheme inherits both properties under a condition on the time step, which we prove with the discrete maximum principle of the boundary value problem.
+\begin{theorem}[discrete maximum principle]\label{Thm: 6-Max-Pri}
+    If $(1 - \theta)\mu\le\frac{1}{2}$, then $B\ge 0$ entrywise and $\|B\|_{\infty}\le 1$. Therefore
+    \begin{equation}
+        \|U^{n+1}\|_{\infty}\le\|U^n\|_{\infty},\qquad U^n\ge 0\ \Longrightarrow\ U^{n+1}\ge 0.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    We write $B = L^{-1}M$ with $L = I + \theta\Delta tA_0$ and $M = I - (1 - \theta)\Delta tA_0$. The diagonal entries of $M$ are $1 - 2(1 - \theta)\mu\ge 0$ and its off-diagonal entries are $(1 - \theta)\mu\ge 0$. Then $M\ge 0$, and its row sums are at most one, which gives $\|M\|_{\infty}\le 1$. For $\theta = 0$, we have $L = I$. For $\theta > 0$, the matrix
+    \begin{equation*}
+        L = \theta\Delta t\left(A_0 + \frac{1}{\theta\Delta t}I\right)
+    \end{equation*}
+    is a positive multiple of the matrix $A$ of the boundary value problem with $r_k = 1/(\theta\Delta t) > 0$. By Lemma~\ref{Lem: 5-Dis-Max}, $Lv\ge 0$ implies $v\ge 0$, and $L^{-1}\ge 0$. With the vector $\mathbf{1} = (1, \dots, 1)^{\top}$, we have
+    \begin{equation*}
+        A_0\mathbf{1} = h^{-2}(1, 0, \dots, 0, 1)^{\top}\ge 0,\qquad L\left(\mathbf{1} - L^{-1}\mathbf{1}\right) = \theta\Delta tA_0\mathbf{1}\ge 0.
+    \end{equation*}
+    Therefore $L^{-1}\mathbf{1}\le\mathbf{1}$, and since $L^{-1}\ge 0$, we obtain $\|L^{-1}\|_{\infty}\le 1$. We conclude that $B = L^{-1}M\ge 0$ and $\|B\|_{\infty}\le\|L^{-1}\|_{\infty}\|M\|_{\infty}\le 1$.
+\end{proof}
+For the implicit Euler method, the condition holds for every $\mu$. For the Crank--Nicolson scheme, it requires $\Delta t\le h^2$, although the scheme is stable in $\|\cdot\|_2$ for every time step. The reason is visible in the factors $g_j$. For the Crank--Nicolson scheme, $g_j\to -1$ as $\Delta t\lambda_j\to\infty$, because the trapezoidal rule is not $L$-stable. The most oscillatory components change their sign in every step and decay slowly. They are tiny for smooth initial values. A jump of the initial value excites them, and so does an initial value that does not vanish at the boundary. The computed solution then oscillates near the jump for many steps. A few steps of the implicit Euler method at the beginning damp these components, and then the computation continues with the Crank--Nicolson scheme.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Consistency, Stability and Convergence}}{Consistency, Stability and Convergence}}
+\begin{corrblock}
+For a one-step method for ordinary differential equations, the global error is bounded by the local errors times the factor $e^{L(b-a)}$, where $L$ is the Lipschitz constant of the method. For the $\theta$-scheme, the Lipschitz constant of one step is related to $\|A_0\|$, which grows like $h^{-2}$, and a bound of this form is useless. We need bounds on the powers of the matrix of one step that do not depend on the grid.
+
+We consider a linear one-step scheme for grid functions,
+\begin{equation*}
+    U^{n+1} = B(\Delta t)\,U^n + \Delta t\,F^n,
+\end{equation*}
+where the grid size $h = h(\Delta t)$ is coupled to the time step, for example by a fixed mesh ratio. An implicit scheme $LU^{n+1} = MU^n + \Delta t\,G^n$ has this form with $B = L^{-1}M$ and $F^n = L^{-1}G^n$. We measure grid functions in the discrete $L^2$ norm or in the maximum norm,
+\begin{equation*}
+    \|v\|_h = \Big(h\sum_k|v_k|^2\Big)^{1/2},\qquad\|v\|_{\infty} = \max_k|v_k|,
+\end{equation*}
+and we denote either of them by $\|\cdot\|$. Let $u^n = \left(u(x_k, t_n)\right)_k$ be the exact solution at the grid points.
+\begin{definition}[consistency and stability]
+    \begin{enumerate}
+        \item The local truncation error $\tau^n$ is defined by
+        \begin{equation*}
+            u^{n+1} = B(\Delta t)\,u^n + \Delta t\,F^n + \Delta t\,\tau^n.
+        \end{equation*}
+        The scheme is consistent of order $(p, q)$ if
+        \begin{equation*}
+            \|\tau^n\|\le C\left(\Delta t^p + h^q\right),\quad n\Delta t\le T,
+        \end{equation*}
+        where the constant $C$ depends on $u$ but not on $\Delta t$.
+        \item The scheme is stable if there are constants $K$ and $\Delta t_0$ such that
+        \begin{equation}
+            \|B(\Delta t)^n\|\le K\quad\text{for } 0 < \Delta t\le\Delta t_0\ \text{ and }\ n\Delta t\le T.
+        \end{equation}
+        \item The scheme is convergent if
+        \begin{equation*}
+            \max_{n\Delta t\le T}\|U^n - u^n\|\to 0\quad\text{as }\Delta t\to 0
+        \end{equation*}
+        whenever the initial errors $\|U^0 - u^0\|$ tend to zero.
+    \end{enumerate}
+\end{definition}
+As for the ordinary differential equations, $\Delta t\,\tau^n$ is the local error of one step. The stability is a property of the powers of a family of matrices, and it does not involve the solution.
+\begin{theorem}[Lax equivalence theorem]\label{Thm: 6-Lax}
+    Let the scheme be consistent of order $(p, q)$ for smooth solutions.
+    \begin{enumerate}
+        \item If the scheme is stable, then for $n\Delta t\le T$,
+        \begin{equation}
+            \|U^n - u^n\|\le K\|U^0 - u^0\| + KTC\left(\Delta t^p + h^q\right).
+        \end{equation}
+        \item For a well-posed linear initial value problem, the scheme is convergent for every initial value if and only if it is stable.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    The error $e^n = U^n - u^n$ satisfies $e^{n+1} = Be^n - \Delta t\,\tau^n$, and by induction
+    \begin{equation*}
+        e^n = B^ne^0 - \Delta t\sum_{m=0}^{n-1}B^{n-1-m}\tau^m.
+    \end{equation*}
+    Each power of $B$ has a norm at most $K$, and $n\Delta t\le T$, therefore
+    \begin{equation*}
+        \|e^n\|\le K\|e^0\| + n\Delta t\,K\max_{m<n}\|\tau^m\|\le K\|e^0\| + KTC\left(\Delta t^p + h^q\right).
+    \end{equation*}
+    This proves the first statement. In the second statement, the convergence for a general initial value follows from the first statement. We approximate the initial value by smooth ones, and the stability bounds the effect of the difference. The converse direction uses the uniform boundedness principle, and we refer to~\cite{6lax1956survey}, where the theorem was proved.
+\end{proof}
+The theorem splits the error analysis into two independent parts. The consistency is a Taylor expansion, and it gives the rate. The stability constant $K$ multiplies both the initial error and the sum of the local errors, and it must not depend on $h$, since otherwise the bound grows as the grid is refined. A consistent scheme that is unstable produces errors that grow without bound as the grid is refined, however small its local truncation error is. We have seen two ways to check the stability, the eigenvalues of a symmetric matrix $B$ and a maximum principle. For periodic problems, we can also use Fourier analysis.
+\begin{example}[convergence of the $\theta$-scheme]
+    Let $u$ be a smooth solution, and let $\sigma^n$ be its residual in the $\theta$-scheme,
+    \begin{equation*}
+        \sigma^n_k = \frac{u^{n+1}_k - u^n_k}{\Delta t} - \frac{\theta\,\delta^2u^{n+1}_k + (1 - \theta)\,\delta^2u^n_k}{h^2}.
+    \end{equation*}
+    We expand at $(x_k, t_{n+1/2})$ with $u_t = u_{xx}$ and $u_{tt} = u_{xxxx}$ and obtain
+    \begin{equation*}
+        \sigma^n_k = \left(\Big(\frac{1}{2} - \theta\Big)\Delta t - \frac{h^2}{12}\right)u_{xxxx}(x_k, t_{n+1/2}) + \cO\left(\Delta t^2 + h^4\right).
+    \end{equation*}
+    Since $Lu^{n+1} = Mu^n + \Delta t\,\sigma^n$, the local truncation error is $\tau^n = L^{-1}\sigma^n$. The proof of the discrete maximum principle shows $\|L^{-1}\|_{\infty}\le 1$, and $\|L^{-1}\|_2\le 1$ since the eigenvalues of $L$ are at least one. Therefore $\|\tau^n\|\le\|\sigma^n\|$ in both norms. Under the condition $(1 - \theta)\mu\le\frac{1}{2}$, Theorem~\ref{Thm: 6-Max-Pri} gives $K = 1$ in the maximum norm. For exact initial values, Theorem~\ref{Thm: 6-Lax} then gives
+    \begin{equation*}
+        \max_k|U^n_k - u(x_k, t_n)|\le T\left(\Big|\frac{1}{2} - \theta\Big|\Delta t + \frac{h^2}{12}\right)\|u_{xxxx}\|_{\infty} + \cO\left(\Delta t^2 + h^4\right).
+    \end{equation*}
+    If $\theta\ge\frac{1}{2}$, the same bound holds in the discrete $L^2$ norm for every mesh ratio. Here we use $\|B\|_2\le 1$ and that the discrete $L^2$ norm on $[0, 1]$ is at most the maximum norm. Thus the Crank--Nicolson scheme has the error $\cO(\Delta t^2 + h^2)$. The other schemes have the error $\cO(\Delta t + h^2)$, except for one choice of the parameter with the error $\cO(\Delta t^2 + h^4)$, which is Problem~\ref{Prb: 6-Theta}.
+\end{example}
+\begin{remark}[cost]
+    We compute the solution up to a fixed time $T$ with the error $\cO(h^2)$. The forward Euler method needs at least $2T/h^2$ steps of $\cO(N)$ operations each, which is $\cO(N^3)$ operations in total. One step of an implicit scheme solves a linear system with the matrix $I + \theta\Delta tA_0$, which is symmetric, positive definite and tridiagonal. Its Cholesky factor is bidiagonal (Subsection~\ref{SSec: 8-Spa}), we compute it once with $\cO(N)$ operations, and each step then costs $\cO(N)$ operations. With $\Delta t = h$, the Crank--Nicolson scheme needs $T/h$ steps and $\cO(N^2)$ operations for the same error. The implicit Euler method needs $\Delta t\sim h^2$ for this error, and it is not cheaper than the forward Euler method. Its advantages are the maximum principle and the damping of the oscillatory components for every time step.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Von Neumann Analysis}}{Von Neumann Analysis}}
+\begin{corrblock}
+For the heat equation with zero boundary values, the sine vectors diagonalize the matrices of the $\theta$-scheme. For constant coefficients and periodic boundary conditions, the Fourier modes play the same role for every scheme. Let $h = 2\pi/N$ and $x_k = kh$, and let the grid functions be periodic, $U^n_{k+N} = U^n_k$. We consider a scheme
+\begin{equation*}
+    \sum_jb_jU^{n+1}_{k+j} = \sum_jc_jU^n_{k+j}
+\end{equation*}
+with finitely many coefficients, which may depend on $\Delta t$ and $h$. The grid function $U^n_k = g^ne^{ik\xi}$ with $\xi = mh$, $m\in\bbZ$, solves the scheme if
+\begin{equation*}
+    g = g(\xi) = \frac{\sum_jc_je^{ij\xi}}{\sum_jb_je^{ij\xi}},
+\end{equation*}
+where we assume that the denominator does not vanish.
+\begin{definition}[amplification factor]
+    The function $g(\xi)$, $-\pi\le\xi\le\pi$, is called the amplification factor of the scheme.
+\end{definition}
+The grid functions $e^{imx_k}$ and $e^{i(m+N)x_k}$ coincide, which is the aliasing~\eqref{EQ: ALIASING} of trigonometric interpolation. Therefore we take $N$ consecutive integers $m$. By the discrete orthogonality of these grid functions, which we used for the trigonometric interpolation, every grid function has the expansion
+\begin{equation*}
+    v_k = \sum_m\hat{v}_me^{imx_k},\qquad\|v\|_h^2 = 2\pi\sum_m|\hat{v}_m|^2.
+\end{equation*}
+The scheme multiplies each coefficient by the amplification factor, $\hat{U}^{n+1}_m = g(mh)\,\hat{U}^n_m$, which means
+\begin{equation*}
+    \|B^n\|_h = \max_m|g(mh)|^n.
+\end{equation*}
+\begin{theorem}[von Neumann condition]\label{Thm: 6-vN}
+    The scheme is stable in $\|\cdot\|_h$ if and only if there are constants $C$ and $\Delta t_0$ such that
+    \begin{equation}
+        |g(mh)|\le 1 + C\Delta t\quad\text{for all } m\ \text{ and }\ 0 < \Delta t\le\Delta t_0.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    If the condition holds, then $\|B^n\|_h\le(1 + C\Delta t)^n\le e^{Cn\Delta t}\le e^{CT}$. Conversely, let $\|B^n\|_h\le K$ for $n\Delta t\le T$, and let $n$ be the largest integer with $n\Delta t\le T$. For $\Delta t\le T/2$, we have $n\ge T/(2\Delta t)$, and
+    \begin{equation*}
+        |g(mh)|\le K^{1/n}\le e^{2\Delta t\log K/T}\le 1 + \frac{4\log K}{T}\Delta t,
+    \end{equation*}
+    where the last inequality uses $e^s\le 1 + 2s$ for $0\le s\le 1$, and it holds for small $\Delta t$.
+\end{proof}
+In most schemes, the amplification factor depends only on $\xi$ and on a fixed ratio such as the mesh ratio, and since the grid frequencies fill the interval $[-\pi, \pi]$ as $h\to 0$, the condition then becomes
+\begin{equation*}
+    |g(\xi)|\le 1,\quad -\pi\le\xi\le\pi.
+\end{equation*}
+For the forward Euler method $U^{n+1}_k = U^n_k + \mu\,\delta^2U^n_k$, we obtain
+\begin{equation*}
+    g(\xi) = 1 + \mu\left(e^{i\xi} - 2 + e^{-i\xi}\right) = 1 - 4\mu\sin^2\frac{\xi}{2},
+\end{equation*}
+which satisfies the condition if and only if $\mu\le\frac{1}{2}$. With zero boundary values, the eigenvectors $v^{(j)}$ are restrictions of odd periodic sine modes. The factors $g_j$ of the forward Euler method are the values $g(j\pi h)$, and the two analyses agree. The general $\theta$-scheme is treated in the same way in Problem~\ref{Prb: 6-Theta}. The term $C\Delta t$ allows lower-order terms. For $u_t = u_{xx} + bu$, the forward Euler method has the amplification factor $1 - 4\mu\sin^2(\xi/2) + b\Delta t$, and its solution may grow like $e^{bt}$, as the exact solution does.
+\begin{remark}[systems and boundaries]
+    For a system of equations, $g(\xi)$ becomes an amplification matrix $G(\xi)$. Its spectral radius must satisfy the von Neumann condition, which is also sufficient if every $G(\xi)$ is a normal matrix. For a scheme with more than two time levels, $g$ is a root of a polynomial, as for the multistep methods, and all roots must satisfy the condition. The Fourier analysis does not cover boundary conditions. A boundary condition may destroy the stability of a scheme that satisfies the von Neumann condition.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The CFL Condition}}{The CFL Condition}}
+\begin{corrblock}
+We turn to the advection equation $u_t + au_x = 0$ on the real line, whose solution
+\begin{equation*}
+    u(x, t) = u_0(x - at)
+\end{equation*}
+transports the initial value with the speed $a$. We call
+\begin{equation*}
+    \nu = \frac{a\Delta t}{h}
+\end{equation*}
+the \emph{Courant number}, which is fixed as $h\to 0$, and we consider explicit schemes
+\begin{equation*}
+    U^{n+1}_k = \sum_{j=-l}^{r}c_jU^n_{k+j},\quad k\in\bbZ,
+\end{equation*}
+whose coefficients depend only on $\nu$. The value $U^n_k$ depends on the initial values at the grid points $x_{k-ln}, \dots, x_{k+rn}$. With $x = x_k$, $t = t_n$ and $nh = th/\Delta t$, these points lie in the interval
+\begin{equation*}
+    D(x, t) = \left[x - \frac{lth}{\Delta t},\ x + \frac{rth}{\Delta t}\right],
+\end{equation*}
+which we call the numerical domain of dependence. It does not change as $h\to 0$. The exact solution at $(x, t)$ depends only on the initial value at the point $x - at$.
+\begin{theorem}[CFL condition]\label{Thm: 6-CFL}
+    If the scheme converges in the maximum norm for every smooth initial value with compact support, then the point $x - at$ lies in $D(x, t)$ for all $x$ and $t > 0$, which means
+    \begin{equation}
+        -r\le\nu\le l.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    We divide the inequalities $x - lth/\Delta t\le x - at\le x + rth/\Delta t$ by $th/\Delta t$ and obtain the equivalence. Suppose that $\nu > l$, then the point $x - at$ lies to the left of $D(x, t)$. We fix a point $(0, t)$ and take the time steps $\Delta t = t/n$, which makes it a grid point for all $n$. Let $\varphi\in C^{\infty}(\bbR)$ have a compact support disjoint from $D(0, t)$, with $\varphi(-at) = 1$. The scheme computes $U^n_0$ from the initial values on $D(0, t)$, where $\varphi$ vanishes. Therefore the computed value at this point is zero for every $n$, while the exact value is $\varphi(-at) = 1$. The case $\nu < -r$ is the same with the roles of the endpoints exchanged.
+\end{proof}
+The condition was found by~\cite{6courant1928partiellen}. In words, the numerical information must travel at least as fast as the physical information. For a three-point scheme, we have $l = r = 1$, and the condition $|\nu|\le 1$ is the time step restriction
+\begin{equation*}
+    \Delta t\le\frac{h}{|a|}.
+\end{equation*}
+The condition is necessary but not sufficient. The central difference in space with the forward Euler method in time,
+\begin{equation*}
+    U^{n+1}_k = U^n_k - \frac{\nu}{2}\left(U^n_{k+1} - U^n_{k-1}\right),
+\end{equation*}
+satisfies it for $|\nu|\le 1$. However, its amplification factor $g(\xi) = 1 - i\nu\sin\xi$ has the modulus $|g(\xi)|^2 = 1 + \nu^2\sin^2\xi$. The von Neumann condition fails for every fixed $\nu\neq 0$, and by Theorems~\ref{Thm: 6-vN} and~\ref{Thm: 6-Lax}, the scheme does not converge.
+\begin{remark}
+    For a hyperbolic system $u_t + Au_x = 0$, where the matrix $A$ has real eigenvalues and a basis of eigenvectors, the speeds are the eigenvalues of $A$. A three-point scheme then needs the time step $\Delta t\le h/\max_i|\lambda_i(A)|$. In $d$ space dimensions, an explicit scheme needs $\Delta t = \cO(h)$, and the computation up to a fixed time costs $\cO(h^{-d-1})$ operations. The value of an implicit scheme at a grid point depends on all initial values, and the CFL condition gives no restriction. For the heat equation, the solution at a point depends on the initial values everywhere. The same argument with a nonnegative $\varphi$ shows that an explicit scheme with a fixed ratio $\Delta t/h$ cannot converge, in agreement with the condition $\Delta t\le h^2/2$.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Schemes for the Advection Equation}}{Schemes for the Advection Equation}}
+\begin{corrblock}
+The central scheme is unstable, and we now derive three stable schemes for $u_t + au_x = 0$ and describe their errors. All of them are explicit three-point schemes, and the CFL condition requires $|\nu|\le 1$.
+\begin{example}[upwind scheme]
+    Let $a > 0$. The information comes from the left, and we use the backward difference in space,
+    \begin{equation*}
+        U^{n+1}_k = U^n_k - \nu\left(U^n_k - U^n_{k-1}\right) = (1 - \nu)\,U^n_k + \nu\,U^n_{k-1}.
+    \end{equation*}
+    For $0\le\nu\le 1$, the new value is a convex combination of two old values, which gives $\|U^{n+1}\|_{\infty}\le\|U^n\|_{\infty}$ and $K = 1$ in the maximum norm. The amplification factor is
+    \begin{equation*}
+        g(\xi) = 1 - \nu + \nu e^{-i\xi},\qquad|g(\xi)|^2 = 1 - 4\nu(1 - \nu)\sin^2\frac{\xi}{2},
+    \end{equation*}
+    and the scheme is stable if and only if $0\le\nu\le 1$, which is exactly the CFL condition with $l = 1$ and $r = 0$. The local truncation error is $\cO(\Delta t + h)$, and Theorem~\ref{Thm: 6-Lax} gives the error $\cO(h)$ for smooth solutions. For $a < 0$, we use the forward difference.
+\end{example}
+\begin{example}[Lax--Friedrichs scheme]
+    We replace $U^n_k$ in the central scheme by the average of its neighbors,
+    \begin{equation*}
+        U^{n+1}_k = \frac{1}{2}\left(U^n_{k+1} + U^n_{k-1}\right) - \frac{\nu}{2}\left(U^n_{k+1} - U^n_{k-1}\right).
+    \end{equation*}
+    Its amplification factor satisfies
+    \begin{equation*}
+        g(\xi) = \cos\xi - i\nu\sin\xi,\qquad|g(\xi)|^2 = 1 - (1 - \nu^2)\sin^2\xi,
+    \end{equation*}
+    and the scheme is stable if and only if $|\nu|\le 1$. For these $\nu$, the coefficients $\frac{1}{2}(1\mp\nu)$ are nonnegative, and the scheme is also stable in the maximum norm. Its local truncation error is $\cO(\Delta t + h^2/\Delta t)$, which is $\cO(h)$ for a fixed $\nu$.
+\end{example}
+\begin{example}[Lax--Wendroff scheme]
+    The Taylor expansion in time and the relations $u_t = -au_x$ and $u_{tt} = a^2u_{xx}$ give
+    \begin{equation*}
+        u(x, t + \Delta t) = u - a\Delta t\,u_x + \frac{a^2\Delta t^2}{2}u_{xx} + \cO(\Delta t^3).
+    \end{equation*}
+    We replace both derivatives by central differences and obtain the scheme
+    \begin{equation*}
+        U^{n+1}_k = U^n_k - \frac{\nu}{2}\left(U^n_{k+1} - U^n_{k-1}\right) + \frac{\nu^2}{2}\,\delta^2U^n_k,
+    \end{equation*}
+    which~\cite{6lax1960systems} introduced for systems of conservation laws. It is consistent of order $(2, 2)$, and its amplification factor
+    \begin{equation*}
+        g(\xi) = 1 - i\nu\sin\xi - 2\nu^2\sin^2\frac{\xi}{2}
+    \end{equation*}
+    satisfies $|g(\xi)|^2 = 1 - 4\nu^2(1 - \nu^2)\sin^4(\xi/2)$. The scheme is stable if and only if $|\nu|\le 1$. The proof is Problem~\ref{Prb: 6-Mod-Eq}.
+\end{example}
+The three schemes are stable exactly under the CFL condition, but they treat a jump of the initial value differently. The amplification factors show how strongly each scheme damps the Fourier modes, and a more intuitive description of their errors is the differential equation that the scheme approximates to a higher order. Following~\cite{6warming1974modified}, we call it the \emph{modified equation} of the scheme. For the upwind scheme, we insert a smooth function $v$ and expand at $(x, t)$,
+\begin{equation*}
+    \begin{aligned}
+        &\frac{v(x, t + \Delta t) - v(x, t)}{\Delta t} + a\,\frac{v(x, t) - v(x - h, t)}{h}\\
+        &\qquad = v_t + av_x + \frac{\Delta t}{2}v_{tt} - \frac{ah}{2}v_{xx} + \cO(\Delta t^2 + h^2).
+    \end{aligned}
+\end{equation*}
+If the left-hand side vanishes, then $v_t = -av_x + \cO(h)$, and differentiating this relation gives $v_{tt} = a^2v_{xx} + \cO(h)$. We insert it into the term with $\Delta t$ and obtain
+\begin{equation}
+    v_t + av_x = \frac{ah}{2}(1 - \nu)\,v_{xx} + \cO(h^2).
+\end{equation}
+Therefore the upwind scheme is a second-order approximation of the advection--diffusion equation with the diffusion coefficient $D = \frac{ah}{2}(1 - \nu)$. As an approximation of the advection equation, it is only of the first order. The numerical diffusion vanishes for $\nu = 1$, where the scheme $U^{n+1}_k = U^n_{k-1}$ is exact, and it is largest for small $\nu$. A smaller time step does not reduce it, and the upwind scheme should run with $\nu$ close to one.
+\begin{example}[smeared front]
+    Let $u_0$ be the step function that equals one for $x < 0$ and zero for $x > 0$. It is not difficult to check that the modified equation $u_t + au_x = Du_{xx}$ with this initial value has the solution
+    \begin{equation*}
+        u(x, t) = \frac{1}{2}\,\mathrm{erfc}\left(\frac{x - at}{\sqrt{4Dt}}\right),\qquad\mathrm{erfc}(s) = \frac{2}{\sqrt{\pi}}\int_s^{\infty}e^{-r^2}\,dr.
+    \end{equation*}
+    The jump at $x = at$ is replaced by a transition layer whose width is proportional to
+    \begin{equation*}
+        \sqrt{Dt} = \sqrt{\frac{a(1 - \nu)\,h\,t}{2}}.
+    \end{equation*}
+    The width decreases only like $h^{1/2}$, and to halve it we need four times as many grid points. This explains why the upwind scheme smears fronts.
+\end{example}
+The modified equation of the Lax--Friedrichs scheme has the diffusion coefficient
+\begin{equation*}
+    D = \frac{h^2}{2\Delta t}(1 - \nu^2) = \frac{ah}{2\nu}(1 - \nu^2),
+\end{equation*}
+which is larger than that of the upwind scheme by the factor $(1 + \nu)/\nu$. The modified equation of the Lax--Wendroff scheme is
+\begin{equation}
+    u_t + au_x = -\frac{ah^2}{6}(1 - \nu^2)\,u_{xxx}
+\end{equation}
+up to higher derivatives, and the derivation of both equations is Problem~\ref{Prb: 6-Mod-Eq}. The leading error of the Lax--Wendroff scheme is a third derivative, which is dispersive rather than diffusive. A Fourier mode $e^{i(\kappa x - \omega t)}$ solves this equation if
+\begin{equation*}
+    \omega = a\kappa\left(1 - \frac{(1 - \nu^2)(\kappa h)^2}{6}\right),
+\end{equation*}
+which means that it travels slower than $a$ for $|\nu| < 1$. The modes with large wave numbers fall behind, and a jump is followed by oscillations. The scheme damps them only weakly, since $1 - |g(\xi)|^2 = \cO(\xi^4)$. In short, the first-order schemes smear a front, and the second-order scheme keeps it steep but produces oscillations behind it.
+\begin{remark}[method of lines]
+    If we keep the time continuous, the central difference gives the semi-discrete system $U_k' = -\frac{a}{2h}(U_{k+1} - U_{k-1})$. On the periodic grid, its eigenvalues are $-\frac{ia}{h}\sin(mh)$, which lie on the imaginary axis. The forward Euler method amplifies all of these modes, as we saw for the central scheme. The region of absolute stability of \texttt{RK4} contains the segment of the imaginary axis between $\pm 2\sqrt{2}\,i$ (Figure~\ref{FIG: 5-RK-STAB}). Therefore \texttt{RK4} with the central difference is stable for $|\nu|\le 2\sqrt{2}$. One step of \texttt{RK4} uses four grid points on each side, and the CFL condition $|\nu|\le 4$ is satisfied.
+\end{remark}
+For the wave equation $u_{tt} = c^2u_{xx}$, we replace both second derivatives by central differences and obtain the leapfrog scheme
+\begin{equation*}
+    U^{n+1}_k - 2U^n_k + U^{n-1}_k = \nu^2\,\delta^2U^n_k,\qquad\nu = \frac{c\Delta t}{h},
+\end{equation*}
+where $U^0$ comes from the initial value and $U^1$ from a Taylor step with the initial velocity. The scheme has three time levels, and the mode $g^ne^{ik\xi}$ solves it if
+\begin{equation*}
+    g^2 - 2\left(1 - 2\nu^2\sin^2\frac{\xi}{2}\right)g + 1 = 0.
+\end{equation*}
+The product of the two roots is one. If $\nu\le 1$, the middle coefficient lies in $[-2, 2]$, and the roots are complex conjugates on the unit circle. If $\nu > 1$, then for $\xi = \pi$ the middle coefficient is $2(2\nu^2 - 1) > 2$, and one root has a modulus larger than one. The domain of dependence of the wave equation is the interval $[x - ct, x + ct]$, and the CFL condition of this three-point scheme is $\nu\le 1$ as well, which means $\Delta t\le h/c$. For $\nu < 1$, the scheme neither damps nor amplifies the Fourier modes, unlike the upwind and Lax--Friedrichs schemes, and it conserves a discrete energy exactly (Problem~\ref{Prb: 6-Leapfrog}), which makes it suitable for waves over long times.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Two Space Dimensions}}{Two Space Dimensions}}
+\begin{corrblock}
+We consider the heat equation $u_t = u_{xx} + u_{yy}$ on the unit square with zero boundary values. The five-point scheme on the grid with $h = 1/N$ gives the semi-discrete system $U' = -A_2U$ with the matrix~\eqref{EQ: 8-Poi-2D},
+\begin{equation*}
+    A_2 = A_x + A_y,\qquad A_x = I\otimes A_0,\qquad A_y = A_0\otimes I,
+\end{equation*}
+and $M = (N-1)^2$ unknowns. The eigenvalues of $A_2$ are $\lambda_i + \lambda_j < 8/h^2$, and the forward Euler method needs $\Delta t\le h^2/4$. The Crank--Nicolson scheme is stable for every time step, but each step solves the system
+\begin{equation*}
+    \Big(I + \frac{\Delta t}{2}A_2\Big)U^{n+1} = \Big(I - \frac{\Delta t}{2}A_2\Big)U^n,
+\end{equation*}
+which is no longer tridiagonal. A sparse Cholesky decomposition with nested dissection costs $\cO(M^{3/2})$ operations, and each step then costs $\cO(M\log M)$ operations for the triangular solves (Subsection~\ref{SSec: 8-Spa}). The condition number of the matrix is at most $1 + 4\Delta t/h^2$. For $\Delta t = h$, Theorem~\ref{Thm: 8-CG-Con} gives $\cO(h^{-1/2})$ iterations of the conjugate gradient method, each with $\cO(M)$ operations.
+
+The alternating direction implicit (ADI) method is implicit in one direction at a time. With the unknowns ordered row by row, the matrix $A_x$ is block diagonal with $N - 1$ copies of $A_0$, one for each horizontal grid line. The matrix $A_y$ acts in the same way along the vertical grid lines.
+\begin{definition}[Peaceman--Rachford scheme]
+    The Peaceman--Rachford scheme is
+    \begin{equation}
+        \begin{aligned}
+            \Big(I + \frac{\Delta t}{2}A_x\Big)U^{n+1/2} &= \Big(I - \frac{\Delta t}{2}A_y\Big)U^n,\\
+            \Big(I + \frac{\Delta t}{2}A_y\Big)U^{n+1} &= \Big(I - \frac{\Delta t}{2}A_x\Big)U^{n+1/2}.
+        \end{aligned}
+    \end{equation}
+\end{definition}
+The scheme was introduced by~\cite{6peaceman1955numerical}. The first half step solves $N - 1$ tridiagonal systems with the matrix $I + \frac{\Delta t}{2}A_0$, one along each horizontal grid line. The second half step solves the same number of such systems along the vertical grid lines. The right-hand sides cost $\cO(M)$ operations, and one step costs $\cO(M)$ operations in total.
+\begin{theorem}
+    For every $\Delta t > 0$, the matrix $B$ of one step of the Peaceman--Rachford scheme is symmetric with the eigenvalues
+    \begin{equation}
+        g_{ij} = r(\Delta t\lambda_i)\,r(\Delta t\lambda_j),\quad i, j = 1, \dots, N-1,
+    \end{equation}
+    where $r(s) = (1 - s/2)/(1 + s/2)$. Therefore $\|B\|_2 < 1$. The scheme is consistent of order $(2, 2)$.
+\end{theorem}
+\begin{proof}
+    We multiply the second equation by $I + \frac{\Delta t}{2}A_x$, which commutes with $I - \frac{\Delta t}{2}A_x$, and insert the first equation. This gives the factored form
+    \begin{equation*}
+        \Big(I + \frac{\Delta t}{2}A_x\Big)\Big(I + \frac{\Delta t}{2}A_y\Big)U^{n+1} = \Big(I - \frac{\Delta t}{2}A_x\Big)\Big(I - \frac{\Delta t}{2}A_y\Big)U^n.
+    \end{equation*}
+    The two matrices commute, $A_xA_y = A_0\otimes A_0 = A_yA_x$, and they have the common orthogonal eigenvectors $v^{(j)}\otimes v^{(i)}$ with
+    \begin{equation*}
+        A_x\big(v^{(j)}\otimes v^{(i)}\big) = \lambda_i\,v^{(j)}\otimes v^{(i)},\qquad A_y\big(v^{(j)}\otimes v^{(i)}\big) = \lambda_j\,v^{(j)}\otimes v^{(i)}.
+    \end{equation*}
+    Therefore $B$ is symmetric with the eigenvalues $g_{ij}$, and $|r(s)| < 1$ for $s > 0$. If we expand the products, the factored form becomes
+    \begin{equation*}
+        \Big(I + \frac{\Delta t}{2}A_2\Big)U^{n+1} - \Big(I - \frac{\Delta t}{2}A_2\Big)U^n + \frac{\Delta t^2}{4}A_xA_y\big(U^{n+1} - U^n\big) = 0,
+    \end{equation*}
+    which is the Crank--Nicolson scheme with an additional term. For a smooth solution, $A_xA_y(u^{n+1} - u^n) = \cO(\Delta t)$, which adds $\cO(\Delta t^2)$ to the local truncation error $\cO(\Delta t^2 + h^2)$ of the Crank--Nicolson scheme.
+\end{proof}
+Each factor $r(\Delta t\lambda)$ is the stability function of the trapezoidal rule, and the scheme inherits its weakness. If both $\Delta t\lambda_i$ and $\Delta t\lambda_j$ are large, then $g_{ij}$ is close to one, and the most oscillatory components are damped only slowly (Problem~\ref{Prb: 6-ADI}).
+\begin{remark}[cost]
+    For $\Delta t = h$, the Peaceman--Rachford scheme reaches the error $\cO(h^2)$ at a fixed time in $\cO(N)$ steps. The total cost is $\cO(M^{3/2})$ operations with $\cO(M)$ storage. The Crank--Nicolson scheme with a sparse direct solver costs $\cO(M^{3/2}\log M)$ operations and $\cO(M\log M)$ storage, and with the conjugate gradient method $\cO(M^{7/4})$ operations. The eigenvalue argument uses that $A_x$ and $A_y$ commute, which holds for constant coefficients on a rectangle. Peaceman and Rachford also used the scheme with varying time steps as an iterative method for the Poisson equation, whose solution is the steady state of the heat equation with a time-independent source term.
+\end{remark}
+\end{corrblock}
 
 
 \section{Finite Volume Method}
+\begin{corrblock}
+\label{Sec: 6-FVM}
+The schemes of the previous section were derived from Taylor expansions. Their analysis assumes that the solution is smooth. In this section, we consider the \emph{scalar conservation law}
+\begin{equation}\label{EQ: 6-Con-Law}
+    u_t + f(u)_x = 0,\quad x\in\bbR,\quad t > 0,\qquad u(x, 0) = u_0(x),
+\end{equation}
+where the flux $f$ is a smooth function. The advection equation is the linear case $f(u) = au$, and Burgers' equation is the case $f(u) = u^2/2$. For a nonlinear flux, the solution may develop discontinuities in finite time, even for smooth initial data, and a scheme has to compute them. At a discontinuity the Taylor expansions fail, but the integral form of the conservation law remains valid. We integrate the equation over an interval $[\alpha, \beta]$ and obtain
+\begin{equation*}
+    \frac{d}{dt}\int_\alpha^\beta u(x, t)\,dx = f\big(u(\alpha, t)\big) - f\big(u(\beta, t)\big),
+\end{equation*}
+which means that the mass in the interval changes only by the fluxes through its two ends. The finite volume method starts from this balance. It computes the averages of the solution over cells, and it updates them by numerical fluxes through the cell boundaries.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Conservation Laws}}{Conservation Laws}}
+\begin{corrblock}
+For a smooth solution, the chain rule gives $u_t + f'(u)u_x = 0$. Along a curve $x(t)$ with the speed $x'(t) = f'(u(x(t), t))$, we have
+\begin{equation*}
+    \frac{d}{dt}u\big(x(t), t\big) = u_t + x'(t)u_x = 0,
+\end{equation*}
+therefore $u$ is constant along the curve, and the curve is a straight line, which is called a \emph{characteristic}. The characteristic from the point $x_0$ is
+\begin{equation*}
+    x = x_0 + tf'\big(u_0(x_0)\big),
+\end{equation*}
+and the solution carries the value $u_0(x_0)$ along it. If the speed $f'(u_0(x))$ decreases somewhere in $x$, a fast characteristic starts behind a slow one, the two lines cross in finite time, and at the crossing point the solution would have to take two values.
+\begin{example}[shock formation for Burgers' equation]
+    Let $f(u) = u^2/2$, then the characteristics are the lines $x = x_0 + tu_0(x_0)$, and $u(x, t) = u_0(x_0)$. We differentiate this relation with respect to $x$ and obtain
+    \begin{equation*}
+        u_x(x, t) = u_0'(x_0)\frac{\partial x_0}{\partial x} = \frac{u_0'(x_0)}{1 + tu_0'(x_0)}.
+    \end{equation*}
+    If $u_0'(x_0) < 0$, the slope blows up at the time $-1/u_0'(x_0)$, and the first blow-up happens at
+    \begin{equation*}
+        T^{\ast} = -\frac{1}{\min_xu_0'(x)}.
+    \end{equation*}
+    For the periodic data $u_0(x) = \frac{1}{2} + \sin x$, the derivative is smallest at $x = \pi$, where it equals $-1$. A discontinuity forms at the time $T^{\ast} = 1$. Before this time, the solution is smooth, and it is given implicitly by $u = u_0(x - tu)$. For a general flux, the same computation with the speed $f'(u_0(x))$ in place of $u_0(x)$ gives the time $-1/\min_x\frac{d}{dx}f'(u_0(x))$.
+\end{example}
+After a discontinuity has formed, we understand the solution in the weak sense. We multiply the equation by a test function and integrate by parts, which moves all derivatives to the test function.
+\begin{definition}[weak solution]
+    Let $u_0$ be bounded and measurable. A bounded measurable function $u$ on $\bbR\times[0, \infty)$ is a weak solution of~\eqref{EQ: 6-Con-Law} if
+    \begin{equation}\label{EQ: 6-Weak}
+        \int_0^\infty\int_{\bbR}\big(u\varphi_t + f(u)\varphi_x\big)\,dx\,dt + \int_{\bbR}u_0(x)\varphi(x, 0)\,dx = 0
+    \end{equation}
+    for every continuously differentiable function $\varphi$ with compact support in $\bbR\times[0, \infty)$.
+\end{definition}
+Integration by parts shows that a classical solution is a weak solution, and conversely, that a weak solution which is continuously differentiable satisfies the equation pointwise. The weak form also tells how fast a discontinuity moves.
+\begin{theorem}[Rankine--Hugoniot]\label{Thm: 6-RH}
+    Let $x = s(t)$ be a continuously differentiable curve, and let $u$ be a classical solution on both sides of the curve, with the one-sided limits $u_L$ and $u_R$ on the curve. Then $u$ is a weak solution near the curve if and only if
+    \begin{equation}
+        s'(t)\big(u_L - u_R\big) = f(u_L) - f(u_R).
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    Let $\varphi$ have its support in a small ball $B$ around a point of the curve with $t > 0$. Let $B_L$ and $B_R$ be the parts of $B$ on the left and on the right of the curve. In $B_L$, the equation holds classically, and
+    \begin{equation*}
+        u\varphi_t + f(u)\varphi_x = (u\varphi)_t + \big(f(u)\varphi\big)_x.
+    \end{equation*}
+    By the divergence theorem in the $(x, t)$-plane, the integral over $B_L$ becomes a boundary integral. Only the part on the curve remains, since $\varphi$ vanishes on the boundary of $B$. The outward normal of $B_L$ on the curve is parallel to $(1, -s'(t))$, and we obtain
+    \begin{equation*}
+        \iint_{B_L}\big(u\varphi_t + f(u)\varphi_x\big)\,dx\,dt = \int\varphi\big(s(t), t\big)\big(f(u_L) - s'(t)u_L\big)\,dt.
+    \end{equation*}
+    On $B_R$, the same computation has the opposite normal and the limit $u_R$. The sum of the two integrals is
+    \begin{equation*}
+        \int\varphi\big(s(t), t\big)\Big(f(u_L) - f(u_R) - s'(t)\big(u_L - u_R\big)\Big)\,dt,
+    \end{equation*}
+    and it vanishes for every $\varphi$ if and only if the jump condition holds along the curve.
+\end{proof}
+The speed of a discontinuity is the quotient of the jumps of $f(u)$ and $u$. For Burgers' equation, this quotient is the average $(u_L + u_R)/2$ of the two states. The weak form, however, admits too many solutions.
+\begin{example}[non-uniqueness]
+    Let $f(u) = u^2/2$ with the initial data
+    \begin{equation*}
+        u_0(x) = \begin{cases}0, & x < 0,\\ 1, & x > 0.\end{cases}
+    \end{equation*}
+    The jump that moves with the Rankine--Hugoniot speed $\frac{1}{2}$,
+    \begin{equation*}
+        u(x, t) = \begin{cases}0, & x < t/2,\\ 1, & x > t/2,\end{cases}
+    \end{equation*}
+    is a weak solution. The \emph{rarefaction wave}
+    \begin{equation*}
+        u(x, t) = \begin{cases}0, & x < 0,\\ x/t, & 0\le x\le t,\\ 1, & x > t,\end{cases}
+    \end{equation*}
+    is continuous for $t > 0$ and satisfies $u_t + uu_x = -x/t^2 + (x/t)(1/t) = 0$ inside the fan, therefore it is also a weak solution. In the first solution, the characteristics on both sides run away from the jump. This jump is not produced by the initial data.
+\end{example}
+The physically relevant solution is the limit of the viscous equation $u_t + f(u)_x = \eps u_{xx}$ as $\eps\to 0$. Let $\eta$ be a smooth convex function, and let $q' = \eta'f'$. We multiply the viscous equation by $\eta'(u)$ and obtain
+\begin{equation*}
+    \eta(u)_t + q(u)_x = \eps\eta'(u)u_{xx} = \eps\eta(u)_{xx} - \eps\eta''(u)u_x^2\le\eps\eta(u)_{xx}.
+\end{equation*}
+The last term vanishes in the weak sense as $\eps\to 0$, and the inequality survives in the limit.
+\begin{definition}[entropy solution]
+    A pair of functions $(\eta, q)$ is an \emph{entropy pair} if $\eta$ is convex and $q' = \eta'f'$. A weak solution $u$ is an entropy solution if
+    \begin{equation}
+        \int_0^\infty\int_{\bbR}\big(\eta(u)\varphi_t + q(u)\varphi_x\big)\,dx\,dt + \int_{\bbR}\eta(u_0(x))\varphi(x, 0)\,dx\ge 0
+    \end{equation}
+    for every entropy pair and every nonnegative test function $\varphi$.
+\end{definition}
+This is the weak form of the inequality $\eta(u)_t + q(u)_x\le 0$. It is enough to check the entropy pairs
+\begin{equation*}
+    \eta(u) = |u - c|,\qquad q(u) = \sgn(u - c)\big(f(u) - f(c)\big),\qquad c\in\bbR,
+\end{equation*}
+since every convex function is, up to an affine function, a limit of positive combinations of them. With these pairs,~\cite{6kruzkov1970first} proved the following theorem, also in several space dimensions.
+\begin{theorem}[Kru\v{z}kov]\label{Thm: 6-Kru}
+    For every bounded measurable $u_0$, the conservation law~\eqref{EQ: 6-Con-Law} has exactly one entropy solution. If $u$ and $v$ are the entropy solutions for the initial data $u_0$ and $v_0$, and $u_0 - v_0$ is integrable, then
+    \begin{equation}
+        \|u(\cdot, t) - v(\cdot, t)\|_{L^1}\le\|u_0 - v_0\|_{L^1},\quad t > 0.
+    \end{equation}
+\end{theorem}
+\begin{remark}[the $L^1$ norm]
+    An error in the initial data, for example the error of replacing $u_0$ by its cell averages, is never amplified in $L^1$. Therefore $L^1$ is the natural norm for the errors of schemes for conservation laws, and we use it below.
+\end{remark}
+For a single jump, the entropy condition becomes a condition on the two states.
+\begin{lemma}[admissible jumps]\label{Lem: 6-Adm}
+    Let $f'' > 0$, and let $u$ be a single jump between two different states $u_L$ and $u_R$, which moves with the Rankine--Hugoniot speed $s$. Then $u$ satisfies the entropy inequality for every entropy pair if and only if $u_L > u_R$.
+\end{lemma}
+\begin{proof}
+    In the proof of Theorem~\ref{Thm: 6-RH}, we replace $u$ and $f(u)$ by $\eta(u)$ and $q(u)$, which satisfy $\eta(u)_t + q(u)_x = 0$ on both sides. The entropy inequality near the curve becomes
+    \begin{equation*}
+        E := q(u_R) - q(u_L) - s\big(\eta(u_R) - \eta(u_L)\big)\le 0.
+    \end{equation*}
+    Let $g(v) = f(v) - f(u_L) - s(v - u_L)$, then $g(u_L) = 0$, and $g(u_R) = 0$ by the Rankine--Hugoniot condition. Since $q' = \eta'f'$, we integrate by parts and obtain
+    \begin{equation*}
+        E = \int_{u_L}^{u_R}\eta'(v)\big(f'(v) - s\big)\,dv = \int_{u_L}^{u_R}\eta'(v)g'(v)\,dv = -\int_{u_L}^{u_R}\eta''(v)g(v)\,dv.
+    \end{equation*}
+    The convex function $g$ vanishes at $u_L$ and $u_R$, so it is negative between them. If $u_L > u_R$, the last integral runs backwards over this interval, and $E\le 0$ for every convex $\eta$. If $u_L < u_R$, then $E > 0$ for every $\eta$ with $\eta'' > 0$.
+\end{proof}
+For Burgers' equation and $\eta(u) = u^2/2$, the integral equals $E = (u_R - u_L)^3/12$, which rules out the jump of the last example. For a convex flux, the condition $u_L > u_R$ is equivalent to
+\begin{equation*}
+    f'(u_L) > s > f'(u_R),
+\end{equation*}
+since the speed equals $f'(\xi)$ for some $\xi$ between the two states by the mean value theorem, and $f'$ is increasing. This form is called Lax's shock condition. It says that the characteristics on both sides run into the shock, and we call such a jump a \emph{shock}.
+
+We return to the data $u_0(x) = \frac{1}{2} + \sin x$ of the first example. If $v$ solves Burgers' equation, the chain rule shows that $u(x, t) = \frac{1}{2} + v(x - t/2, t)$ also solves it. For $v_0(x) = \sin x$, the data satisfy $v_0(2\pi - x) = -v_0(x)$. The map $v(x, t)\mapsto-v(2\pi - x, t)$ takes entropy solutions to entropy solutions, since it keeps the equation and the condition $u_L > u_R$ for shocks. By the uniqueness in Theorem~\ref{Thm: 6-Kru}, the entropy solution $v$ has the same symmetry. Its shock forms at $x = \pi$ at the time $1$, and it has the speed $(v_L + v_R)/2 = 0$, which means that it stays at $x = \pi$. Therefore the shock of $u$ is located at $x = \pi + t/2$ for $t\ge 1$, and this exact position is a test for a computed solution.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Conservative Schemes}}{Conservative Schemes}}
+\begin{corrblock}
+We divide the line into the cells
+\begin{equation*}
+    C_j = [x_{j-1/2}, x_{j+1/2}],\qquad x_{j+1/2} = \Big(j + \frac{1}{2}\Big)h,\qquad j\in\bbZ,
+\end{equation*}
+with the mesh width $h$ and the centers $x_j = jh$. We take the time step $\Delta t$ and the times $t^n = n\Delta t$. The finite volume method computes approximations $u_j^n$ of the cell averages
+\begin{equation*}
+    \bar{u}_j(t) = \frac{1}{h}\int_{C_j}u(x, t)\,dx.
+\end{equation*}
+We integrate the integral form of the conservation law over the time interval $[t^n, t^{n+1}]$ and obtain the exact relation
+\begin{equation*}
+    \begin{aligned}
+        \bar{u}_j(t^{n+1}) &= \bar{u}_j(t^n) - \frac{\Delta t}{h}\big(\bar{F}_{j+1/2} - \bar{F}_{j-1/2}\big),\\
+        \bar{F}_{j+1/2} &= \frac{1}{\Delta t}\int_{t^n}^{t^{n+1}}f\big(u(x_{j+1/2}, t)\big)\,dt,
+    \end{aligned}
+\end{equation*}
+where $\bar{F}_{j+1/2}$ is the flux through the boundary $x_{j+1/2}$, averaged over the time step. This flux is unknown, and a scheme replaces it by a function of the cell averages near the boundary.
+\begin{definition}[conservative scheme]
+    Let $\lambda = \Delta t/h$. A conservative scheme is a scheme of the form
+    \begin{equation}\label{EQ: 6-Con-Sch}
+        u_j^{n+1} = u_j^n - \lambda\big(F_{j+1/2}^n - F_{j-1/2}^n\big),\qquad F_{j+1/2}^n = F\big(u_{j-p+1}^n, \dots, u_{j+q}^n\big),
+    \end{equation}
+    where the numerical flux $F$ is a Lipschitz continuous function of $p + q$ arguments. The flux is consistent if $F(v, \dots, v) = f(v)$ for every $v$. The initial values $u_j^0$ are the cell averages of $u_0$.
+\end{definition}
+Most fluxes in this section have two arguments, $F_{j+1/2}^n = F(u_j^n, u_{j+1}^n)$. The sum of a conservative scheme over all cells telescopes. For periodic data with $N$ cells, we obtain
+\begin{equation*}
+    h\sum_{j=1}^Nu_j^{n+1} = h\sum_{j=1}^Nu_j^n,
+\end{equation*}
+which is the discrete conservation of mass. The total mass is exact up to rounding errors, and a computed jump can only move as fast as the balance of the fluxes through the cell boundaries allows.
+\begin{example}[upwind and Lax--Friedrichs fluxes]
+    If $f'\ge 0$, the upwind flux $F(u, v) = f(u)$ is consistent and gives the upwind scheme
+    \begin{equation*}
+        u_j^{n+1} = u_j^n - \lambda\big(f(u_j^n) - f(u_{j-1}^n)\big).
+    \end{equation*}
+    The Lax--Friedrichs flux
+    \begin{equation*}
+        F(u, v) = \frac{1}{2}\big(f(u) + f(v)\big) - \frac{v - u}{2\lambda}
+    \end{equation*}
+    is consistent for every $f$, and it gives the scheme
+    \begin{equation*}
+        u_j^{n+1} = \frac{1}{2}\big(u_{j-1}^n + u_{j+1}^n\big) - \frac{\lambda}{2}\big(f(u_{j+1}^n) - f(u_{j-1}^n)\big).
+    \end{equation*}
+    For $f(u) = au$, these are the schemes of Section~\ref{Sec: 6-FDM}.
+\end{example}
+We denote by $u_h$ the piecewise constant function
+\begin{equation*}
+    u_h(x, t) = u_j^n,\qquad x_{j-1/2} < x < x_{j+1/2},\quad t^n\le t < t^{n+1}.
+\end{equation*}
+The following theorem says that the limit of a conservative scheme moves its discontinuities with the correct speed.
+\begin{theorem}[Lax--Wendroff]\label{Thm: 6-LW}
+    Let a conservative scheme with a consistent flux be applied with a fixed ratio $\lambda = \Delta t/h$. Suppose that, for a sequence of mesh widths tending to zero, the functions $u_h$ are bounded by a constant $M$ and converge to a function $u$ in $L^1_{\mathrm{loc}}(\bbR\times[0, \infty))$. Then $u$ is a weak solution of~\eqref{EQ: 6-Con-Law}.
+\end{theorem}
+\begin{proof}
+    Let $\varphi$ be a test function, and let $\varphi_j^n = \varphi(x_j, t^n)$. We multiply the scheme by $\varphi_j^n$ and sum over $j\in\bbZ$ and $n\ge 0$, where all sums are finite since $\varphi$ has compact support. Summation by parts in $n$ and in $j$ gives
+    \begin{equation*}
+        \begin{aligned}
+            \sum_{n\ge 0}\varphi_j^n\big(u_j^{n+1} - u_j^n\big) &= -\varphi_j^0u_j^0 - \sum_{n\ge 1}\big(\varphi_j^n - \varphi_j^{n-1}\big)u_j^n,\\
+            \sum_{j\in\bbZ}\varphi_j^n\big(F_{j+1/2}^n - F_{j-1/2}^n\big) &= -\sum_{j\in\bbZ}\big(\varphi_{j+1}^n - \varphi_j^n\big)F_{j+1/2}^n.
+        \end{aligned}
+    \end{equation*}
+    We multiply the summed scheme by $-h$ and use $h\lambda = \Delta t$, then
+    \begin{equation*}
+        h\Delta t\sum_{n\ge 1}\sum_j\frac{\varphi_j^n - \varphi_j^{n-1}}{\Delta t}u_j^n + h\Delta t\sum_{n\ge 0}\sum_j\frac{\varphi_{j+1}^n - \varphi_j^n}{h}F_{j+1/2}^n + h\sum_j\varphi_j^0u_j^0 = 0,
+    \end{equation*}
+    which is a discrete version of the weak form. The difference quotients of $\varphi$ converge uniformly to its partial derivatives, and $u_h$ converges to $u$ in $L^1$ on the support of $\varphi$. Therefore the first and the last sums converge to
+    \begin{equation*}
+        \int_0^\infty\int_{\bbR}u\varphi_t\,dx\,dt,\qquad\int_{\bbR}u_0(x)\varphi(x, 0)\,dx,
+    \end{equation*}
+    where we use that the cell averages of $u_0$ converge to $u_0$ in $L^1_{\mathrm{loc}}$. For the flux, the consistency and the Lipschitz constant $L$ of $F$ give
+    \begin{equation*}
+        \big|F_{j+1/2}^n - f(u_j^n)\big|\le L\sum_{k=-p+1}^{q}\big|u_{j+k}^n - u_j^n\big|.
+    \end{equation*}
+    Summed with the weights $h\Delta t$ over the support of $\varphi$, the right-hand side is bounded by a constant times
+    \begin{equation*}
+        \sum_{k=-p+1}^{q}\iint_K\big|u_h(x + kh, t) - u_h(x, t)\big|\,dx\,dt,
+    \end{equation*}
+    where $K$ is a compact set. This tends to zero, because $u_h$ converges in $L^1$ on compact sets and translations are continuous in $L^1$. Therefore the second sum has the same limit as the sum with $f(u_j^n)$ in place of the numerical flux. Since $f$ is Lipschitz continuous on $[-M, M]$, this limit is the integral of $f(u)\varphi_x$. In the limit, we obtain the weak form~\eqref{EQ: 6-Weak}.
+\end{proof}
+\cite{6lax1960systems} proved this theorem for systems of conservation laws. The theorem does not say that the scheme converges, and the limit need not be the entropy solution. It says that if the numerical solutions converge boundedly in $L^1_{\mathrm{loc}}$, then every discontinuity of the limit satisfies the Rankine--Hugoniot condition. A scheme for the quasi-linear form $u_t + f'(u)u_x = 0$ has no such property.
+\begin{example}[a wrong shock speed]
+    Let $f(u) = u^2/2$ with the initial data
+    \begin{equation*}
+        u_0(x) = \begin{cases}1, & x < 0,\\ 0, & x > 0,\end{cases}
+    \end{equation*}
+    whose entropy solution is the shock with the speed $\frac{1}{2}$. The upwind scheme for the quasi-linear form,
+    \begin{equation*}
+        u_j^{n+1} = u_j^n - \lambda u_j^n\big(u_j^n - u_{j-1}^n\big),
+    \end{equation*}
+    is consistent with $u_t + uu_x = 0$ for smooth solutions. We start with the values $u_j^0 = 1$ for $j < 0$ and $u_j^0 = 0$ for $j\ge 0$, which are the cell averages of the step at $x_{-1/2}$. Then every cell has either $u_j^n = 0$ or $u_j^n = u_{j-1}^n$, and the update vanishes. The numerical solution never changes, and it converges to the stationary jump, which violates the Rankine--Hugoniot condition. The conservative upwind scheme
+    \begin{equation*}
+        u_j^{n+1} = u_j^n - \frac{\lambda}{2}\Big(\big(u_j^n\big)^2 - \big(u_{j-1}^n\big)^2\Big)
+    \end{equation*}
+    gives $u_0^1 = \lambda/2$ after the first step. Its mass on a window of cells around the jump grows by $\Delta t\,(f(1) - f(0)) = \Delta t/2$ in every step, as long as the window contains the front. This is exactly the growth of the mass for a jump of height one that moves with the speed $\frac{1}{2}$.
+\end{example}
+\end{corrblock}
 \subsection{Godunov's Scheme}
-\section{Pseudo Spectral Method}
+\begin{corrblock}
+\label{SSec: 6-God}
+Godunov's idea is to use exact solutions of the conservation law for piecewise constant data. At the time $t^n$, the cell averages define the piecewise constant function $\tilde{u}^n(x) = u_j^n$ for $x\in C_j$. This function jumps at every cell boundary, and the conservation law with a single jump as initial data can be solved exactly.
+\begin{definition}[Riemann problem]
+    The Riemann problem is the conservation law~\eqref{EQ: 6-Con-Law} with the initial data
+    \begin{equation*}
+        u_0(x) = \begin{cases}u_L, & x < 0,\\ u_R, & x > 0.\end{cases}
+    \end{equation*}
+\end{definition}
+The equation and the data do not change under the scaling $(x, t)\mapsto(cx, ct)$ with $c > 0$. Therefore we look for a solution of the form $u(x, t) = w(x/t)$. For a smooth $w$ and $\xi = x/t$, we have
+\begin{equation*}
+    u_t + f'(u)u_x = \frac{1}{t}\big(f'(w(\xi)) - \xi\big)w'(\xi) = 0,
+\end{equation*}
+which means that $w$ is constant or $f'(w(\xi)) = \xi$. The two possibilities give the two kinds of waves in the following theorem.
+\begin{theorem}[Riemann problem for a convex flux]\label{Thm: 6-Rie}
+    Let $f'' > 0$. The entropy solution of the Riemann problem is $u(x, t) = w(x/t)$ with the following function $w$.
+    \begin{enumerate}
+        \item If $u_L > u_R$, then $w$ is the shock
+        \begin{equation*}
+            w(\xi) = \begin{cases}u_L, & \xi < s,\\ u_R, & \xi > s,\end{cases}\qquad s = \frac{f(u_L) - f(u_R)}{u_L - u_R}.
+        \end{equation*}
+        \item If $u_L < u_R$, then $w$ is the rarefaction wave
+        \begin{equation*}
+            w(\xi) = \begin{cases}u_L, & \xi\le f'(u_L),\\ (f')^{-1}(\xi), & f'(u_L) < \xi < f'(u_R),\\ u_R, & \xi\ge f'(u_R).\end{cases}
+        \end{equation*}
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    The shock satisfies the Rankine--Hugoniot condition, and it satisfies the entropy inequalities by Lemma~\ref{Lem: 6-Adm}, since $u_L > u_R$. In the second case, $f'$ is increasing, so $w$ is well defined and continuous. The function $u = w(x/t)$ is a classical solution in each of the three regions, and in the divergence computation of the proof of Theorem~\ref{Thm: 6-RH}, the jump terms vanish on the two boundaries of the fan, since $u$ is continuous there. Therefore $u$ is a weak solution and satisfies the entropy inequalities with equality. By Theorem~\ref{Thm: 6-Kru}, the entropy solution is unique.
+\end{proof}
+For Burgers' equation, the shock moves with the speed $(u_L + u_R)/2$, and the rarefaction wave is $w(\xi) = \xi$ inside the fan $u_L < \xi < u_R$.
+
+Godunov's scheme consists of three steps:
+\begin{enumerate}
+    \item Take the piecewise constant function $\tilde{u}^n$.
+    \item Solve the conservation law exactly with the initial data $\tilde{u}^n$ at the time $t^n$, up to the time $t^{n+1}$.
+    \item Average the exact solution over each cell, which gives $u_j^{n+1}$.
+\end{enumerate}
+If $\lambda\max|f'|\le\frac{1}{2}$, the waves from two neighboring boundaries do not meet during one step, and the solution in the second step consists of the Riemann solutions at all cell boundaries. We do not need to average these waves. The integral form over the cell $C_j$ shows that the averaging step is the conservative scheme with the exact flux $\bar{F}_{j+1/2}$ through the boundary. The Riemann solution with the states $u_L = u_j^n$ and $u_R = u_{j+1}^n$ takes the constant value $w(0)$ on the boundary, which we denote by $u^{\ast}(u_j^n, u_{j+1}^n)$. Therefore Godunov's scheme is the conservative scheme
+\begin{equation}\label{EQ: 6-God}
+    \begin{aligned}
+        u_j^{n+1} &= u_j^n - \lambda\Big(F^G\big(u_j^n, u_{j+1}^n\big) - F^G\big(u_{j-1}^n, u_j^n\big)\Big),\\
+        F^G(u_L, u_R) &= f\big(u^{\ast}(u_L, u_R)\big).
+    \end{aligned}
+\end{equation}
+In this form, the step condition relaxes to $\lambda\max|f'|\le 1$. The waves from $x_{j-1/2}$ may now interact with the waves from $x_{j+1/2}$ inside the cell. However, the entropy solution propagates information with speeds at most $\max|f'|$, and no signal from $x_{j-1/2}$ reaches $x_{j+1/2}$ before the time $h/\max|f'|\ge\Delta t$. Therefore the value on each boundary stays $u^{\ast}$ during the whole step. This is the CFL condition of Theorem~\ref{Thm: 6-CFL} for a scheme with three points, where the maximum runs over the range of the data.
+
+For a convex flux, the value $u^{\ast}$ is never needed explicitly, since the flux has a closed form.
+\begin{theorem}[Godunov flux]\label{Thm: 6-God-Flu}
+    Let $f'' > 0$. Then
+    \begin{equation}\label{EQ: 6-God-Flu}
+        F^G(u, v) = \begin{cases}\min_{u\le w\le v}f(w), & u\le v,\\ \max_{v\le w\le u}f(w), & u > v.\end{cases}
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    Let $u\le v$. By Theorem~\ref{Thm: 6-Rie}, the Riemann solution is a rarefaction wave, and its value at $\xi = 0$ is
+    \begin{equation*}
+        u^{\ast} = \begin{cases}u, & f'(u)\ge 0,\\ v, & f'(v)\le 0,\\ \bar{u}, & f'(u) < 0 < f'(v),\end{cases}
+    \end{equation*}
+    where $f'(\bar{u}) = 0$. In the first case, $f$ is increasing on $[u, v]$, and $f(u^{\ast}) = f(u)$ is its minimum. In the second case, $f$ is decreasing, and the minimum is $f(v)$. In the third case, $\bar{u}$ is the minimizer of the convex function $f$.
+
+    Let $u > v$. The Riemann solution is a shock with the speed $s$, and its value at $\xi = 0$ is
+    \begin{equation*}
+        u^{\ast} = \begin{cases}u, & s > 0,\\ v, & s < 0.\end{cases}
+    \end{equation*}
+    By the Rankine--Hugoniot condition, $s > 0$ means $f(u) > f(v)$, therefore $f(u^{\ast}) = \max(f(u), f(v))$ in both cases. This also holds for $s = 0$, where $f(u) = f(v)$. A convex function attains its maximum over $[v, u]$ at an endpoint, which proves the formula.
+\end{proof}
+\begin{example}[Godunov flux for Burgers' equation]
+    For $f(u) = u^2/2$, the minimum and the maximum in~\eqref{EQ: 6-God-Flu} are
+    \begin{equation*}
+        \min_{u\le w\le v}\frac{w^2}{2} = \begin{cases}u^2/2, & u\ge 0,\\ v^2/2, & v\le 0,\\ 0, & u < 0 < v,\end{cases}\qquad\max_{v\le w\le u}\frac{w^2}{2} = \frac{\max(u^2, v^2)}{2}.
+    \end{equation*}
+    It is not difficult to check that the four cases combine into
+    \begin{equation}\label{EQ: 6-God-Bur}
+        F^G(u, v) = \frac{1}{2}\max\Big(\big(\max(u, 0)\big)^2, \big(\min(v, 0)\big)^2\Big).
+    \end{equation}
+    At a rarefaction wave that contains the sonic point $\bar{u} = 0$, the flux is $f(0) = 0$.
+\end{example}
+\begin{remark}[concave fluxes]
+    For a concave flux, a jump is admissible only if $u_L < u_R$, and the shocks and the rarefaction waves exchange their roles. The formula~\eqref{EQ: 6-God-Flu} remains valid, as Problem~\ref{Prb: 6-Tra} shows for the flux of traffic flow. For a flux that is neither convex nor concave, the Riemann solution may combine shocks and rarefaction waves.
+\end{remark}
+\begin{remark}[systems]
+    For a system of conservation laws, such as the Euler equations of gas dynamics, the Riemann problem has one wave for each eigenvalue of the Jacobian matrix of the flux. Its exact solution requires a scalar nonlinear equation for the pressure between the waves, which is solved by Newton's method. Godunov's scheme solves one such problem at every boundary in every step, and approximate Riemann solvers replace the exact solution by cheaper formulas.
+\end{remark}
+The Godunov flux resolves the rarefaction wave through the sonic point correctly, while simpler upwind fluxes may keep a jump that violates the entropy condition.
+\begin{example}[an expansion shock]
+    Let $f(u) = u^2/2$ with the initial values
+    \begin{equation*}
+        u_j^0 = \begin{cases}-1, & j < 0,\\ 1, & j\ge 0.\end{cases}
+    \end{equation*}
+    The entropy solution is the rarefaction wave $w(\xi) = \xi$ for $|\xi|\le 1$. The stationary jump is a weak solution, since $f(-1) = f(1)$, but it violates the entropy condition. Consider the upwind flux that chooses the side by the sign of the shock speed,
+    \begin{equation*}
+        F(u, v) = \begin{cases}f(u), & u + v\ge 0,\\ f(v), & u + v < 0,\end{cases}
+    \end{equation*}
+    which is the scalar version of Roe's scheme. For these data, all fluxes equal $\frac{1}{2}$, the scheme never changes the data, and it converges to the stationary jump. The Godunov flux at the jump is $F^G(-1, 1) = 0$, and after one step
+    \begin{equation*}
+        u_{-1}^1 = -1 + \frac{\lambda}{2},\qquad u_0^1 = 1 - \frac{\lambda}{2},
+    \end{equation*}
+    which means that the computed solution starts to open the fan.
+\end{example}
+The property that excludes such limits is monotonicity. We write a conservative scheme with a two-point flux as $u_j^{n+1} = H(u_{j-1}^n, u_j^n, u_{j+1}^n)$ with
+\begin{equation*}
+    H(a, b, c) = b - \lambda\big(F(b, c) - F(a, b)\big).
+\end{equation*}
+\begin{definition}[monotone scheme]
+    A scheme $u_j^{n+1} = H(u_{j-1}^n, u_j^n, u_{j+1}^n)$ is monotone if $H$ is nondecreasing in each argument. A two-point flux $F(u, v)$ is monotone if it is nondecreasing in $u$ and nonincreasing in $v$.
+\end{definition}
+A monotone flux gives a monotone scheme under a step condition. The scheme is nondecreasing in $a$ and $c$ by the monotonicity of the flux. In the middle argument, we have
+\begin{equation*}
+    \frac{\partial H}{\partial b} = 1 - \lambda\big(\partial_1F(b, c) - \partial_2F(a, b)\big),
+\end{equation*}
+where $\partial_1$ and $\partial_2$ denote the partial derivatives, or the difference quotients for a flux that is only Lipschitz continuous. For the Godunov flux, the formula~\eqref{EQ: 6-God-Flu} shows that a larger $u$ shrinks the interval of the minimum or enlarges the interval of the maximum, therefore $F^G$ is nondecreasing in $u$, and similarly nonincreasing in $v$. Moreover, $\partial_1F^G(u, v)$ is either zero or $f'(u)\ge 0$, and $\partial_2F^G(u, v)$ is either zero or $f'(v)\le 0$. Therefore
+\begin{equation*}
+    \frac{\partial H}{\partial b}\ge 1 - \lambda\big(\max(f'(b), 0) - \min(f'(b), 0)\big) = 1 - \lambda|f'(b)|\ge 0,
+\end{equation*}
+which means that Godunov's scheme is monotone exactly under its CFL condition $\lambda\max|f'|\le 1$. The Lax--Friedrichs flux is monotone under the same condition (Problem~\ref{Prb: 6-LF}). For periodic grid functions with $N$ cells, we use the total variation
+\begin{equation*}
+    TV(u) = \sum_{j=1}^N|u_{j+1} - u_j|,\qquad u_{N+1} = u_1.
+\end{equation*}
+We write $H(u)$ for the grid function with the entries $H(u_{j-1}, u_j, u_{j+1})$, and $u\vee v$ and $u\wedge v$ for the entrywise maximum and minimum.
+\begin{theorem}[monotone schemes]\label{Thm: 6-Mon}
+    Let a conservative scheme with a consistent two-point flux be monotone, and let $u$ and $v$ be periodic grid functions. Then
+    \begin{enumerate}
+        \item $\min_ku_k\le H(u)_j\le\max_ku_k$ for every $j$,
+        \item $\sum_j|H(u)_j - H(v)_j|\le\sum_j|u_j - v_j|$,
+        \item $TV(H(u))\le TV(u)$,
+        \item for every $c\in\bbR$ and every $j$,
+        \begin{equation}
+            |H(u)_j - c|\le|u_j - c| - \lambda\big(Q_{j+1/2} - Q_{j-1/2}\big),
+        \end{equation}
+        where $Q_{j+1/2} = F(u_j\vee c, u_{j+1}\vee c) - F(u_j\wedge c, u_{j+1}\wedge c)$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    1. By consistency, $H(c, c, c) = c$ for every constant $c$. Let $m$ and $M$ be the minimum and the maximum of $u$, then the monotonicity gives $m = H(m, m, m)\le H(u)_j\le H(M, M, M) = M$.
+
+    2. By conservation, $\sum_jH(u)_j = \sum_ju_j$. Let $w = u\vee v$, then $H(w)\ge H(u)$ and $H(w)\ge H(v)$ by monotonicity, which gives $(H(u)_j - H(v)_j)^+\le H(w)_j - H(v)_j$. We sum over $j$ and obtain
+    \begin{equation*}
+        \sum_j\big(H(u)_j - H(v)_j\big)^+\le\sum_j\big(w_j - v_j\big) = \sum_j\big(u_j - v_j\big)^+.
+    \end{equation*}
+    We exchange $u$ and $v$ and add the two inequalities.
+
+    3. Let $v_j = u_{j+1}$. The scheme commutes with this shift, so $H(v)_j = H(u)_{j+1}$, and the second statement gives the third.
+
+    4. By monotonicity, $H(u\vee c)\ge H(u)$ and $H(u\vee c)\ge H(c, c, c) = c$, therefore $H(u\vee c)_j\ge H(u)_j\vee c$. In the same way, $H(u\wedge c)_j\le H(u)_j\wedge c$. We subtract the two inequalities, then
+    \begin{equation*}
+        \begin{aligned}
+            |H(u)_j - c| &= H(u)_j\vee c - H(u)_j\wedge c\le H(u\vee c)_j - H(u\wedge c)_j\\
+            &= |u_j - c| - \lambda\big(Q_{j+1/2} - Q_{j-1/2}\big),
+        \end{aligned}
+    \end{equation*}
+    where the last identity is the definition of the scheme applied to $u\vee c$ and $u\wedge c$.
+\end{proof}
+\begin{remark}[time step and perturbations]
+    By the first statement, the numerical solution stays in the range of the initial data. Therefore the step condition of Godunov's scheme can be fixed once from the initial data,
+    \begin{equation*}
+        \Delta t = \frac{Ch}{\max_j|f'(u_j^0)|},\qquad C\le 1.
+    \end{equation*}
+    The second statement is the discrete counterpart of the $L^1$ contraction in Theorem~\ref{Thm: 6-Kru}. Perturbations, for example rounding errors, are not amplified in the discrete $L^1$ norm. The third statement excludes spurious oscillations.
+\end{remark}
+The numerical entropy flux $Q$ is consistent with Kru\v{z}kov's entropy flux, since $Q_{j+1/2} = \sgn(v - c)(f(v) - f(c))$ if $u_j = u_{j+1} = v$. Therefore the fourth statement is a discrete entropy inequality. The summation by parts in the proof of Theorem~\ref{Thm: 6-LW}, applied to this inequality with nonnegative test functions, shows that every bounded limit in $L^1_{\mathrm{loc}}$ is an entropy solution. Together with the compactness that follows from the second and the third statements, this proves the following theorem of~\cite{6crandall1980monotone}.
+\begin{theorem}[Crandall--Majda]
+    Let $u_0$ be bounded and integrable, and let a conservative scheme with a consistent flux be monotone for the fixed ratio $\lambda = \Delta t/h$. Then the numerical solutions $u_h$ converge in $L^1_{\mathrm{loc}}(\bbR\times[0, \infty))$ to the entropy solution as $h\to 0$.
+\end{theorem}
+The uniqueness in Theorem~\ref{Thm: 6-Kru} is what makes the whole sequence converge, not only a subsequence. The theorem covers Godunov's scheme and the Lax--Friedrichs scheme, while the Roe flux of the last example is not monotone.
+\begin{remark}[rate of convergence]
+    \cite{6kuznetsov1976accuracy} proved that the $L^1$ error of a monotone scheme is $\cO(h^{1/2})$ when $u_0$ has bounded variation. The rate $\frac{1}{2}$ is attained already for the advection of a jump. By its modified equation, the upwind scheme smears the jump over a width of order $\sqrt{ht}$, and the $L^1$ error is of the same order. On a grid with $N$ cells, one step costs $\cO(N)$ operations, and a fixed time needs $\cO(N)$ steps. To halve the $L^1$ error, we need four times as many cells and sixteen times the work.
+\end{remark}
+The first-order accuracy is not a weakness of Godunov's particular flux. For the linear advection equation $u_t + au_x = 0$ with $a > 0$, we consider a linear scheme
+\begin{equation*}
+    u_j^{n+1} = \sum_{k=-p}^{q}c_ku_{j+k}^n,
+\end{equation*}
+where the coefficients depend only on the Courant number $\nu = a\lambda$. The scheme is monotone if and only if all $c_k\ge 0$. The local truncation error of Section~\ref{Sec: 6-FDM} is the defect of the exact solution in one step, divided by $\Delta t$. Since $u(x, t + \Delta t) = u(x - \nu h, t)$, the Taylor expansion of the defect gives
+\begin{equation*}
+    \begin{aligned}
+        \sum_kc_ku(x_j + kh, t) - u(x_j, t + \Delta t) &= \Big(\sum_kc_k - 1\Big)u + h\Big(\sum_kkc_k + \nu\Big)u_x\\
+        &\quad + \frac{h^2}{2}\Big(\sum_kk^2c_k - \nu^2\Big)u_{xx} + \cO(h^3),
+    \end{aligned}
+\end{equation*}
+where $u$ and its derivatives are evaluated at $(x_j, t)$. With $\Delta t = \lambda h$, the truncation error is $\cO(h^2)$ for every smooth solution, which means second order, if and only if the three moments satisfy
+\begin{equation*}
+    \sum_kc_k = 1,\qquad\sum_kkc_k = -\nu,\qquad\sum_kk^2c_k = \nu^2.
+\end{equation*}
+\begin{remark}[numerical diffusion]
+    For the upwind scheme, $c_{-1} = \nu$ and $c_0 = 1 - \nu$, and the second moment is $\nu$. The defect is $\frac{h^2}{2}\nu(1 - \nu)u_{xx}$ to leading order. Divided by $\Delta t$, this is the numerical diffusion $\frac{ah}{2}(1 - \nu)u_{xx}$ of the modified equation.
+\end{remark}
+\begin{theorem}[Godunov's order barrier]\label{Thm: 6-God-Bar}
+    A linear monotone scheme of second order for the advection equation is the exact shift $u_j^{n+1} = u_{j-\nu}^n$, which requires an integer Courant number $\nu$. In particular, for a non-integer Courant number, a linear monotone scheme is at most first order.
+\end{theorem}
+\begin{proof}
+    Let all $c_k\ge 0$. By the Cauchy--Schwarz inequality and the three moment conditions,
+    \begin{equation*}
+        \nu^2 = \Big(\sum_kk\sqrt{c_k}\cdot\sqrt{c_k}\Big)^2\le\sum_kk^2c_k\sum_kc_k = \nu^2.
+    \end{equation*}
+    Equality holds only if the vectors $(k\sqrt{c_k})_k$ and $(\sqrt{c_k})_k$ are parallel, which means that $k = \mu$ for every $k$ with $c_k > 0$ and some constant $\mu$. Therefore only one coefficient is nonzero, it equals one by the first moment condition, and $\mu = -\nu$ by the second one.
+\end{proof}
+\cite{6godunov1959difference} proved this barrier together with his scheme. For example, the Lax--Wendroff scheme has the coefficients
+\begin{equation*}
+    c_{-1} = \frac{\nu(1 + \nu)}{2},\qquad c_0 = 1 - \nu^2,\qquad c_1 = -\frac{\nu(1 - \nu)}{2},
+\end{equation*}
+and $c_1 < 0$ for $0 < \nu < 1$, which explains its oscillations near a jump.
+\begin{remark}[nonlinear monotone schemes]
+    The barrier extends to nonlinear schemes. \cite{6harten1976finite} showed that every monotone conservative scheme is at most first order accurate, and they also showed that convergent monotone schemes converge to the entropy solution, while the Lax--Wendroff scheme need not.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{High-Resolution Schemes}}{High-Resolution Schemes}}
+\begin{corrblock}
+By Godunov's barrier, a second-order scheme without spurious oscillations must be nonlinear even for the advection equation, which means that its coefficients depend on the data. High-resolution schemes are second order where the solution is smooth and monotone, and they fall back to a first-order monotone flux near discontinuities and extrema. We measure the oscillations by the total variation, and we call a scheme \emph{total variation diminishing} (TVD) if $TV(u^{n+1})\le TV(u^n)$ for all periodic data. Every monotone scheme is TVD by Theorem~\ref{Thm: 6-Mon}, while the Lax--Wendroff scheme increases the total variation of a jump (Problem~\ref{Prb: 6-LW-TV}). The following lemma of~\cite{6harten1983high} gives a simple sufficient condition.
+\begin{lemma}[Harten]\label{Lem: 6-Har}
+    Suppose that a scheme can be written as
+    \begin{equation}\label{EQ: 6-Har}
+        u_j^{n+1} = u_j^n - C_{j-1/2}\big(u_j^n - u_{j-1}^n\big) + D_{j+1/2}\big(u_{j+1}^n - u_j^n\big),
+    \end{equation}
+    where the coefficients may depend on the data and satisfy, for every $j$,
+    \begin{equation*}
+        C_{j+1/2}\ge 0,\qquad D_{j+1/2}\ge 0,\qquad C_{j+1/2} + D_{j+1/2}\le 1.
+    \end{equation*}
+    Then the scheme is TVD.
+\end{lemma}
+\begin{proof}
+    Let $\Delta_{j+1/2} = u_{j+1}^n - u_j^n$. We subtract the scheme at $j$ from the scheme at $j + 1$ and obtain
+    \begin{equation*}
+        u_{j+1}^{n+1} - u_j^{n+1} = \big(1 - C_{j+1/2} - D_{j+1/2}\big)\Delta_{j+1/2} + C_{j-1/2}\Delta_{j-1/2} + D_{j+3/2}\Delta_{j+3/2}.
+    \end{equation*}
+    All three coefficients are nonnegative. We take absolute values, sum over $j$, and shift the index in the last two sums, then
+    \begin{equation*}
+        TV(u^{n+1})\le\sum_j\Big(\big(1 - C_{j+1/2} - D_{j+1/2}\big) + C_{j+1/2} + D_{j+1/2}\Big)|\Delta_{j+1/2}| = TV(u^n).
+    \end{equation*}
+\end{proof}
+The MUSCL approach of~\cite{6vanleer1979towards} replaces the piecewise constant function in Godunov's scheme by a piecewise linear one, whose slopes are limited such that no new extrema appear at the cell boundaries.
+\begin{definition}[MUSCL scheme with the minmod limiter]
+    The minmod function is
+    \begin{equation*}
+        \mathrm{minmod}(a, b) = \begin{cases}\sgn(a)\min(|a|, |b|), & ab > 0,\\ 0, & ab\le 0.\end{cases}
+    \end{equation*}
+    In the cell $C_j$, the reconstruction is $u_j + \sigma_j(x - x_j)$ with the slope
+    \begin{equation*}
+        h\sigma_j = \mathrm{minmod}\big(u_{j+1} - u_j, u_j - u_{j-1}\big),
+    \end{equation*}
+    and its values at the two sides of the boundary $x_{j+1/2}$ are
+    \begin{equation*}
+        u_{j+1/2}^- = u_j + \frac{h}{2}\sigma_j,\qquad u_{j+1/2}^+ = u_{j+1} - \frac{h}{2}\sigma_{j+1}.
+    \end{equation*}
+    With a monotone two-point flux $F$, the MUSCL scheme is
+    \begin{equation}\label{EQ: 6-MUSCL}
+        u_j^{n+1} = u_j^n - \lambda\Big(F\big(u_{j+1/2}^-, u_{j+1/2}^+\big) - F\big(u_{j-1/2}^-, u_{j-1/2}^+\big)\Big),
+    \end{equation}
+    where the slopes and the boundary values are computed from $u^n$.
+\end{definition}
+The value $u_{j+1/2}^-$ lies between $u_j$ and $u_{j+1}$, and so does $u_{j+1/2}^+$. At a local extremum of the data, and next to an isolated jump between two constant states, the minmod slope is zero, and the scheme reduces to the first-order scheme with the flux $F$ there. For the step condition, let the flux satisfy
+\begin{equation*}
+    0\le\frac{F(u', v) - F(u, v)}{u' - u}\le L_1,\qquad 0\le-\frac{F(u, v') - F(u, v)}{v' - v}\le L_2
+\end{equation*}
+for all states in the range of the data. For the Godunov flux, we may take $L_1 = \max f'^+$ and $L_2 = \max f'^-$ over this range, where $f'^+ = \max(f', 0)$ and $f'^- = \max(-f', 0)$. For Burgers' equation with data in $[m, M]$, this gives $L_1 = \max(M, 0)$ and $L_2 = \max(-m, 0)$.
+\begin{theorem}[MUSCL is TVD]\label{Thm: 6-MUSCL}
+    If $\frac{3}{2}\lambda(L_1 + L_2)\le 1$, then the MUSCL scheme with the minmod limiter is TVD. Moreover, every new value lies between the smallest and the largest of the old values in its cell and in the two neighboring cells.
+\end{theorem}
+\begin{proof}
+    We drop the time index $n$ and write $\Delta_{j+1/2} = u_{j+1} - u_j$ and $F_{j+1/2} = F(u_{j+1/2}^-, u_{j+1/2}^+)$. We split the flux difference into a change of the first argument and a change of the second one,
+    \begin{equation*}
+        F_{j+1/2} - F_{j-1/2} = a_j\big(u_{j+1/2}^- - u_{j-1/2}^-\big) + b_j\big(u_{j+1/2}^+ - u_{j-1/2}^+\big),
+    \end{equation*}
+    where
+    \begin{equation*}
+        \begin{aligned}
+            a_j &= \frac{F(u_{j+1/2}^-, u_{j+1/2}^+) - F(u_{j-1/2}^-, u_{j+1/2}^+)}{u_{j+1/2}^- - u_{j-1/2}^-}\in[0, L_1],\\
+            b_j &= \frac{F(u_{j-1/2}^-, u_{j+1/2}^+) - F(u_{j-1/2}^-, u_{j-1/2}^+)}{u_{j+1/2}^+ - u_{j-1/2}^+}\in[-L_2, 0],
+        \end{aligned}
+    \end{equation*}
+    and a quotient with a vanishing denominator is set to zero. The minmod function satisfies $0\le\mathrm{minmod}(a, b)/a\le 1$ and $0\le\mathrm{minmod}(a, b)/b\le 1$. Therefore
+    \begin{equation*}
+        \begin{aligned}
+            u_{j+1/2}^- - u_{j-1/2}^- &= \Delta_{j-1/2} + \frac{1}{2}\big(h\sigma_j - h\sigma_{j-1}\big) = \alpha_j\Delta_{j-1/2},\\
+            \alpha_j &= 1 + \frac{h\sigma_j}{2\Delta_{j-1/2}} - \frac{h\sigma_{j-1}}{2\Delta_{j-1/2}}\in\Big[\frac{1}{2}, \frac{3}{2}\Big],
+        \end{aligned}
+    \end{equation*}
+    where we set $\alpha_j = 1$ if $\Delta_{j-1/2} = 0$, since both slopes vanish in this case. In the same way,
+    \begin{equation*}
+        u_{j+1/2}^+ - u_{j-1/2}^+ = \Delta_{j+1/2} - \frac{1}{2}\big(h\sigma_{j+1} - h\sigma_j\big) = \beta_j\Delta_{j+1/2},\qquad\beta_j\in\Big[\frac{1}{2}, \frac{3}{2}\Big].
+    \end{equation*}
+    The scheme becomes
+    \begin{equation*}
+        u_j^{n+1} = u_j - \lambda a_j\alpha_j\Delta_{j-1/2} - \lambda b_j\beta_j\Delta_{j+1/2},
+    \end{equation*}
+    which is the form~\eqref{EQ: 6-Har} with
+    \begin{equation*}
+        0\le C_{j-1/2} = \lambda a_j\alpha_j\le\frac{3}{2}\lambda L_1,\qquad 0\le D_{j+1/2} = -\lambda b_j\beta_j\le\frac{3}{2}\lambda L_2.
+    \end{equation*}
+    The step condition gives $C_{j+1/2} + D_{j+1/2}\le 1$, and Lemma~\ref{Lem: 6-Har} applies. It also gives $C_{j-1/2} + D_{j+1/2}\le 1$, therefore each new value is a convex combination of three neighboring old values.
+\end{proof}
+\begin{example}[the step condition is sharp]
+    For the advection equation with $a > 0$ and the upwind flux $F(u, v) = au$, we have $L_1 = a$ and $L_2 = 0$, and the step condition reads $\nu = a\lambda\le\frac{2}{3}$. Consider the data
+    \begin{equation*}
+        u_j = 0\quad(j\le 0),\qquad u_1 = 1,\qquad u_j = 2\quad(j\ge 2).
+    \end{equation*}
+    The slopes are $h\sigma_1 = 1$ and zero in all other cells, and the scheme gives
+    \begin{equation*}
+        u_1^{n+1} = 1 - \nu\big(u_{3/2}^- - u_{1/2}^-\big) = 1 - \frac{3}{2}\nu,\qquad u_2^{n+1} = 2 - \frac{\nu}{2},
+    \end{equation*}
+    while all other values stay. For $\nu > \frac{2}{3}$, the new value $u_1^{n+1}$ is negative, and the total variation grows from $2$ to $3\nu$.
+\end{example}
+The limiter costs accuracy only at extrema. We check this for the advection equation with $a > 0$ and the upwind flux, where the semi-discrete scheme reads
+\begin{equation*}
+    \frac{du_j}{dt} = -\frac{a}{h}\big(u_{j+1/2}^- - u_{j-1/2}^-\big).
+\end{equation*}
+We insert the exact cell averages $\bar{u}_j(t)$ into the scheme. Their exact derivative is $-\frac{a}{h}(u(x_{j+1/2}, t) - u(x_{j-1/2}, t))$, and the difference of the two right-hand sides is the truncation error $\tau_j$.
+\begin{proposition}[accuracy away from extrema]
+    Let $u$ be a solution with bounded derivatives up to the third order. If $u_x$ does not vanish on $[x_{j-5/2}, x_{j+3/2}]$, then $\tau_j = \cO(h^2)$ for all sufficiently small $h$. In a cell that contains a strict extremum of $u$, the minmod slope is zero, and $\tau_j$ is only $\cO(h)$.
+\end{proposition}
+\begin{proof}
+    The cell averages are the values $\bar{u}_j = U(x_j)$ of the smooth function $U(x) = \frac{1}{h}\int_{x-h/2}^{x+h/2}u\,dy = u + \frac{h^2}{24}u_{xx} + \cO(h^3)$, and the differences are $\Delta_{j+1/2} = hu_x(x_{j+1/2}) + \cO(h^3)$. For small $h$, two neighboring differences in the stencil have the sign of $u_x$, and the minmod function chooses the one with the smaller modulus. The two choices give
+    \begin{equation*}
+        \begin{aligned}
+            \frac{\bar{u}_j + \bar{u}_{j+1}}{2} &= u(x_{j+1/2}) + \frac{h^2}{6}u_{xx}(x_{j+1/2}) + \cO(h^3),\\
+            \frac{3\bar{u}_j - \bar{u}_{j-1}}{2} &= u(x_{j+1/2}) - \frac{h^2}{3}u_{xx}(x_{j+1/2}) + \cO(h^3),
+        \end{aligned}
+    \end{equation*}
+    therefore $u_{j+1/2}^- = u(x_{j+1/2}) + \gamma_jh^2u_{xx}(x_{j+1/2}) + \cO(h^3)$ with $\gamma_j\in\{\frac{1}{6}, -\frac{1}{3}\}$, and
+    \begin{equation*}
+        \tau_j = -ah\Big(\gamma_ju_{xx}(x_{j+1/2}) - \gamma_{j-1}u_{xx}(x_{j-1/2})\Big) + \cO(h^2).
+    \end{equation*}
+    If $\gamma_j = \gamma_{j-1}$, the bracket is $\cO(h)$. The choice in the cell $C_j$ depends on the sign of $|\Delta_{j+1/2}| - |\Delta_{j-1/2}|$, which is the sign of $u_xu_{xx}(x_j)h^2 + \cO(h^3)$. If the choices in two neighboring cells differ, then $u_{xx}$ changes its sign near these cells or is already small there. Since $u_{xxx}$ is bounded, in both cases $u_{xx} = \cO(h)$ at the two boundaries, and the bracket is again $\cO(h)$. In a cell with a strict extremum, the two differences have opposite signs, and the slope is zero. Then $u_{j+1/2}^- = \bar{u}_j$ differs from $u(x_{j+1/2})$ by $\frac{h}{2}u_x + \cO(h^2) = \cO(h^2)$. This error is not a smooth function of $j$, and the difference of two such errors, divided by $h$, is only $\cO(h)$.
+\end{proof}
+The semi-discrete scheme still needs a time integrator. Let $L(u)_j = -\frac{1}{h}(F_{j+1/2} - F_{j-1/2})$ be the right-hand side of the semi-discrete MUSCL scheme, then~\eqref{EQ: 6-MUSCL} is the forward Euler step $u + \Delta tL(u)$. Heun's method is second order and can be written as
+\begin{equation*}
+    u^{(1)} = u^n + \Delta tL(u^n),\qquad u^{n+1} = \frac{1}{2}u^n + \frac{1}{2}\Big(u^{(1)} + \Delta tL\big(u^{(1)}\big)\Big),
+\end{equation*}
+which is an average of forward Euler steps. The total variation is a seminorm, and $u^{(1)}$ stays in the range of $u^n$ by Theorem~\ref{Thm: 6-MUSCL}, therefore
+\begin{equation*}
+    \begin{aligned}
+        TV(u^{n+1})&\le\frac{1}{2}TV(u^n) + \frac{1}{2}TV\Big(u^{(1)} + \Delta tL\big(u^{(1)}\big)\Big)\\
+        &\le\frac{1}{2}TV(u^n) + \frac{1}{2}TV(u^{(1)})\le TV(u^n)
+    \end{aligned}
+\end{equation*}
+under the same step condition. Every Runge--Kutta method that is a convex combination of forward Euler steps with the step size $\Delta t$ keeps the TVD property in the same way. We collect the steps in Algorithm~\ref{ALG: 6-MUSCL}.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{MUSCL scheme with the minmod limiter and Heun's method}
+    \label{ALG: 6-MUSCL}
+    \KwData{cell averages $u_1,\dots,u_N$ of periodic data $u_0$, monotone flux $F$ with the bounds $L_1, L_2$ over the range of $u_0$, final time $T$}
+    \KwResult{cell averages at the time $T$}
+    $t\gets 0$\\
+    \While{$t < T$}{
+        $\Delta t\gets\min\big(\frac{2h}{3(L_1 + L_2)}, T - t\big)$\\
+        $u^{(1)}\gets u + \Delta tL(u)$\\
+        $u\gets\frac{1}{2}u + \frac{1}{2}\big(u^{(1)} + \Delta tL(u^{(1)})\big)$\\
+        $t\gets t + \Delta t$
+    }
+    \textbf{evaluation of} $L(u)$: for $j = 1,\dots,N$, compute $h\sigma_j$, $u_{j+1/2}^{\pm}$ and $F_{j+1/2}$ with periodic indices, then $L(u)_j = -(F_{j+1/2} - F_{j-1/2})/h$
+\end{algorithm}
+\begin{remark}[cost]
+    One evaluation of $L$ costs $\cO(N)$ operations, and the step size is proportional to $h$. Therefore the computation up to a fixed time costs $\cO(N^2)$ operations, the same order as Godunov's scheme with twice the work per step. For a smooth and monotone solution, the error is $\cO(h^2)$ instead of $\cO(h)$, and near a jump the scheme keeps the sharp profile of Godunov's scheme without oscillations.
+\end{remark}
+\end{corrblock}
+\section{Pseudospectral Method}
+\begin{corrblock}
+\label{Sec: 6-PS}
+A finite difference method approximates a derivative from a few neighboring grid values, and its error is a fixed power of the grid size. A pseudospectral method interpolates all grid values by one global function, a trigonometric polynomial for periodic problems or an algebraic polynomial on an interval, and differentiates the interpolant. For smooth solutions, the error then decays faster than any power of the number of grid points, and much coarser grids suffice. The price is that every derivative couples all grid values, and we compute these derivatives with the FFT. Nonlinear terms are evaluated pointwise on the grid and only then transformed. This is cheaper than the convolution of coefficients in a spectral Galerkin method, and it is the origin of the name pseudospectral.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Fourier Collocation}}{Fourier Collocation}}
+\begin{corrblock}
+We consider $2\pi$-periodic functions on the grid
+\begin{equation*}
+    x_j = \frac{2\pi j}{N},\quad j = 0, 1, \dots, N-1,\qquad N = 2n+1.
+\end{equation*}
+For the grid values $u_j = u(x_j)$, one FFT computes the discrete Fourier coefficients~\eqref{EQ: GAMMA} and the trigonometric interpolant
+\begin{equation*}
+    \tilde{u}_m = \frac{1}{N}\sum_{j=0}^{N-1}u_je^{-imx_j},\qquad I_Nu(x) = \sum_{|m|\le n}\tilde{u}_me^{imx}.
+\end{equation*}
+\begin{definition}[Fourier differentiation]
+    The Fourier collocation derivative of order $p$ of the grid values is the derivative of the interpolant at the grid points,
+    \begin{equation}
+        (D_N^{(p)}u)_j := (I_Nu)^{(p)}(x_j) = \sum_{|m|\le n}(im)^p\tilde{u}_me^{imx_j},\quad j = 0, 1, \dots, N-1.
+    \end{equation}
+\end{definition}
+We compute it with one FFT, a multiplication of the coefficients by $(im)^p$ and one inverse FFT, which costs $\cO(N\log N)$ flops. The derivative of a trigonometric polynomial of degree $n$ is again one, therefore the matrix $D_N^{(p)}$ is the $p$-th power of the first derivative matrix $D_N$. A shift of the grid values shifts the interpolant, so $D_N$ is a circulant matrix, and by Theorem~\ref{Thm: 8-Cir-Dia} the discrete Fourier transform diagonalizes it. Its eigenvalues are the numbers $im$ with $|m|\le n$, and the eigenvectors are the grid values of $e^{imx}$. All entries of $D_N$ off the diagonal are nonzero (Problem~\ref{Prb: 6-PS-Dif}), and a product with the matrix would cost $\cO(N^2)$ flops.
+
+\begin{remark}[even number of points]
+    For the FFT, one often prefers an even number of points. Then the interpolant contains the highest mode $\cos(Nx/2)$, which takes the values $(-1)^j$ on the grid. Its derivative vanishes at all grid points, and for odd $p$ we set the coefficient of this mode to zero. Everything else stays the same.
+\end{remark}
+
+The eigenvalues decide the explicit time steps. For the heat equation $u_t = u_{xx}$, the semi-discrete system $v' = D_N^2v$ has the eigenvalues $-m^2$. For the advection equation $u_t + cu_x = 0$, the eigenvalues $-icm$ of $-cD_N$ lie on the imaginary axis, where the forward Euler method is unstable for every step size. By the absolute stability~\eqref{EQ: ASTAB}, the forward Euler method for the heat equation and the classical Runge--Kutta method for the advection equation are stable if
+\begin{equation*}
+    n^2\Delta t\le 2,\qquad |c|\,n\,\Delta t\le 2\sqrt{2},
+\end{equation*}
+respectively, since the stability region of the Runge--Kutta method (Figure~\ref{FIG: 5-RK-STAB}) contains the segment of the imaginary axis between $\pm 2\sqrt{2}i$. With the grid size $h = 2\pi/N$, we have $n < \pi/h$. At the same grid size, these limits are smaller than those of the central differences by the factors $\pi^2/4$ and $\pi$, but the grid can be much coarser.
+
+The accuracy depends on the decay of the Fourier coefficients
+\begin{equation*}
+    \gamma_k = \frac{1}{2\pi}\int_0^{2\pi}u(x)e^{-ikx}\,dx.
+\end{equation*}
+For analytic functions, the decay is exponential, and the rate is the distance from the real axis to the nearest singularity. This is the periodic analog of the Bernstein ellipse in the Chebyshev case.
+\begin{lemma}\label{Lem: 6-PS-Str}
+    Let $u$ be $2\pi$-periodic and analytic in the strip $S_a = \{z\in\bbC : |\Im z| < a\}$, and let $|u(z)|\le M$ in $S_a$. Then
+    \begin{equation*}
+        |\gamma_k|\le Me^{-a|k|},\quad k\in\bbZ.
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    Let $k > 0$ and $0 < \sigma < a$. We integrate $u(z)e^{-ikz}$ along the boundary of the rectangle with the vertices $0$, $2\pi$, $2\pi - i\sigma$ and $-i\sigma$. The integral vanishes by Cauchy's theorem, and the two vertical sides cancel by periodicity. Therefore
+    \begin{equation*}
+        \gamma_k = \frac{1}{2\pi}\int_0^{2\pi}u(x - i\sigma)e^{-ik(x - i\sigma)}\,dx,\qquad |\gamma_k|\le Me^{-k\sigma}.
+    \end{equation*}
+    We let $\sigma\to a$. For $k < 0$, we move the contour upwards in the same way.
+\end{proof}
+\begin{theorem}\label{Thm: 6-PS-Acc}
+    Let $p\ge 0$, and let $u$ be $2\pi$-periodic with $\sum_k|k|^p|\gamma_k| < \infty$. Then
+    \begin{equation}
+        \max_{x}\left|u^{(p)}(x) - (I_Nu)^{(p)}(x)\right|\le 2\sum_{|k|>n}|k|^p|\gamma_k|.
+    \end{equation}
+    If $u$ is analytic and bounded by $M$ in the strip $S_a$, then the right-hand side is at most
+    \begin{equation*}
+        4M\sum_{k>n}k^pe^{-ak} = \cO\left(n^pe^{-an}\right).
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    By the aliasing formula~\eqref{EQ: ALIASING}, the discrete coefficients satisfy $\tilde{u}_m - \gamma_m = \sum_{l\neq 0}\gamma_{m+lN}$, therefore
+    \begin{equation*}
+        (I_Nu)^{(p)}(x) - u^{(p)}(x) = \sum_{|m|\le n}(im)^p\sum_{l\neq 0}\gamma_{m+lN}e^{imx} - \sum_{|k|>n}(ik)^p\gamma_ke^{ikx}.
+    \end{equation*}
+    For $|m|\le n$ and $l\neq 0$, the index $k = m + lN$ satisfies
+    \begin{equation*}
+        |k|\ge N - n > |m|,
+    \end{equation*}
+    and as $m$ and $l$ run through these values, $k$ runs exactly once through all $|k| > n$. Then each of the two sums is bounded by $\sum_{|k|>n}|k|^p|\gamma_k|$. The second claim follows from Lemma~\ref{Lem: 6-PS-Str}.
+\end{proof}
+The theorem tells us how many grid points we need. The error of the derivative is below a tolerance $\delta$ once $n$ is somewhat larger than $\frac{1}{a}\log\frac{1}{\delta}$, and the factor $n^p$ only adds a logarithmic correction. It is the distance $a$ of the nearest complex singularity, not the size of the derivatives on the real axis, that decides the resolution.
+\begin{example}[Poisson kernel]
+    Let $0 < r < 1$. We add the two geometric series with the ratios $re^{\pm ix}$ and subtract one, then
+    \begin{equation*}
+        u(x) = \frac{1 - r^2}{1 - 2r\cos x + r^2} = \sum_{k\in\bbZ}r^{|k|}e^{ikx}.
+    \end{equation*}
+    The denominator vanishes where $2r\cos z = 1 + r^2$, and the nearest such points are $z = \pm i\log\frac{1}{r}$. Therefore $u$ is analytic in $S_a$ for every $a < \log\frac{1}{r}$, and the coefficients $\gamma_k = e^{-|k|\log(1/r)}$ show that the rate in the lemma cannot be improved. When $r\to 1$, the poles approach the real axis, and the number of grid points grows like $\frac{1}{1-r}\log\frac{1}{\delta}$.
+\end{example}
+\begin{remark}[finite smoothness]
+    Let $s > \frac{1}{2}$ and $s\ge p$, and let $|u|_{H^s} < \infty$ as in Theorem~\ref{Thm: 2-Tri-L2}. The proof of that theorem, applied to the error formula in the last proof, gives
+    \begin{equation*}
+        \left\|u^{(p)} - (I_Nu)^{(p)}\right\|_{L^2(0, 2\pi)}\le\sqrt{1 + 2\zeta(2s)}\;n^{p-s}|u|_{H^s}.
+    \end{equation*}
+    Every derivative costs one power of $n$. A solution with a jump in some derivative converges only algebraically, and shocks need the finite volume methods.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Aliasing}}{Aliasing}}
+\begin{corrblock}
+In a nonlinear equation such as Burgers' equation $u_t + uu_x = 0$, the pseudospectral method multiplies the values of $u$ and of its collocation derivative at every grid point. On the grid, the modes $e^{ikx}$ and $e^{i(k+N)x}$ coincide. The product of two trigonometric polynomials of degree $n$ has the degree $2n$, and its high modes are folded back into the range $|m|\le n$. The aliasing formula describes this for one function, and for products we obtain the following.
+\begin{lemma}[aliasing of products]\label{Lem: 6-PS-Ali}
+    Let $p(x) = \sum_{|k|\le n}\hat{p}_ke^{ikx}$ and $q(x) = \sum_{|l|\le n}\hat{q}_le^{ilx}$, and let $w_j = p(x_j)q(x_j)$. Then the discrete Fourier coefficients of the grid values $w_j$ are
+    \begin{equation}
+        \tilde{w}_m = \sum_{k + l = m}\hat{p}_k\hat{q}_l + \sum_{k + l = m\pm N}\hat{p}_k\hat{q}_l,\quad |m|\le n,
+    \end{equation}
+    where all sums run over $|k|, |l|\le n$. The first sum is the coefficient of $e^{imx}$ in the product $pq$, and the second sum is the aliasing error.
+\end{lemma}
+\begin{proof}
+    We insert the two sums into the definition of $\tilde{w}_m$, then
+    \begin{equation*}
+        \tilde{w}_m = \sum_{|k|, |l|\le n}\hat{p}_k\hat{q}_l\,\frac{1}{N}\sum_{j=0}^{N-1}e^{i(k + l - m)x_j}.
+    \end{equation*}
+    The inner sum equals one if $k + l - m$ is a multiple of $N$ and zero otherwise. Since $|k + l - m|\le 3n < 2N$, the only multiples are $0$ and $\pm N$.
+\end{proof}
+\begin{corollary}[dealiasing]\label{Cor: 6-PS-Dea}
+    Let $u_1, \dots, u_r$ be trigonometric polynomials whose coefficients vanish for $|k| > K$, and let $(r+1)K < N$. Then the discrete Fourier coefficients of the grid values of $u_1\cdots u_r$ with $|m|\le K$ are the exact coefficients of this product.
+\end{corollary}
+\begin{proof}
+    As in the last proof, $\tilde{w}_m$ collects the products of coefficients with $k_1 + \dots + k_r - m\in N\bbZ$. Since $|k_1 + \dots + k_r - m|\le(r+1)K < N$, only the exact products with $k_1 + \dots + k_r = m$ remain.
+\end{proof}
+For a quadratic term, $r = 2$, this is the \emph{$2/3$ rule} of~\cite{6orszag1971elimination}. We set the coefficients with $|k|\ge N/3$ to zero before the product and again after it, and the retained coefficients are exact. Let $P_K$ truncate the Fourier series to the modes $|k|\le K$, then the dealiased product is $P_K(P_Ku\cdot P_Kv)$, which is the product of the Galerkin method. One dealiased product costs three FFTs of length $N$, and one third of the modes is not used. For the cubic term of a reaction--diffusion equation, $r = 3$ and we keep $|k| < N/4$. Instead of the truncation, we may also evaluate the product on a finer grid (Problem~\ref{Prb: 6-PS-Pad}).
+
+The dealiasing matters for the stability of long computations. For smooth solutions of Burgers' equation, the energy $\int_0^{2\pi}u^2\,dx$ is conserved, and so is the energy of the dealiased semi-discretization
+\begin{equation*}
+    \partial_tu_K = -P_K\left(u_K\partial_xu_K\right),\qquad P_Ku_K = u_K.
+\end{equation*}
+Since $P_K$ is an orthogonal projection, we obtain
+\begin{equation*}
+    \begin{aligned}
+        \frac{d}{dt}\int_0^{2\pi}u_K^2\,dx &= -2\int_0^{2\pi}u_K\,P_K(u_K\partial_xu_K)\,dx = -2\int_0^{2\pi}u_K^2\,\partial_xu_K\,dx\\
+        &= -\frac{2}{3}\int_0^{2\pi}\partial_x\left(u_K^3\right)dx = 0.
+    \end{aligned}
+\end{equation*}
+For the aliased product, the corresponding discrete sum $\sum_ju_j^2(D_Nu)_j$ does not vanish in general, and the aliasing error can feed energy into the high modes until the computation blows up.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Chebyshev Collocation}}{Chebyshev Collocation}}
+\begin{corrblock}
+On an interval with boundary conditions, the periodic extension of the solution is not smooth, and the Fourier method converges slowly. We use instead the polynomial interpolation at the Chebyshev--Lobatto points
+\begin{equation*}
+    x_j = \cos\frac{j\pi}{N},\quad j = 0, 1, \dots, N,
+\end{equation*}
+which are the extrema of $T_N$ (Theorem~\ref{Thm: 2-Che-Pro}) and include both endpoints, where the boundary conditions are imposed. Let $p_N\in\Pi_N$ interpolate the grid values $u_j$. The differentiation matrix $D_N$ maps the grid values to the values of $p_N'$ at the grid points.
+\begin{lemma}[differentiation matrix]\label{Lem: 6-PS-DM}
+    Let $x_0, \dots, x_N$ be distinct nodes with the barycentric weights $k_j$ of~\eqref{EQ: BARY-1}, and let $\ell_j$ be the Lagrange polynomials. Then
+    \begin{equation}
+        (D_N)_{ij} = \ell_j'(x_i) = \frac{k_j/k_i}{x_i - x_j},\quad i\neq j,\qquad (D_N)_{ii} = -\sum_{j\neq i}(D_N)_{ij}.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    With $q(x) = \prod_{s=0}^N(x - x_s)$, we have $\ell_j(x) = k_jq(x)/(x - x_j)$, therefore
+    \begin{equation*}
+        \ell_j'(x) = k_j\frac{q'(x)(x - x_j) - q(x)}{(x - x_j)^2}.
+    \end{equation*}
+    At $x = x_i\neq x_j$, we use $q(x_i) = 0$ and $q'(x_i) = \prod_{s\neq i}(x_i - x_s) = 1/k_i$. Since $\sum_j\ell_j\equiv 1$, the derivatives at $x_i$ sum to zero, which gives the diagonal.
+\end{proof}
+For the Chebyshev--Lobatto points, the weights are simple. The interior points are the zeros of $T_N'$, therefore $q(x) = c(x^2 - 1)T_N'(x)$ with a constant $c$. We evaluate Chebyshev's equation (Subsection~\ref{SSec: 5-Ort-Pol})
+\begin{equation*}
+    (1 - x^2)T_N'' - xT_N' + N^2T_N = 0
+\end{equation*}
+at the interior points, where $T_N' = 0$ and $T_N = (-1)^j$, and at the endpoints, where the first term vanishes. This gives $T_N'(\pm 1) = (\pm 1)^{N-1}N^2$ and
+\begin{equation*}
+    q'(x_j) = cN^2(-1)^j,\quad 0 < j < N,\qquad q'(x_0) = 2cN^2,\quad q'(x_N) = 2cN^2(-1)^N.
+\end{equation*}
+After dropping the common factor, the weights are $k_j = (-1)^j\delta_j$ with $\delta_0 = \delta_N = \frac{1}{2}$ and $\delta_j = 1$ otherwise, and the lemma gives
+\begin{equation*}
+    (D_N)_{ij} = \frac{\delta_j}{\delta_i}\,\frac{(-1)^{i+j}}{x_i - x_j},\quad i\neq j.
+\end{equation*}
+
+The matrix is dense, and a product costs $\cO(N^2)$ flops. The derivatives of the interpolant can also be computed with the FFT.
+\begin{remark}[Chebyshev coefficients by the FFT]
+    Since $T_k(\cos\theta) = \cos k\theta$, the interpolant $p_N(\cos\theta) = \sum_{k=0}^Na_k\cos k\theta$ is a trigonometric polynomial in $\theta$, which interpolates the even extension of the data at the points $\theta_j = j\pi/N$. One FFT of length $2N$ gives the coefficients $a_k$, and the coefficients of $p_N' = \sum_kb_kT_k$ follow from the recursion
+    \begin{equation*}
+        c_{k-1}b_{k-1} = b_{k+1} + 2ka_k,\quad k = N, N-1, \dots, 1,\qquad b_N = b_{N+1} = 0,
+    \end{equation*}
+    with $c_0 = 2$ and $c_k = 1$ otherwise. One inverse FFT returns the grid values of $p_N'$, and one derivative costs $\cO(N\log N)$ flops. For analytic $u$, the coefficients decay geometrically, and the derivative converges as fast as for the Fourier method, up to powers of $N$.
+\end{remark}
+For the heat equation $u_t = u_{xx}$ on $(-1, 1)$ with $u(\pm 1, t) = 0$, the boundary values are known. We keep the unknowns at the interior points and the equations there, and obtain for $v = (u_1, \dots, u_{N-1})$
+\begin{equation*}
+    v' = \widetilde{D}_N^{(2)}v,\qquad\widetilde{D}_N^{(2)} = \left((D_N^2)_{ij}\right)_{i,j=1}^{N-1}.
+\end{equation*}
+For inhomogeneous boundary values, the first and the last column of $D_N^2$, multiplied by the boundary values, move to the right-hand side. The boundary value problem $-u'' + \alpha u = f$ becomes a dense linear system with the matrix $\alpha I - \widetilde{D}_N^{(2)}$. Its LU factorization costs $\cO(N^3)$ flops once, and every further solve costs $\cO(N^2)$ flops.
+
+The points cluster at the endpoints, where the first spacing is
+\begin{equation*}
+    x_0 - x_1 = 1 - \cos\frac{\pi}{N} = 2\sin^2\frac{\pi}{2N}\le\frac{\pi^2}{2N^2}.
+\end{equation*}
+The polynomials feel this clustering. We have seen that $T_N'(1) = N^2$, and differentiating Chebyshev's equation once more gives $T_N''(1) = N^2(N^2 - 1)/3$. The grid values of $T_N$ are $(-1)^j$, therefore
+\begin{equation*}
+    \|D_N\|_{\infty}\ge N^2,\qquad\|D_N^2\|_{\infty}\ge\frac{N^2(N^2 - 1)}{3},
+\end{equation*}
+while the Fourier differentiation matrix has the spectral norm $n\approx N/2$ (Problem~\ref{Prb: 6-PS-Dif}). By Markov's inequality (Problem~\ref{Prb: 2-Markov}), no polynomial of degree $N$ bounded by one has a larger first derivative than $T_N$. The eigenvalues show the same growth.
+\begin{theorem}\label{Thm: 6-PS-Che}
+    The eigenvalues of $\widetilde{D}_N^{(2)}$ are real, negative and distinct. Their largest modulus grows like $N^4$.
+\end{theorem}
+\cite{6gottlieb1983spectrum} proved the first claim. \cite{6weideman1988eigenvalues} bounded the spectral radius by means of the characteristic polynomial, and for large $N$ it is about $0.047N^4$. They also showed that only about the fraction $2/\pi$ of the eigenvalues approximate the eigenvalues $-(k\pi/2)^2$ of the continuous problem. The other eigenvalues belong to modes that the grid cannot resolve, and they are much larger.
+
+The theorem decides the explicit time step. The forward Euler method needs $\Delta t\le 2/(0.047N^4)\approx 42N^{-4}$, and other explicit methods differ only by a constant. The solution itself decays on the time scale $4/\pi^2$ of the smallest eigenvalue, therefore the number of steps grows like $N^4$, compared with $N^2$ for the Fourier method. This is the stiffness that we remove by the implicit treatment of the second derivative in the IMEX methods.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Spectral Galerkin Method}}{Spectral Galerkin Method}}
+\begin{corrblock}
+An implicit Euler step of $u_t = u_{xx} + g$ with homogeneous Dirichlet conditions asks for the solution of
+\begin{equation*}
+    -u'' + \alpha u = f\quad\text{on } (-1, 1),\qquad u(\pm 1) = 0,
+\end{equation*}
+with $\alpha = 1/\Delta t$ and $f = \alpha u^n + g$. The implicit part of every IMEX step leads to the same problem. Collocation makes it a dense system, while the Galerkin method with a suitable basis makes it sparse.
+
+We use the weak form~\eqref{EQ: 5-WEAK} with $r = \alpha\ge 0$ on the interval $(-1, 1)$ and the space
+\begin{equation*}
+    V_N = \{v\in\Pi_N : v(\pm 1) = 0\}
+\end{equation*}
+of dimension $N - 1$. The Legendre polynomials satisfy
+\begin{equation*}
+    L_k(1) = 1,\qquad L_k(-1) = (-1)^k,\qquad\|L_k\|^2 = \frac{2}{2k+1},
+\end{equation*}
+and their derivatives are related as follows.
+\begin{lemma}\label{Lem: 6-PS-Leg}
+    For $k\ge 1$,
+    \begin{equation*}
+        (2k+1)L_k = L_{k+1}' - L_{k-1}'.
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    The right-hand side is a polynomial of degree $k$. Let $q\in\Pi_{k-1}$. Since $L_{k+1}$ and $L_{k-1}$ have the same values at $\pm 1$, integration by parts gives
+    \begin{equation*}
+        \int_{-1}^1(L_{k+1} - L_{k-1})'q\,dx = -\int_{-1}^1(L_{k+1} - L_{k-1})q'\,dx = 0,
+    \end{equation*}
+    because $q'\in\Pi_{k-2}$ is orthogonal to both polynomials. Therefore the right-hand side is a multiple of $L_k$. The leading coefficient of $L_k$ is $\frac{(2k)!}{2^k(k!)^2}$, and comparing the leading coefficients of both sides gives the factor $2k+1$.
+\end{proof}
+\begin{definition}[Shen's basis]
+    The basis of $V_N$ proposed by~\cite{6shen1994efficient} consists of
+    \begin{equation}
+        \phi_k = L_k - L_{k+2},\quad k = 0, 1, \dots, N-2.
+    \end{equation}
+\end{definition}
+Each $\phi_k$ vanishes at both endpoints and has the degree $k + 2$, therefore these $N - 1$ functions form a basis of $V_N$. We write $u_N = \sum_kv_k\phi_k$, and the Galerkin equations become
+\begin{equation*}
+    (S + \alpha M)v = \hat{f},\qquad\hat{f}_j = \int_{-1}^1f\phi_j\,dx,
+\end{equation*}
+with the stiffness matrix and the mass matrix
+\begin{equation*}
+    S_{jk} = \int_{-1}^1\phi_k'\phi_j'\,dx,\qquad M_{jk} = \int_{-1}^1\phi_k\phi_j\,dx.
+\end{equation*}
+\begin{theorem}\label{Thm: 6-PS-Shen}
+    The stiffness matrix is diagonal, $S_{jk} = (4k+6)\delta_{jk}$. The mass matrix is symmetric with the nonzero entries
+    \begin{equation*}
+        M_{kk} = \frac{2}{2k+1} + \frac{2}{2k+5},\qquad M_{k,k+2} = M_{k+2,k} = -\frac{2}{2k+5}.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    By Lemma~\ref{Lem: 6-PS-Leg} with $k + 1$ in place of $k$, we have $\phi_k' = -(2k+3)L_{k+1}$. By orthogonality,
+    \begin{equation*}
+        S_{jk} = (2j+3)(2k+3)\int_{-1}^1L_{j+1}L_{k+1}\,dx = (2k+3)^2\frac{2}{2k+3}\delta_{jk} = (4k+6)\delta_{jk}.
+    \end{equation*}
+    The product $\phi_k\phi_j = (L_k - L_{k+2})(L_j - L_{j+2})$ has a nonzero integral only if $j = k$ or $|j - k| = 2$, and the orthogonality of the Legendre polynomials gives the entries.
+\end{proof}
+The mass matrix couples only indices of the same parity. In the even and in the odd unknowns separately, the matrix $S + \alpha M$ is symmetric, positive definite and tridiagonal. The tridiagonal elimination solves the system with $\cO(N)$ flops. The right-hand side is computed by the Gauss--Legendre quadrature (Section~\ref{Sec: 3-GAU-QUA}), and this transform, not the solve, dominates the cost. With the Chebyshev analog $T_k - T_{k+2}$ of the basis, the transforms become FFTs.
+
+The Galerkin method does not remove the stiffness. For the coefficients $v_k = (k/N)^2(1 - k/N)$, a computation with Riemann sums shows that the Rayleigh quotient $v^{\top}Sv/v^{\top}Mv$ behaves like $N^4/42$. Therefore the largest eigenvalue of $M^{-1}S$ grows like $N^4$ as well. What we gain is that every implicit step costs only $\cO(N)$ flops for the solve.
+
+The accuracy follows from the best approximation property of the Galerkin method. We expand $u' = \sum_kb_kL_k$ and denote by $P_{N-1}$ the orthogonal projection of $L^2(-1, 1)$ onto $\Pi_{N-1}$.
+\begin{theorem}\label{Thm: 6-PS-Gal}
+    Let $u$ be the solution of $-u'' + \alpha u = f$, $u(\pm 1) = 0$, with $\alpha\ge 0$ and $u'\in L^2(-1,1)$, and let $u_N\in V_N$ be the Galerkin solution. Then
+    \begin{equation}
+        \|(u - u_N)'\|\le\sqrt{1 + 2\alpha}\,\|u' - P_{N-1}u'\| = \sqrt{1 + 2\alpha}\,\Big(\sum_{k\ge N}\frac{2|b_k|^2}{2k+1}\Big)^{1/2},
+    \end{equation}
+    and for $\alpha = 0$ the inequality is an equality.
+\end{theorem}
+\begin{proof}
+    Let $B(w, v) = (w', v') + \alpha(w, v)$ and $e = u - u_N$. By the Galerkin orthogonality $B(e, v) = 0$ for $v\in V_N$, we have for every $v\in V_N$
+    \begin{equation*}
+        B(e, e) = B(e, u - v)\le B(e, e)^{1/2}B(u - v, u - v)^{1/2},
+    \end{equation*}
+    which means that $u_N$ minimizes $B(u - v, u - v)$ over $V_N$. We choose
+    \begin{equation*}
+        v(x) = \int_{-1}^x(P_{N-1}u')(s)\,ds\in\Pi_N.
+    \end{equation*}
+    Then $v(-1) = 0$, and since $1\in\Pi_{N-1}$,
+    \begin{equation*}
+        v(1) = (P_{N-1}u', 1) = (u', 1) = u(1) - u(-1) = 0.
+    \end{equation*}
+    Therefore $v\in V_N$ and $(u - v)' = u' - P_{N-1}u'$. By the Poincar\'e inequality $\|w\|^2\le 2\|w'\|^2$ on $(-1, 1)$, we obtain
+    \begin{equation*}
+        \|e'\|^2\le B(e, e)\le\|(u - v)'\|^2 + \alpha\|u - v\|^2\le(1 + 2\alpha)\|u' - P_{N-1}u'\|^2.
+    \end{equation*}
+    For $\alpha = 0$, every $w\in V_N$ satisfies $\|(u - w)'\|\ge\|u' - P_{N-1}u'\|$, since $w'\in\Pi_{N-1}$, and $u_N$ is the minimizer. The last identity is Parseval's identity for the Legendre expansion.
+\end{proof}
+The rate is the decay of the Legendre coefficients of $u'$. If $u^{(m+1)}$ is bounded, then the Legendre case of~\eqref{EQ: 4-JAC-COE-ELE} gives $|b_k| = \cO(k^{-m+\frac{1}{2}})$. For even $m$, the remark on the coefficient decay in Subsection~\ref{SSec: 5-Ort-Pol} gives the same rate from the Legendre equation. Then the error is $\cO(N^{-m+\frac{1}{2}})$. If $u$ is analytic inside a Bernstein ellipse with the parameter $\rho > 1$, then the Legendre example of Chapter~\ref{Ch: 4-App} gives $|b_k| = \cO(\sqrt{k}\rho^{-k})$, possibly with a slightly smaller $\rho$. The error is then $\cO(\rho^{-N})$.
+\end{corrblock}
 
 \section{IMEX Method}
+\begin{corrblock}
+\label{Sec: 6-IMEX}
+After a spatial discretization, many evolution equations take the form
+\begin{equation*}
+    u' = F(u) + Lu,
+\end{equation*}
+where $L$ is a stiff linear operator, such as the discrete second derivative of a diffusion term, and $F$ is a nonstiff, possibly nonlinear term, such as an advection or a reaction term. For example, the Fourier collocation of the reaction--diffusion equation
+\begin{equation*}
+    u_t = \eps u_{xx} + f(u)
+\end{equation*}
+gives an operator $L$ which is diagonal in the Fourier basis with the entries $-\eps k^2$, and $F$ evaluates $f$ at the grid points. An explicit method needs time steps of the order $N^{-2}$ because of $L$, and of the order $N^{-4}$ for Chebyshev collocation (Theorem~\ref{Thm: 6-PS-Che}). A fully implicit method needs Newton's method. Every Newton step solves a linear system with the matrix $I - \Delta t(L + F'(u))$, which changes from step to step and is neither diagonal in the Fourier basis nor sparse. An \emph{implicit-explicit} (IMEX) method treats $L$ implicitly and $F$ explicitly, so that every step solves only linear systems with a fixed matrix $I - \beta\Delta tL$. In the Fourier basis these systems are diagonal, and with Shen's basis they are tridiagonal.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{IMEX Schemes}}{IMEX Schemes}}
+\begin{corrblock}
+We write $u_n\approx u(t_n)$ with $t_n = n\Delta t$ and $F_n = F(u_n)$.
+\begin{definition}[IMEX schemes]
+    The IMEX Euler method, the second-order semi-implicit backward differentiation formula (SBDF2) and the Crank--Nicolson Adams--Bashforth method (CNAB) are
+    \begin{equation}
+        \begin{aligned}
+            \frac{u_{n+1} - u_n}{\Delta t} &= F_n + Lu_{n+1},\\
+            \frac{3u_{n+1} - 4u_n + u_{n-1}}{2\Delta t} &= 2F_n - F_{n-1} + Lu_{n+1},\\
+            \frac{u_{n+1} - u_n}{\Delta t} &= \frac{3}{2}F_n - \frac{1}{2}F_{n-1} + \frac{1}{2}L\left(u_{n+1} + u_n\right).
+        \end{aligned}
+    \end{equation}
+\end{definition}
+The IMEX Euler method combines the forward Euler method for $F$ with the backward Euler method for $L$. SBDF2 combines the backward differentiation formula~\eqref{EQ: 5-BDF} of order two for $L$ with the linear extrapolation of $F$ from the two previous steps. CNAB combines the trapezoidal rule for $L$ with the Adams--Bashforth method of order two for $F$. The two-step schemes need $u_1$, which we compute by one IMEX Euler step, and the local error $\cO(\Delta t^2)$ of this step does not spoil the order two. \cite{6ascher1995implicit} analyzed these and higher order IMEX multistep schemes systematically.
+\begin{proposition}\label{Prop: 6-IMEX-Ord}
+    The IMEX Euler method has consistency order one, and SBDF2 and CNAB have consistency order two. All three satisfy the root condition.
+\end{proposition}
+\begin{proof}
+    Let $u$ be a smooth solution and $\Phi(t) = F(u(t))$, so that $u' = \Phi + Lu$. For SBDF2, the Taylor expansion at $t_{n+1}$ gives
+    \begin{equation*}
+        \frac{3u(t_{n+1}) - 4u(t_n) + u(t_{n-1})}{2\Delta t} = u'(t_{n+1}) - \frac{\Delta t^2}{3}u'''(t_{n+1}) + \cO(\Delta t^3),
+    \end{equation*}
+    and the error of the linear extrapolation is the second difference
+    \begin{equation*}
+        \Phi(t_{n+1}) - 2\Phi(t_n) + \Phi(t_{n-1}) = \Delta t^2\Phi''(t_n) + \cO(\Delta t^4).
+    \end{equation*}
+    Since the exact solution satisfies $u' = \Phi + Lu$ at $t_{n+1}$, the local truncation error of SBDF2 is $\cO(\Delta t^2)$. For CNAB, we expand at the midpoint $t_{n+1/2}$, where the difference quotient, the extrapolation of $\Phi$ and the average of $Lu$ at the two time levels have the errors $\cO(\Delta t^2)$. The IMEX Euler method is treated in the same way. For $\Delta t = 0$, the characteristic polynomials of SBDF2 and CNAB are
+    \begin{equation*}
+        3\xi^2 - 4\xi + 1 = (3\xi - 1)(\xi - 1),\qquad\xi^2 - \xi = \xi(\xi - 1),
+    \end{equation*}
+    which satisfy the root condition.
+\end{proof}
+The convergence theorem for multistep methods with the root condition now gives the convergence order. However, its constant contains the Lipschitz constant of the whole right-hand side, which includes $\|L\|$ and grows with $N$. The linear stability analysis in the next subsection shows that the step size does not depend on $L$.
+
+The IMEX idea also applies to Runge--Kutta methods, where we combine an explicit and a diagonally implicit method with the same stages.
+\begin{definition}[additive Runge--Kutta method]
+    Let $A = (a_{ij})$ be strictly lower triangular and $\widetilde{A} = (\tilde{a}_{ij})$ lower triangular $s\times s$ matrices, and let $b, \tilde{b}\in\bbR^s$. One step of the additive Runge--Kutta method computes the stages
+    \begin{equation*}
+        U_i = u_n + \Delta t\sum_{j<i}a_{ij}F(U_j) + \Delta t\sum_{j\le i}\tilde{a}_{ij}LU_j,\quad i = 1, \dots, s,
+    \end{equation*}
+    and then
+    \begin{equation*}
+        u_{n+1} = u_n + \Delta t\sum_{i=1}^sb_iF(U_i) + \Delta t\sum_{i=1}^s\tilde{b}_iLU_i.
+    \end{equation*}
+\end{definition}
+The method is given by the two Butcher tableaux $(A, b)$ and $(\widetilde{A}, \tilde{b})$, and every stage solves one linear system with $I - \Delta t\tilde{a}_{ii}L$. With $c = A\mathbf{1}$ and $\tilde{c} = \widetilde{A}\mathbf{1}$, the conditions for order two are
+\begin{equation*}
+    \sum_ib_i = \sum_i\tilde{b}_i = 1,\qquad\sum_ib_ic_i = \sum_ib_i\tilde{c}_i = \sum_i\tilde{b}_ic_i = \sum_i\tilde{b}_i\tilde{c}_i = \frac{1}{2}.
+\end{equation*}
+The two conditions with mixed products come from the coupling of $F$ and $L$, and they hold automatically if $c = \tilde{c}$. Higher orders need more stages and more coupling conditions.
+\begin{example}[IMEX midpoint rule]
+    For $s = 2$, the tableaux
+    \begin{equation*}
+        A = \begin{pmatrix}0 & 0\\ \frac{1}{2} & 0\end{pmatrix},\quad b = \begin{pmatrix}0\\ 1\end{pmatrix},\qquad\widetilde{A} = \begin{pmatrix}0 & 0\\ 0 & \frac{1}{2}\end{pmatrix},\quad\tilde{b} = \begin{pmatrix}0\\ 1\end{pmatrix}
+    \end{equation*}
+    give $U_1 = u_n$ and the scheme
+    \begin{equation*}
+        \left(I - \frac{\Delta t}{2}L\right)U_2 = u_n + \frac{\Delta t}{2}F(u_n),\qquad u_{n+1} = u_n + \Delta t\left(F(U_2) + LU_2\right).
+    \end{equation*}
+    Here $c = \tilde{c}$, and the conditions for order two are easily checked. One step costs one solve with $I - \frac{\Delta t}{2}L$ and two evaluations of $F$.
+\end{example}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Linear Stability}}{Linear Stability}}
+\begin{corrblock}
+As for the absolute stability~\eqref{EQ: ASTAB}, we apply the schemes to the test equation
+\begin{equation*}
+    u' = \lambda u + \mu u,
+\end{equation*}
+where $\lambda u$ plays the role of $F$ and is treated explicitly, and $\mu u$ plays the role of $L$ and is treated implicitly. Let $z = \Delta t\lambda$ and $w = \Delta t\mu$. The IMEX Euler method gives $u_{n+1} = R(z, w)u_n$ with
+\begin{equation*}
+    R(z, w) = \frac{1 + z}{1 - w}.
+\end{equation*}
+For SBDF2, we insert $u_n = \xi^n$ and multiply by $2\Delta t$, then $\xi$ is a root of
+\begin{equation*}
+    (3 - 2w)\xi^2 - 4(1 + z)\xi + (1 + 2z) = 0.
+\end{equation*}
+\begin{theorem}\label{Thm: 6-IMEX-Sta}
+    \begin{enumerate}
+        \item If $\Re w\le 0$, then $|R(z, w)|\le|1 + z|$. Therefore the IMEX Euler method is stable whenever the forward Euler method is stable for $\lambda$ alone, for every $\mu$ with $\Re\mu\le 0$.
+        \item Let $z\le 0$ be real. Both roots of the SBDF2 polynomial have modulus less than one for every real $w\le 0$ with $(z, w)\neq(0, 0)$ if and only if $z > -\frac{4}{3}$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    The first claim follows from $|1 - w|\ge\Re(1 - w)\ge 1$.
+
+    For the second claim, we use the following criterion. A real polynomial $a\xi^2 + b\xi + c$ with $a > 0$ has both roots in the open unit disk if and only if
+    \begin{equation*}
+        |c| < a\quad\text{and}\quad|b| < a + c.
+    \end{equation*}
+    If the roots are complex conjugate, then their squared modulus is $c/a$, and the second condition holds anyway since $b^2 < 4ac\le(a + c)^2$. If the roots are real, the polynomial is negative exactly between them. The second condition says that the polynomial is positive at $\pm 1$, which means that neither $1$ nor $-1$ lies between the roots. The first condition says that the product of the roots has modulus less than one. Together, both roots lie in $(-1, 1)$. The converse is clear.
+
+    For SBDF2, we have
+    \begin{equation*}
+        a = 3 - 2w\ge 3,\qquad b = -4(1 + z),\qquad c = 1 + 2z.
+    \end{equation*}
+    Let $-\frac{4}{3} < z\le 0$. The condition $|c| < a$ holds since $-3 < 1 + 2z\le 1$. The condition $|b| < a + c$ reads
+    \begin{equation*}
+        4|1 + z| < 4 + 2z - 2w.
+    \end{equation*}
+    For $-1\le z\le 0$, it is equivalent to $z + w < 0$, which holds unless $z = w = 0$. For $-\frac{4}{3} < z < -1$, it is equivalent to $z > -\frac{4}{3} + \frac{w}{3}$, which holds since $w\le 0$. Conversely, for $w = 0$ and $z\le -\frac{4}{3}$, the second condition fails.
+\end{proof}
+The theorem decides the time step of the Fourier IMEX schemes. For $u_t = \eps u_{xx} + \lambda u$, every Fourier mode is a test equation with $\mu = -\eps k^2\le 0$. For $\lambda < 0$, the IMEX Euler method and SBDF2 are stable if
+\begin{equation*}
+    \Delta t|\lambda|\le 2,\qquad\Delta t|\lambda| < \frac{4}{3},
+\end{equation*}
+respectively, for every $N$ and every $\eps$, while the forward Euler method needs $\Delta t(\eps n^2 + |\lambda|)\le 2$. For a nonlinear reaction, we apply this to the linearization, with $\lambda$ in the range of $f'(u)$. The step size is set by the time scale of the reaction, which is the time scale we want to resolve anyway.
+\begin{remark}[damping and the imaginary axis]
+    Let $z = 0$. Both roots of the SBDF2 polynomial tend to zero as $w\to-\infty$, so the stiff high modes are damped strongly in one step. For CNAB, the roots are $0$ and $(1 + \frac{w}{2})/(1 - \frac{w}{2})$, which tends to $-1$. The high modes of CNAB oscillate and decay slowly, and in spectral collocation computations this weak damping can let the aliasing errors grow. The stability interval of CNAB for real $z$ is $(-1, 0]$ for every $w\le 0$ (Problem~\ref{Prb: 6-IMEX-CNAB}). For an advection term, $z = iy$ is imaginary, and for $w = 0$ the explicit parts of both two-step schemes have a root of modulus $1 + \cO(y^4)$. This weak instability must be damped by the diffusion.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Cost per Step}}{Cost per Step}}
+\begin{corrblock}
+For the reaction--diffusion equation $u_t = \eps u_{xx} + f(u)$ with Fourier collocation, $L$ is diagonal in the Fourier basis. We store the Fourier coefficients of $u_n$ and $F_n$, and SBDF2 becomes
+\begin{equation}\label{EQ: 6-SBDF2-Fou}
+    \hat{u}_k^{n+1} = \frac{4\hat{u}_k^n - \hat{u}_k^{n-1} + 2\Delta t\left(2\hat{F}_k^n - \hat{F}_k^{n-1}\right)}{3 + 2\eps\Delta tk^2},\quad|k| < N/2.
+\end{equation}
+One step costs one inverse FFT for the grid values, the evaluation of $f$ at the grid points, one FFT for the coefficients of $F_n$, the dealiasing truncation for a polynomial $f$, and $\cO(N)$ operations for the update. The total is $\cO(N\log N)$ flops per step, the same as for an explicit method, but the step size is no longer restricted by $N$. For the Korteweg--de Vries equation $u_t + uu_x + u_{xxx} = 0$, the stiff part $-\partial_x^3$ has the symbol $ik^3$, and the denominator becomes $3 - 2i\Delta tk^3$.
+
+With Chebyshev collocation, the matrix $3I - 2\Delta t\widetilde{D}_N^{(2)}$ is dense, and we factorize it once for all steps with $\cO(N^3)$ flops, after which a step costs $\cO(N^2)$ flops. With Shen's basis, the matrix $3M + 2\Delta tS$ splits into two tridiagonal matrices, and a step costs $\cO(N)$ flops for the solve plus the transforms. In both cases, the matrix does not depend on $u$, which is the advantage over a fully implicit method.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{IMEX and Splitting}}{IMEX and Splitting}}
+\begin{corrblock}
+The splitting methods of Subsection~\ref{SSec: 11-Spl} offer another way to separate $L$ from $F$. Let $\Phi_{\Delta t}$ be the flow of $u' = F(u)$, then the Lie and the Strang splittings are
+\begin{equation*}
+    u_{n+1} = e^{\Delta tL}\Phi_{\Delta t}(u_n),\qquad u_{n+1} = e^{\Delta tL/2}\Phi_{\Delta t}\left(e^{\Delta tL/2}u_n\right).
+\end{equation*}
+In the Fourier basis, the exponential of $\Delta tL$ is a diagonal matrix, and the cost per step is again $\cO(N\log N)$ if the flow of $F$ is known or cheap. The two approaches make different errors. For a linear problem $u' = (A + B)u$, where $A$ is treated implicitly, Theorem~\ref{Thm: 11-Spl-Loc} shows that the local errors of the splittings consist of commutators. The local error of the IMEX Euler method is different.
+\begin{proposition}\label{Prop: 6-IMEX-Loc}
+    Let $A, B\in\bbC^{m\times m}$ and $\Delta t\|A\|_2 < 1$. Then
+    \begin{equation}
+        (I - \Delta tA)^{-1}(I + \Delta tB) - e^{\Delta t(A+B)} = \frac{\Delta t^2}{2}\left(A^2 - B^2 + [A, B]\right) + \cO(\Delta t^3).
+    \end{equation}
+\end{proposition}
+\begin{proof}
+    By the Neumann series, $(I - \Delta tA)^{-1} = I + \Delta tA + \Delta t^2A^2 + \cO(\Delta t^3)$, therefore
+    \begin{equation*}
+        (I - \Delta tA)^{-1}(I + \Delta tB) = I + \Delta t(A + B) + \Delta t^2(A^2 + AB) + \cO(\Delta t^3).
+    \end{equation*}
+    We subtract $e^{\Delta t(A+B)} = I + \Delta t(A + B) + \frac{\Delta t^2}{2}(A^2 + AB + BA + B^2) + \cO(\Delta t^3)$.
+\end{proof}
+If $A$ and $B$ commute, both splittings are exact, while the IMEX Euler method still has the error $\frac{\Delta t^2}{2}(A^2 - B^2)$. For $A = \eps\partial_x^2$ and the multiplication $Bu = bu$, the leading terms contain
+\begin{equation*}
+    A^2u = \eps^2u_{xxxx},\qquad [A, B]u = \eps\left(b''u + 2b'u_x\right).
+\end{equation*}
+Both are bounded on smooth solutions, although $\|A\|_2$ grows like $N^2$. The remainder bounds, in contrast, contain $\Delta t\|A\|_2$, through the Neumann series in Proposition~\ref{Prop: 6-IMEX-Loc} and through $e^{\Delta t\|A\|_2}$ in the splitting theorem, and they are useless for stiff problems.
+\begin{remark}[steady states and order]
+    Let $u^{\ast}$ be a steady state, $F(u^{\ast}) + Lu^{\ast} = 0$. If $u_{n-1} = u_n = u^{\ast}$, then SBDF2 and CNAB return $u_{n+1} = u^{\ast}$, and conversely every constant sequence of these schemes is a steady state. A fixed point of the Lie splitting satisfies
+    \begin{equation*}
+        u^{\ast} = e^{\Delta tL}\Phi_{\Delta t}(u^{\ast}) = u^{\ast} + \Delta t\left(F(u^{\ast}) + Lu^{\ast}\right) + \cO(\Delta t^2),
+    \end{equation*}
+    which means that the residual $F(u^{\ast}) + Lu^{\ast}$ is only $\cO(\Delta t)$, and $\cO(\Delta t^2)$ for the Strang splitting. Long computations that approach a steady state or a slowly moving pattern therefore favor IMEX multistep methods. For the order, \cite{6sheng1989solving} proved that a splitting method of order higher than two needs negative time steps. Such steps are not possible for the diffusion part, while IMEX schemes of higher order exist.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Allen--Cahn Equation}}{Allen--Cahn Equation}}
+\begin{corrblock}
+The Allen--Cahn equation
+\begin{equation*}
+    u_t = \eps^2u_{xx} + u - u^3
+\end{equation*}
+was introduced by~\cite{6allen1979microscopic} for the motion of antiphase boundaries in alloys. The two phases $u = \pm 1$ are stable steady states, and the solutions develop thin interfaces between them, which then move slowly.
+\begin{example}[Allen--Cahn equation]\label{Exa: 6-AC}
+    The function $u(x) = \tanh\big(x/(\sqrt{2}\eps)\big)$ satisfies
+    \begin{equation*}
+        u' = \frac{1 - u^2}{\sqrt{2}\eps},\qquad\eps^2u'' = -\sqrt{2}\,\eps\,uu' = -u(1 - u^2),
+    \end{equation*}
+    which means that $u$ is a steady state on the real line, the interface between the two phases. We read off three computational decisions.
+    \begin{enumerate}
+        \item Resolution. The poles of $\tanh$ nearest to the real axis are at $\pm\frac{i\pi}{2}$, therefore the interface is analytic only in the strip $|\Im x| < \frac{\pi\eps}{\sqrt{2}}$. For a periodic solution with interfaces of this shape, Theorem~\ref{Thm: 6-PS-Acc} asks for about $\sqrt{2}\log(1/\delta)/(\pi\eps)$ Fourier modes for a tolerance $\delta$, which grows like $1/\eps$.
+        \item Time step. Here $F'(u) = 1 - 3u^2$ lies in $[-2, 1]$ for $|u|\le 1$, and it equals $-2$ at the phases. By Theorem~\ref{Thm: 6-IMEX-Sta}, the IMEX Euler method is stable for $\Delta t\le 1$ and SBDF2 for $\Delta t < \frac{2}{3}$, independently of $\eps$ and $n$. The forward Euler method needs $\Delta t\le 2/(\eps^2n^2 + 2)$.
+        \item Dealiasing. The term $u^3$ is a product of three factors, and Corollary~\ref{Cor: 6-PS-Dea} with $r = 3$ asks for the truncation to $|k| < N/4$.
+    \end{enumerate}
+\end{example}
+The phases satisfy $|u|\le 1$, and a numerical solution should keep this bound. We consider the equation discretized only in time. On $2\pi$-periodic functions, the operator $(I - \tau\partial_x^2)^{-1}$ with $\tau = \eps^2\Delta t$ is the convolution with
+\begin{equation*}
+    G(x) = \frac{\cosh\left((x - \pi)/\sqrt{\tau}\right)}{2\sqrt{\tau}\sinh\left(\pi/\sqrt{\tau}\right)},\quad 0\le x\le 2\pi,
+\end{equation*}
+and it is not difficult to check that $\int_0^{2\pi}G(x)e^{-ikx}\,dx = 1/(1 + \tau k^2)$. Since $G > 0$ and $\int_0^{2\pi}G\,dx = 1$, the IMEX Euler step $u_{n+1} = (I - \tau\partial_x^2)^{-1}g(u_n)$ with
+\begin{equation*}
+    g(u) = u + \Delta t(u - u^3),\qquad g'(u) = 1 + \Delta t - 3\Delta tu^2,
+\end{equation*}
+satisfies $\max|u_{n+1}|\le\max|g(u_n)|$. The derivative of $g$ is nonnegative on $[-1, 1]$ if and only if $\Delta t\le\frac{1}{2}$. In this case, $g$ is increasing with $g(\pm 1) = \pm 1$, and it maps $[-1, 1]$ into itself. Therefore $|u_0|\le 1$ implies $|u_n|\le 1$ for all $n$ if $\Delta t\le\frac{1}{2}$. The splittings need no such condition. The reaction $u' = u - u^3$ has the exact flow
+\begin{equation*}
+    \Phi_t(u_0) = \frac{u_0}{\sqrt{u_0^2 + (1 - u_0^2)e^{-2t}}},
+\end{equation*}
+which we find from the linear equation $v' = 2 - 2v$ for $v = u^{-2}$. Both $\Phi_t$ and the heat flow map functions with values in $[-1, 1]$ to such functions. The Strang splitting keeps the bound for every $\Delta t$, and its error is a commutator, while SBDF2 keeps the steady states exactly. Which property matters more depends on the computation.
+\end{corrblock}
 
 % \section{Evolution Equation Sector Operators}
 
-\section{Neural Networks}
-
 \section{Exercises}
 \subsection{Theoretical Part}
+\begin{corrblock}
+\begin{problem}[the $\theta$-scheme]
+\label{Prb: 6-Theta}
+    Consider the heat equation $u_t = u_{xx}$ with $2\pi$-periodic initial values on the grid $x_k = kh$, $h = 2\pi/N$. With the time step $\Delta t$ and the mesh ratio $\mu = \Delta t/h^2$, the $\theta$-scheme is
+    \begin{equation*}
+        \frac{U^{n+1}_k - U^n_k}{\Delta t} = \frac{\theta\,\delta^2U^{n+1}_k + (1 - \theta)\,\delta^2U^n_k}{h^2},\qquad\delta^2U_k = U_{k+1} - 2U_k + U_{k-1},
+    \end{equation*}
+    with $0\le\theta\le 1$.
+    \begin{enumerate}
+        \item Show that the amplification factor is
+        \begin{equation*}
+            g(\xi) = \frac{1 - 4(1 - \theta)\mu\sin^2(\xi/2)}{1 + 4\theta\mu\sin^2(\xi/2)},
+        \end{equation*}
+        and that $|g(\xi)|\le 1$ for all $\xi$ if and only if $(1 - 2\theta)\mu\le\frac{1}{2}$.
+        \item Let $u$ be a smooth solution and $u^n_k = u(x_k, t_n)$. Expand the residual
+        \begin{equation*}
+            \sigma^n_k = \frac{u^{n+1}_k - u^n_k}{\Delta t} - \frac{\theta\,\delta^2u^{n+1}_k + (1 - \theta)\,\delta^2u^n_k}{h^2}
+        \end{equation*}
+        at $(x_k, t_{n+1/2})$, and show that
+        \begin{equation*}
+            \sigma^n_k = \left(\Big(\frac{1}{2} - \theta\Big)\Delta t - \frac{h^2}{12}\right)u_{xxxx}(x_k, t_{n+1/2}) + \cO\left(\Delta t^2 + h^4\right).
+        \end{equation*}
+        Hint: the equation gives $u_{tt} = u_{xxxx}$.
+        \item Let $\mu\ge\frac{1}{6}$ and $\theta = \frac{1}{2} - \frac{1}{12\mu}$. Show that the scheme is consistent of order $(2, 4)$ and that it is stable for every such $\mu$. Which explicit scheme do we obtain for $\mu = \frac{1}{6}$?
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[modified equations]
+\label{Prb: 6-Mod-Eq}
+    Let $a\neq 0$, $\nu = a\Delta t/h$, and consider the Lax--Friedrichs and the Lax--Wendroff schemes for the advection equation $u_t + au_x = 0$,
+    \begin{equation*}
+        \begin{aligned}
+            U^{n+1}_k &= \frac{1}{2}\left(U^n_{k+1} + U^n_{k-1}\right) - \frac{\nu}{2}\left(U^n_{k+1} - U^n_{k-1}\right),\\
+            U^{n+1}_k &= U^n_k - \frac{\nu}{2}\left(U^n_{k+1} - U^n_{k-1}\right) + \frac{\nu^2}{2}\left(U^n_{k+1} - 2U^n_k + U^n_{k-1}\right).
+        \end{aligned}
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that the amplification factor of the Lax--Wendroff scheme is $g(\xi) = 1 - i\nu\sin\xi - 2\nu^2\sin^2(\xi/2)$ and that
+        \begin{equation*}
+            |g(\xi)|^2 = 1 - 4\nu^2(1 - \nu^2)\sin^4\frac{\xi}{2}.
+        \end{equation*}
+        Conclude that the scheme is stable if and only if $|\nu|\le 1$.
+        \item In one step, a scheme with the amplification factor $g$ multiplies the grid function $e^{i\kappa x_k}$ by $g(\kappa h)$. Show that the solution of
+        \begin{equation*}
+            u_t = \sum_{j=1}^J\beta_j\partial_x^ju,\qquad u(x, 0) = e^{i\kappa x},
+        \end{equation*}
+        with constants $\beta_j$ satisfies
+        \begin{equation*}
+            u(x, \Delta t) = \exp\Big(\Delta t\sum_{j=1}^J\beta_j(i\kappa)^j\Big)e^{i\kappa x}.
+        \end{equation*}
+        We call this equation the modified equation of order $J$ if, for fixed $h$ and $\Delta t$,
+        \begin{equation*}
+            \frac{1}{\Delta t}\log g(\kappa h) = \sum_{j=1}^J\beta_j(i\kappa)^j + \cO(\kappa^{J+1}),\quad\kappa\to 0.
+        \end{equation*}
+        \item Show that the modified equations of order $2$ of the upwind scheme $U^{n+1}_k = U^n_k - \nu(U^n_k - U^n_{k-1})$ and of the Lax--Friedrichs scheme are
+        \begin{equation*}
+            u_t + au_x = \frac{ah}{2}(1 - \nu)\,u_{xx},\qquad u_t + au_x = \frac{h^2}{2\Delta t}(1 - \nu^2)\,u_{xx},
+        \end{equation*}
+        and that the modified equation of order $3$ of the Lax--Wendroff scheme is
+        \begin{equation*}
+            u_t + au_x = -\frac{ah^2}{6}(1 - \nu^2)\,u_{xxx}.
+        \end{equation*}
+        \item For which $\nu$ do the two first-order schemes have no numerical diffusion? For $0 < \nu < 1$, compare their diffusion coefficients, and explain which time step one should choose for the upwind scheme.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[leapfrog scheme]
+\label{Prb: 6-Leapfrog}
+    Consider the leapfrog scheme for the wave equation $u_{tt} = c^2u_{xx}$ on a periodic grid with $N$ points,
+    \begin{equation*}
+        U^{n+1}_k - 2U^n_k + U^{n-1}_k = \nu^2\left(U^n_{k+1} - 2U^n_k + U^n_{k-1}\right),\qquad\nu = \frac{c\Delta t}{h},
+    \end{equation*}
+    where $U^n_{k+N} = U^n_k$.
+    \begin{enumerate}
+        \item Show that $U^n_k = g^ne^{ik\xi}$ solves the scheme if and only if
+        \begin{equation*}
+            g^2 - 2\left(1 - 2\nu^2\sin^2\frac{\xi}{2}\right)g + 1 = 0.
+        \end{equation*}
+        Show that both roots satisfy $|g| = 1$ for all $\xi$ if $\nu\le 1$, and that a root with $|g| > 1$ exists if $\nu > 1$.
+        \item Let $\nu = 1$ and let $N$ be even. Show that $U^n_k = n(-1)^{n+k}$ solves the scheme, and explain how this solution, which grows like $1/\Delta t$ at a fixed time, is compatible with the first part.
+        \item Let $\langle v, w\rangle = \sum_{k=1}^Nv_kw_k$, $\|v\|^2 = \langle v, v\rangle$ and $(Dv)_k = v_{k+1} - v_k$. Show that
+        \begin{equation*}
+            E^{n+1/2} = \|U^{n+1} - U^n\|^2 + \nu^2\langle DU^n, DU^{n+1}\rangle
+        \end{equation*}
+        does not depend on $n$. Hint: multiply the scheme by $U^{n+1}_k - U^{n-1}_k$, sum over $k$, and use the summation by parts $\langle\delta^2v, w\rangle = -\langle Dv, Dw\rangle$, where $(\delta^2v)_k = v_{k+1} - 2v_k + v_{k-1}$.
+        \item Show that $E^{n+1/2}\ge(1 - \nu^2)\|U^{n+1} - U^n\|^2$. Conclude that for $\nu < 1$, every $n$ satisfies $\|U^{n+1} - U^n\|^2\le E^{1/2}/(1 - \nu^2)$, which means that the discrete velocities $(U^{n+1} - U^n)/\Delta t$ are bounded in terms of the initial data. Hint: use $4\langle Dv, Dw\rangle = \|D(v + w)\|^2 - \|D(w - v)\|^2$ and $\|Dv\|\le 2\|v\|$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[ADI schemes]
+\label{Prb: 6-ADI}
+    Let $h = 1/N$ and
+    \begin{equation*}
+        A_0 = h^{-2}\,\mathrm{tridiag}(-1, 2, -1)\in\bbR^{(N-1)\times(N-1)},\qquad A_x = I\otimes A_0,
+    \end{equation*}
+    $A_y = A_0\otimes I$, and let $\lambda_1 < \dots < \lambda_{N-1}$ be the eigenvalues of $A_0$. One step of the Peaceman--Rachford scheme for $U' = -(A_x + A_y)U$ with the time step $\Delta t$ has the eigenvalues
+    \begin{equation*}
+        g_{ij} = r(\Delta t\lambda_i)\,r(\Delta t\lambda_j),\qquad r(s) = \frac{1 - s/2}{1 + s/2}.
+    \end{equation*}
+    \begin{enumerate}
+        \item Let $\mu = \Delta t/h^2$ be fixed. Show that $g_{N-1,N-1}\to\left(\frac{1 - 2\mu}{1 + 2\mu}\right)^2$ as $h\to 0$, and that this limit tends to one as $\mu\to\infty$. Compare with the factor $e^{-\Delta t(\lambda_i + \lambda_j)}$ of the semi-discrete system, and explain the consequence for an initial value with a jump.
+        \item The Douglas--Rachford scheme~\cite{6douglas1956numerical} is
+        \begin{equation*}
+            \begin{aligned}
+                (I + \Delta tA_x)\,U^{\ast} &= (I - \Delta tA_y)\,U^n,\\
+                (I + \Delta tA_y)\,U^{n+1} &= U^{\ast} + \Delta tA_yU^n.
+            \end{aligned}
+        \end{equation*}
+        Show that it is equivalent to
+        \begin{equation*}
+            (I + \Delta tA_x)(I + \Delta tA_y)\,U^{n+1} = (I + \Delta t^2A_xA_y)\,U^n,
+        \end{equation*}
+        and that it is consistent of order $(1, 2)$.
+        \item Show that the eigenvalues of one step of the Douglas--Rachford scheme are
+        \begin{equation*}
+            \frac{1 + \Delta t^2\lambda_i\lambda_j}{(1 + \Delta t\lambda_i)(1 + \Delta t\lambda_j)}\in(0, 1).
+        \end{equation*}
+        \item Let $A_z$ be a third matrix. For $U' = -(A_x + A_y + A_z)U$, the Douglas--Rachford scheme reads
+        \begin{equation*}
+            \begin{aligned}
+                (I + \Delta tA_x)\,U^{\ast} &= \left(I - \Delta tA_y - \Delta tA_z\right)U^n,\\
+                (I + \Delta tA_y)\,U^{\ast\ast} &= U^{\ast} + \Delta tA_yU^n,\\
+                (I + \Delta tA_z)\,U^{n+1} &= U^{\ast\ast} + \Delta tA_zU^n.
+            \end{aligned}
+        \end{equation*}
+        Show that it is equivalent to
+        \begin{equation*}
+            \begin{aligned}
+                &(I + \Delta tA_x)(I + \Delta tA_y)(I + \Delta tA_z)\,U^{n+1}\\
+                &\qquad = \left(I + \Delta t^2(A_xA_y + A_yA_z + A_xA_z) + \Delta t^3A_xA_yA_z\right)U^n.
+            \end{aligned}
+        \end{equation*}
+        For commuting symmetric positive definite matrices, show that the eigenvalues of one step lie in $(0, 1)$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[a concave flux]
+\label{Prb: 6-Tra}
+    The density $u\in[0, 1]$ of cars on a road satisfies the conservation law $u_t + f(u)_x = 0$ with the concave flux $f(u) = u(1 - u)$. A jump from the state $u_L$ to the state $u_R$ that moves with the speed $s$ is admissible if
+    \begin{equation*}
+        q(u_R) - q(u_L)\le s\big(\eta(u_R) - \eta(u_L)\big)
+    \end{equation*}
+    for every convex $\eta$ and $q' = \eta'f'$.
+    \begin{enumerate}
+        \item Show that the Rankine--Hugoniot speed of the jump is $s = 1 - u_L - u_R$.
+        \item For $\eta(u) = u^2/2$, show that
+        \begin{equation*}
+            q(u_R) - q(u_L) - s\big(\eta(u_R) - \eta(u_L)\big) = -\frac{(u_R - u_L)^3}{6},
+        \end{equation*}
+        and conclude that an admissible jump has $u_L < u_R$.
+        \item For $u_L > u_R$, show that the rarefaction wave $u(x, t) = w(x/t)$ with $w(\xi) = (1 - \xi)/2$ for $1 - 2u_L\le\xi\le 1 - 2u_R$, and with the constant states outside this fan, is a weak solution.
+        \item Let $u^{\ast}$ be the value at $x = 0$ of the solution of the Riemann problem from the first three parts. Show that
+        \begin{equation*}
+            f(u^{\ast}) = \begin{cases}\min_{u_L\le w\le u_R}f(w), & u_L\le u_R,\\ \max_{u_R\le w\le u_L}f(w), & u_L > u_R,\end{cases}
+        \end{equation*}
+        which is the formula~\eqref{EQ: 6-God-Flu} for the Godunov flux, although $f$ is concave.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[Lax--Friedrichs and Rusanov fluxes]
+\label{Prb: 6-LF}
+    Let $f$ be continuously differentiable, let the data of the scheme~\eqref{EQ: 6-Con-Sch} lie in the interval $[m, M]$, and let
+    \begin{equation*}
+        A = \max_{m\le w\le M}|f'(w)|.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that the Lax--Friedrichs flux
+        \begin{equation*}
+            F(u, v) = \frac{1}{2}\big(f(u) + f(v)\big) - \frac{v - u}{2\lambda}
+        \end{equation*}
+        is consistent, that it is monotone if $\lambda A\le 1$, and that the scheme $H(a, b, c) = b - \lambda(F(b, c) - F(a, b))$ is then monotone with $\partial H/\partial b = 0$.
+        \item Show that the Rusanov flux
+        \begin{equation*}
+            F(u, v) = \frac{1}{2}\big(f(u) + f(v)\big) - \frac{A}{2}(v - u)
+        \end{equation*}
+        is consistent and monotone, and that its scheme is monotone if $\lambda A\le 1$.
+        \item Let $f(u) = au$ with $a > 0$, and let $\nu = a\lambda\le 1$. Show that the Rusanov flux is the upwind flux. Write the Lax--Friedrichs scheme as $u_j^{n+1} = \sum_kc_ku_{j+k}^n$. Show that the defect of a smooth exact solution in one step is $\frac{h^2}{2}(1 - \nu^2)u_{xx} + \cO(h^3)$, compared with $\frac{h^2}{2}\nu(1 - \nu)u_{xx} + \cO(h^3)$ for the upwind scheme.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[linear TVD schemes]
+\label{Prb: 6-LW-TV}
+    For the advection equation $u_t + au_x = 0$ with $a > 0$ and $0 < \nu = a\lambda < 1$, the Lax--Wendroff scheme is
+    \begin{equation*}
+        u_j^{n+1} = u_j^n - \frac{\nu}{2}\big(u_{j+1}^n - u_{j-1}^n\big) + \frac{\nu^2}{2}\big(u_{j+1}^n - 2u_j^n + u_{j-1}^n\big).
+    \end{equation*}
+    \begin{enumerate}
+        \item Let $u_j^0 = 1$ for $j\le 0$ and $u_j^0 = 0$ for $j\ge 1$. Show that $u_0^1 = 1 + \frac{1}{2}\nu(1 - \nu)$, and that the total variation $\sum_j|u_{j+1} - u_j|$ grows from $1$ to $1 + \nu(1 - \nu)$ in one step.
+        \item Write the scheme in the form~\eqref{EQ: 6-Har} of Lemma~\ref{Lem: 6-Har}, and find the condition of the lemma that fails.
+        \item Let $u_j^{n+1} = \sum_kc_ku_{j+k}^n$ be a linear scheme with finitely many coefficients and $\sum_kc_k = 1$. Show that the scheme is TVD if and only if all $c_k\ge 0$. Hint: apply the scheme to the data of the first part, whose new differences are $-c_k$.
+        \item Conclude with Theorem~\ref{Thm: 6-God-Bar} that a linear TVD scheme is at most first order for a non-integer $\nu$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[Fourier differentiation matrix]\label{Prb: 6-PS-Dif}
+    Let $N = 2n+1$ and $x_j = 2\pi j/N$, $j = 0, 1, \dots, N-1$. The Fourier differentiation matrix $D_N$ maps the grid values $u_j$ to the values $(I_Nu)'(x_j)$, where $I_Nu$ is the trigonometric polynomial of degree at most $n$ that interpolates the grid values.
+    \begin{enumerate}
+        \item Show that the trigonometric polynomial of degree at most $n$ with the values $\delta_{j0}$ at the grid points is
+        \begin{equation*}
+            S(x) = \frac{1}{N}\sum_{|m|\le n}e^{imx} = \frac{\sin(Nx/2)}{N\sin(x/2)}.
+        \end{equation*}
+        \item Show that
+        \begin{equation*}
+            (D_N)_{jl} = \frac{(-1)^{j-l}}{2\sin\frac{x_j - x_l}{2}},\quad j\neq l,\qquad (D_N)_{jj} = 0.
+        \end{equation*}
+        \item Show that $D_N$ is skew-symmetric and that $\|D_N\|_2 = n$.
+    \end{enumerate}
+\end{problem}
+\begin{problem}[dealiasing by padding]\label{Prb: 6-PS-Pad}
+    Let $p(x) = \sum_{|k|\le n}\hat{p}_ke^{ikx}$ and $q(x) = \sum_{|k|\le n}\hat{q}_ke^{ikx}$, and let $y_j = 2\pi j/M$, $j = 0, 1, \dots, M-1$.
+    \begin{enumerate}
+        \item Show that for $M\ge 3n + 1$ the discrete Fourier coefficients
+        \begin{equation*}
+            \frac{1}{M}\sum_{j=0}^{M-1}p(y_j)q(y_j)e^{-imy_j},\quad |m|\le n,
+        \end{equation*}
+        are the exact coefficients of $e^{imx}$ in $pq$.
+        \item Show by the example $p = q = e^{inx}$ that $M = 3n$ does not suffice.
+        \item Two functions are given by their values on the grid $x_j = 2\pi j/(2n+1)$. Describe how the first part gives the truncation of their product to the modes $|m|\le n$, and compare the number of FFTs and their lengths with the $2/3$ rule.
+    \end{enumerate}
+\end{problem}
+\begin{problem}[stability of CNAB]\label{Prb: 6-IMEX-CNAB}
+    We apply the Crank--Nicolson Adams--Bashforth method
+    \begin{equation*}
+        \frac{u_{n+1} - u_n}{\Delta t} = \frac{3}{2}\lambda u_n - \frac{1}{2}\lambda u_{n-1} + \frac{1}{2}\mu\left(u_{n+1} + u_n\right)
+    \end{equation*}
+    to the test equation $u' = \lambda u + \mu u$, and let $z = \Delta t\lambda\le 0$ and $w = \Delta t\mu\le 0$ be real. You may use that a real polynomial $a\xi^2 + b\xi + c$ with $a > 0$ has both roots in the open unit disk if and only if $|c| < a$ and $|b| < a + c$.
+    \begin{enumerate}
+        \item Show that the characteristic polynomial is $(2 - w)\xi^2 - (2 + 3z + w)\xi + z$.
+        \item Show that both roots have modulus less than one for every $w\le 0$ with $(z, w)\neq(0, 0)$ if and only if $z > -1$.
+        \item Let $z = 0$. Compute the roots and their limits as $w\to-\infty$, and compare them with the roots of the SBDF2 polynomial $(3 - 2w)\xi^2 - 4\xi + 1$. Which scheme damps the high Fourier modes of the heat equation?
+    \end{enumerate}
+\end{problem}
+\end{corrblock}
 \subsection{Computational Part}
+\begin{corrblock}
+\samplecodes
+\begin{problem}
+    Implement a Fourier pseudospectral solver with the SBDF2 time stepping~\eqref{EQ: 6-SBDF2-Fou} and the dealiasing of Corollary~\ref{Cor: 6-PS-Dea} for the Allen--Cahn equation of Example~\ref{Exa: 6-AC} on a periodic interval, and validate the order two in time.
+\end{problem}
+
+\begin{problem}
+    Implement Godunov's scheme~\eqref{EQ: 6-God} with the flux~\eqref{EQ: 6-God-Bur} and the MUSCL scheme of Algorithm~\ref{ALG: 6-MUSCL} for Burgers' equation with the periodic initial data $u_0(x) = \frac{1}{2} + \sin x$ on $[0, 2\pi]$, and compute both solutions up to a time after the shock has formed at $t = 1$.
+\end{problem}
+\end{corrblock}
+\bibliographystyle{apalike}
+\bibliography{chap6}

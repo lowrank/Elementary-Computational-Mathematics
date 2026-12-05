@@ -1,6 +1,1779 @@
 \chapter{Gradient Descent}
 \label{Ch: 10-Gra-Des}
+\begin{corrblock}
+In this chapter, we minimize a smooth loss function $\cL:\bbR^d\to\bbR$ with the \emph{gradient descent} method
+\begin{equation}
+    \theta_{k+1} = \theta_k - \eta\nabla\cL(\theta_k),\quad k = 0, 1, \dots,
+\end{equation}
+where $\eta > 0$ is the step length, also called the learning rate. The method is the forward Euler method with time step $\eta$ for the gradient flow~\eqref{EQ: 4-GRA-FLO}, and for a quadratic loss it is the Richardson iteration~\eqref{EQ: 8-Ric}. We first study the convergence with a fixed step length, then we let the step length change from step to step, and we add a momentum term, which accelerates the convergence. In the last section, we consider the stochastic variants, which evaluate the gradient on a small part of the data in each step.
+\end{corrblock}
 \section{Fixed Step Length}
+\label{Sec: 10-Fix}
+The training of neural networks relies on optimization techniques. Gradient descent methods iteratively adjust the parameters to minimize the loss function. 
+
+Let the loss function be $\cL(\theta)$. In the ideal continuum regime, the gradient flow (with infinitesimal learning rate) shows 
+\begin{equation*}
+    \begin{aligned}
+        \frac{d}{dt}\theta = - \nabla \cL(\theta),\quad \theta(0) = \theta_0.
+    \end{aligned}
+\end{equation*}
+Therefore (\corr{along any differentiable solution}), 
+\begin{equation*}
+    \frac{d}{dt}\cL(\theta) \corr{= \nabla\cL(\theta)\cdot} \frac{d}{dt}\theta = -\|\nabla \cL(\theta)\|^2 \le 0.
+\end{equation*}
+It shows that, as long as $\nabla\cL\neq 0$, the gradient flow decreases the loss function. In the discrete setting, the gradient descent method becomes 
+\begin{equation*}
+    \theta_{k+1} = \theta_k -\eta \nabla \cL(\theta_k).
+\end{equation*}
+The parameter $\eta$ denotes the learning rate (i.e., the time step size). It need not be constant. \corr{In this section, we take a fixed $\eta > 0$.}
+
+\subsection{Convexity}
+
+\begin{definition}
+    A function $f$ is \corr{convex on a convex domain} $\Omega$ if for any $a\in [0, 1]$,
+    \begin{equation*}
+        a f(x) + (1-a) f(y) \mathrel{\corr{\ge}} f(ax + (1-a)y),\quad \forall x, y\in\Omega. 
+    \end{equation*}
+\end{definition}
+If $f$ is convex and differentiable, then (expand the RHS at $a\approx 0$), we have 
+\begin{equation*}
+    f(x) \ge \nabla f(y) \cdot (x - y) + f(y).
+\end{equation*}
+It means the function's graph is above any tangent planes.
+\subsection{\texorpdfstring{\corr{$L$-Smoothness}}{L-Smoothness}}
+
+\begin{definition}
+If $\cL$ is differentiable and satisfies
+\begin{equation*}
+   \corr{\|\nabla\cL(x)-\nabla\cL(y)\|_2\le L\|x-y\|_2,\qquad x,y\in\bbR^d,}
+\end{equation*}
+then $\nabla \cL$ is $L$-Lipschitz continuous or $\cL$ is $L$-smooth.
+\end{definition}
+
+\begin{theorem}\label{Thm: 10-L-Lip-Upp-Bou}
+If $\cL\in C^1$ and $\nabla \cL$ is $L$-Lipschitz, then 
+\begin{equation*}
+    \cL(\theta') \le \cL(\theta) + \aver{ \nabla \cL(\theta), (\theta' - \theta) } + \frac{L}{2} \|\theta' - \theta\|^2
+\end{equation*}
+\end{theorem}
+
+\corr{We leave the proof as an exercise (Problem~\ref{Prb: 10-L-Smo}).}
+
+The next theorem is a useful argument.
+\begin{theorem}[Co-Coercivity]\label{Thm: 10-Co-Coer}
+    If $\cL$ is convex and $\nabla \cL$ is $L$-Lipschitz, then 
+    \begin{equation*}
+        \aver{ \nabla \cL(x) -\nabla \cL(y) , x - y } \ge \frac{1}{L}\|\nabla \cL(x) - \nabla \cL(y)\|^2.
+    \end{equation*}
+\end{theorem}
+
+\begin{proof}
+    Use Theorem~\ref{Thm: 10-L-Lip-Upp-Bou},
+    \begin{equation*}
+    \begin{aligned}
+    \inf_{\theta'} \cL(\theta') &\le \inf_{\theta'}  \cL(\theta) + \aver{ \nabla \cL(\theta), (\theta' - \theta) } + \frac{L}{2} \|\theta' - \theta\|^2 \\&= \cL(\theta) - \frac{1}{2L} \|\nabla \cL(\theta)\|^2.
+    \end{aligned}
+    \end{equation*}
+    The above inequality only uses the $L$-Lipschitz property of the gradient. Let 
+    \begin{equation*}
+        g(\theta) := \cL(\theta) - \aver{\nabla \cL(\theta'), \theta - \theta'} \ge \cL(\theta').
+    \end{equation*}
+    Now, $\nabla g$ is $L$-Lipschitz, we use the convexity (optimality holds at $\theta = \theta'$), then use the above inequality, 
+    \begin{equation*}
+    \begin{aligned}
+       \cL(\theta') &= \inf_{\theta} g(\theta) \le g(\theta) - \frac{1}{2L} \|\nabla g(\theta)\|^2 \\
+       &=  \cL(\theta) - \aver{\nabla \cL(\theta'), \theta - \theta'} - \frac{1}{2L} \|\nabla \cL(\theta) - \nabla \cL(\theta')\|^2.
+    \end{aligned}
+    \end{equation*}
+    Switch $\theta$ and $\theta'$, then combine.
+\end{proof}
+
+\corr{The inequalities that follow from convexity and $L$-smoothness, which we use in the proofs below, are collected in Problem~\ref{Prb: 10-Inequal}.}
+
+
+Based on the Theorem~\ref{Thm: 10-L-Lip-Upp-Bou}, we find that 
+\begin{equation*}
+\begin{aligned}
+    \cL(\theta_{k+1}) - \cL(\theta_k) &\le \aver{\nabla \cL(\theta_k), \theta_{k+1} - \theta_k} + \frac{L}{2}\|\theta_{k+1} - \theta_k\|_2^2\\
+    &=-\eta \|\nabla \cL(\theta_k)\|^2 + \frac{L\eta^2}{2}\|\nabla \cL(\theta_k)\|^2 \\&= \left(\frac{L}{2}\eta - 1 \right)\eta \|\nabla \cL(\theta_k)\|^2 .
+\end{aligned}
+\end{equation*}
+Therefore, we need $\eta < \frac{2}{L}$ to make the loss decay. The decay on the right-hand side is maximized when $\eta = \frac{1}{L}$. In general, we only consider $\eta\le\frac{1}{L}$ for the following reason. 
+
+\begin{theorem}\label{Thm: 10-GD-Loss-Bnd}
+    Let $\cL$ be convex and $\nabla \cL$ be $L$-Lipschitz. If $\theta^{\ast}$ is the global minimizer, then 
+    \begin{equation*}
+        \cL(\theta_{k}) - \cL(\theta^{\ast}) \le \frac{1}{2\eta} \left( \|\theta_{k} - \theta^{\ast}\|^2 - \|\theta_{k+1} - \theta^{\ast}\|^2\right) + \frac{\eta-\frac{1}{L}}{2}  \|\nabla\cL(\theta_k)\|^2 .
+    \end{equation*}
+\end{theorem}
+
+\begin{proof}
+Combine 
+    \begin{equation*}
+        \|\theta_{k+1} - \theta^{\ast}\|^2 = \|\theta_k - \theta^{\ast}\|^2 + \eta^2\|\nabla\cL(\theta_k)\|^2 - 2 \eta \aver{\nabla\cL(\theta_k), \theta_k - \theta^{\ast}}
+    \end{equation*}
+    with co-coercivity (see \corr{the} last equation \corr{in the proof} of Theorem~\ref{Thm: 10-Co-Coer}), 
+    \begin{equation*}
+        \cL(\theta_k) - \cL(\theta^{\ast} ) + \frac{1}{2L} \|\nabla\cL(\theta_k)\|^2  \le \aver{\nabla\cL(\theta_k), \theta_k - \theta^{\ast}}. 
+    \end{equation*}
+Then, 
+\begin{equation*}
+\begin{aligned}
+  \|\theta_{k+1} - \theta^{\ast}\|^2 &\le \|\theta_k - \theta^{\ast}\|^2 +  (\eta^2 - \frac{\eta}{L})\|\nabla\cL(\theta_k)\|^2 - 2\eta ( \cL(\theta_k) - \cL(\theta^{\ast} ) ).
+\end{aligned}
+\end{equation*}
+\end{proof}
+
+\begin{remark}
+    The existence of a finite global minimizer does not follow from convexity and Lipschitz continuity. For instance, the function $f(x) = -\log x$ is convex on $(1, \infty)$, but the global minimizer does not exist.
+\end{remark}
+
+\begin{corollary}
+Let $\cL$ be convex and $\nabla \cL$ be $L$-Lipschitz. If $\theta^{\ast}$ is the global minimizer and $L\eta \le 1$, then 
+\begin{equation*}
+    \|\theta_{k} - \theta^{\ast}\| \ge \|\theta_{k+1} - \theta^{\ast}\|.
+\end{equation*}
+\end{corollary}
+
+
+We can further determine the convergence rate for $\cL(\theta_k)$ (not for $\theta_k$).
+
+\begin{theorem}
+Let $\cL$ be convex and $\nabla \cL$ be $L$-Lipschitz. If $\theta^{\ast}$ is the global minimizer and $L\eta \le 1$, then 
+\begin{equation*}
+    \cL(\theta_T) - \cL(\theta^{\ast}) \le \frac{1}{2\eta (T+1)} \|\theta_0 - \theta^{\ast}\|^2.
+\end{equation*}
+\end{theorem}
+
+\begin{proof}
+    The standard method averages $\cL(\theta_k) - \cL(\theta^{\ast})$, that is,
+\begin{equation*}
+\begin{aligned}
+\cL(\theta_T) - \cL(\theta^{\ast}) &\le  \frac{1}{T+1} \corr{\sum_{i=0}^T \bigl(\cL(\theta_i)-\cL(\theta^\ast)\bigr)} \\&\mathrel{\corr{\le}} \frac{1}{T+1} \sum_{i=0}^T \frac{1}{2\eta} \left( \|\theta_{i} - \theta^{\ast}\|^2 - \|\theta_{i+1} - \theta^{\ast}\|^2\right)\\
+&\le\frac{1}{T+1} \cdot \frac{1}{2\eta} \|\theta_0 - \theta^{\ast}\|^2 .
+\end{aligned}
+\end{equation*}
+\end{proof}
+
+\begin{remark}
+    Consider the loss function $\cL(\theta) = \frac{1}{2p(2p-1)}\theta^{2p}$ \corr{on $[-1,1]$ for an integer $p\ge2$}, its gradient is $1$-Lipschitz, thus we take $\eta = 1$. The gradient descent becomes
+    \begin{equation*}
+        \theta_{k+1} = \theta_k - \frac{\theta_k^{2p-1}}{2p-1}.
+    \end{equation*}
+    We show that if $\theta_1 = 1$, then
+    \begin{equation*}
+        \theta_k \asymp k^{-\frac{1}{2p-2}}.
+    \end{equation*}
+    The loss function $\cL(\theta_k)\asymp k^{-\frac{2p}{2p-2}}$. It shows that $\cO(k^{-1})$ is sort of optimal as $p\to\infty$. \corr{We leave the proof as Problem~\ref{Prb: 10-Pow}.}
+\end{remark}
+
+
+\begin{remark}
+    \corr{If the convex loss is not differentiable, we replace the gradient by a subgradient. Let the subgradients be bounded by $G$, and let a minimizer exist. Then the subgradient method with $T$ steps of a fixed length of order $T^{-1/2}$ reduces the objective gap at the averaged iterate to $\cO(T^{-1/2})$.}
+\end{remark}
+
+
+The GD (gradient descent) method is a special case of first-order methods, that is, only gradient information is used:
+\begin{equation*}
+    \theta_k \in \theta_0 + \operatorname{span}\{ \nabla\cL(\theta_0), \cdots, \nabla\cL(\theta_{k-1})\}.
+\end{equation*}
+It is known (see~\cite{nesterov2018lectures}) that first-order methods generally can attain at most \corr{a worst-case objective rate of order $k^{-2}$} without further assumptions (other than convexity, \corr{$L$}-smoothness, and existence of a finite global minimizer).
+\begin{theorem}[Nesterov]
+For any $1\le k\le \frac{1}{2}(d-1)$ and any $\theta_0\in\bbR^d$, there exists a convex loss function
+$\cL:\bbR^d\to\bbR$ with $L$-Lipschitz gradient $\nabla \cL$ \corr{such that any first-order method satisfying the span condition above obeys}
+\begin{equation*}
+    \cL(\theta_k) - \cL(\theta^{\ast}) \ge \frac{3L\|\theta_0 - \theta^{\ast}\|^2}{\corr{32(k+1)^2}},
+\end{equation*}
+and
+\begin{equation*}
+    \|\theta_k - \theta^{\ast}\|^2 \ge \frac{1}{8} \|\theta_0 - \theta^{\ast}\|^2.
+\end{equation*}
+\end{theorem}
+A proof can be found in~\cite[Chapter 2]{nesterov2018lectures}.
+\subsection{Strong Convexity}
+
+\begin{definition}
+    $\cL$ is $\mu$-\corr{strongly convex if} $\cL(\theta) - \frac{\mu}{2}\|\theta\|^2$ is convex. 
+\end{definition}
+
+\begin{corrblock}
+For $0 < \mu\le L$, we consider
+\begin{equation*}
+    \cJ(\theta) = \cL(\theta) - \frac{\mu}{2}\|\theta\|^2.
+\end{equation*}
+The loss is $\mu$-strongly convex and $L$-smooth if and only if $\cJ$ is convex and its gradient is $(L - \mu)$-Lipschitz. We leave the basic inequalities for strongly convex functions as Problem~\ref{Prb: 10-Str-Con}.
+\end{corrblock}
+
+
+\begin{theorem}[Co-Coercivity]\label{Thm: 10-Co-Coer-Str} \corr{If $\cL$ is $\mu$-strongly convex and $L$-smooth, then}
+    $$\aver{\nabla\cL(\theta) - \nabla\cL(\theta'), \theta - \theta'}\ge \frac{L\mu}{L+\mu} \|\theta - \theta'\|^2 + \frac{1}{L + \mu} \| \nabla\cL(\theta) - \nabla\cL(\theta') \|^2.$$ 
+\end{theorem}
+
+\begin{proof}
+    \corr{If $L = \mu$, then $\nabla\cJ$ is constant and the conclusion is an equality, therefore we assume $L > \mu$.} Since $\cL(\theta) - \frac{\mu}{2}\|\theta\|^2$ is convex and its gradient is $(L-\mu)$-Lipschitz, the co-coercivity implies
+    \begin{equation*}
+    \begin{aligned}
+        &\aver{ \nabla \cL(\theta) - \nabla \cL(\theta'), \theta - \theta' } - \mu \|\theta -\theta'\|^2 \ge \frac{\|\nabla \cL(\theta) - \nabla \cL(\theta') - \mu(\theta -\theta')\|^2}{(L-\mu)} .
+    \end{aligned}
+    \end{equation*}
+    Rearrange the terms, and obtain
+    \begin{equation*}
+       \left(  L + \mu \right) \aver{ \nabla \cL(\theta) - \nabla \cL(\theta'), \theta - \theta' } \ge \| \nabla \cL(\theta) - \nabla \cL(\theta') \|^2 +\mu L \|\theta - \theta'\|^2.
+    \end{equation*}
+\end{proof}
+
+
+\begin{theorem}
+Let $\cL$ be $\mu$-strongly convex and $\nabla \cL$ be $L$-Lipschitz. If $\eta \le \frac{2}{L+\mu}$, then 
+\begin{equation*}
+    \|\theta_{k+1} - \theta^{\ast}\|^2 \le \left(1 - \eta \frac{2\mu L}{\mu + L}\right) \|\theta_k - \theta^{\ast}\|^2.
+\end{equation*}
+\end{theorem}
+
+
+\begin{proof}
+Use the co-coercivity, 
+   \begin{equation*}
+   \begin{aligned}
+    \|\theta_{k+1} - \theta^{\ast}\|^2 &= \|\theta_k - \eta \nabla\cL(\theta_k) - \theta^{\ast}\|^2 \\
+    &= \|\theta_k -\theta^{\ast}\|^2 - 2 \eta \aver{ \theta_k -\theta^{\ast}, \nabla \cL(\theta_k)} + \eta^2 \| \nabla\cL(\theta_k) \|^2 \\
+    &\le \left(1 - \frac{2\eta L \mu}{L +\mu}\right)\|\theta_k -\theta^{\ast}\|^2 + \left( \eta^2  - \frac{2\eta}{L+\mu}\right)\| \nabla\cL(\theta_k) \|^2.
+   \end{aligned}
+   \end{equation*} 
+\end{proof}
+
+We can see from the above theorem that $\mu > 0$ is essential for exponential decay.
+
+\begin{corollary}
+    Let $\cL$ be $\mu$-strongly convex and $\nabla \cL$ be $L$-Lipschitz. If $\eta \le \frac{2}{L+\mu}$, then 
+    \begin{equation*}
+    \|\theta_{k} - \theta^{\ast}\|^2 \le \left(1 - \eta \frac{2\mu L}{\mu + L}\right)^k \|\theta_0 - \theta^{\ast}\|^2.  
+    \end{equation*}
+\end{corollary}
+
+
+When $\eta = \frac{2}{L+\mu}$, the convergence becomes $\|\theta_k - \theta^{\ast}\|\le \rho^k \|\theta_0 -\theta^{\ast}\|$, where
+$$\rho=\sqrt{1 - \frac{4\mu L}{(\mu + L)^2}} = \frac{(L - \mu)}{(L + \mu)} = \frac{\kappa - 1}{\kappa + 1},\quad \kappa = \frac{L}{\mu}.$$
+
+\begin{example}
+    \corr{Let} the loss function \corr{be} $\cL(\theta) = \frac{1}{2}\theta^T A \theta$, where $A$ is \corr{a symmetric positive definite matrix}. Then $\mu = \min(\lambda(A))$ and $L = \max(\lambda(A))$. The parameter $\kappa$ represents the condition number. In this case,  we can see $\eta = \left(\frac{1}{2}(\mu + L) \right)^{-1}$ is the optimal value for 
+    \begin{equation*}
+        \min_{\eta\in \bbR} \max\left( |1 - \eta \mu|, 
+        |1 - \eta L| \right).
+    \end{equation*}
+\end{example}
+
+\subsection{\texorpdfstring{Non-\corr{C}onvex Assumption}{Non-Convex Assumption}}
+Standard loss functions (e.g., MSE, cross-entropy) for neural networks are generally nonconvex. Therefore, it is not guaranteed that optimization will converge to the global minimum.
+
+\begin{definition}
+    We consider a sequence of learning \corr{rates $\eta_k>0$} that satisfies 
+    \begin{equation*}
+        \sum_{k=1}^{\infty} \eta_k = \infty, \quad \sum_{k=1}^{\infty} \eta_k^2 <\infty.
+    \end{equation*}
+\end{definition}
+The constant learning rate in the previous section does not belong to this class. The learning rates with slow decay $\eta_k = \frac{C_0}{k + C_1}$ belong to this class. It is proved in~\cite{bertsekas2000gradient} that the gradient sequence $\nabla\cL(\theta_k)$ vanishes as $k\to\infty$ for the gradient descent method with step size $\eta_k$ generically. The original proof is more general. We provide a much simpler version.
+\begin{theorem}\label{Thm: 10-conv-nonconvex}
+   Let $\cL(\theta)$ be differentiable and \corr{$L$}-smooth, then with the aforementioned learning rates, either $\cL(\theta_k)\to -\infty$, or $\lim_{k\to\infty} \|\nabla \cL(\theta_k)\| = 0$.
+\end{theorem}
+
+
+\begin{proof}[Rough Idea]
+The \corr{$L$}-smoothness implies that 
+\begin{equation*}
+    \cL(\theta_{k+1}) \le \cL(\theta_k) + \nabla\cL(\theta_k) \cdot (\theta_{k+1} - \theta_k) + \corr{\frac{L}{2}} \|\theta_{k+1} - \theta_k\|^2.
+\end{equation*}
+Bring $\theta_{k+1} = \theta_k - \eta_k \nabla\cL(\theta_k)$ into the above formula, then 
+\begin{equation*}
+  \cL(\theta_{k+1}) \le \cL(\theta_k) -\left( \eta_k - \corr{\frac{L}{2}} \eta_k^2 \right)\|\nabla\cL(\theta_k)\|^2 .
+\end{equation*}
+Choose a small $\eps > 0$. Let us suppose $\eta_k < \eps \ll \frac{2}{L}$ for all $k > k_0$ (the 2nd condition allows us to do so), we can see $\cL(\theta_k)$ decays monotonically if $k > k_0$. If 
+\begin{equation*}
+    \sum_{k > k_0} \eta_k \|\nabla \cL(\theta_k)\|^2 = \infty, 
+\end{equation*}
+then $\cL(\theta_k) \to-\infty$. Otherwise, $\lim_{k\to\infty} \cL(\theta_k)$ exists and 
+\begin{equation*}
+    \sum_{k > k_0} \eta_k \|\nabla \cL(\theta_k)\|^2 < \infty.
+\end{equation*}
+The above bound implies that $\liminf_{k\to\infty} \|\nabla \cL(\theta_k)\| = 0$. Otherwise contradicts with the divergence of $\sum_{k > k_0} \eta_k = \infty$.
+
+\corr{It remains to show that the whole sequence $g_k = \nabla\cL(\theta_k)$ tends to zero. Suppose that $\limsup_k\|g_k\| > 0$. Since $\liminf_k\|g_k\| = 0$, we can choose $\delta > 0$ and infinitely many disjoint index intervals $[a, b]$ such that
+\begin{equation*}
+    \|g_a\|\ge 2\delta,\qquad\|g_b\| < \delta,\qquad\|g_j\|\ge\delta\quad\text{for } a\le j < b.
+\end{equation*}
+The Lipschitz continuity of the gradient gives}
+\[
+ \corr{\delta\le\|g_a-g_b\|\le L\sum_{j=a}^{b-1}\|\theta_{j+1}-\theta_j\|
+       =L\sum_{j=a}^{b-1}\eta_j\|g_j\|,}
+\]
+\corr{and since $\|g_j\|\ge\delta$ on the interval, each interval contributes at least $\delta^2/L$ to the sum $\sum_j\eta_j\|g_j\|^2$, which contradicts its finiteness. Therefore $\|g_k\|\to 0$.}
+\end{proof}
+
+\begin{remark}
+    It essentially shows that if $f\in \mathrm{Lip}(\bbR)$ that 
+    \begin{equation*}
+        |f(x) - f(y)| \le L \|x - y\|,
+    \end{equation*}
+    and 
+    $$\int_{\bbR} |f(x)| dx < \infty, $$
+    \corr{then} $\lim_{|x|\to\infty} f(x) = 0$. Here $f$ can be viewed as $\nabla \cL(\theta)$ and $d\theta \sim \theta_{k+1} - \theta_k$.
+\end{remark}
+
+
+\begin{corrblock}
+\begin{remark}[quadratic loss]\label{Rem: 10-Qua}
+    Let $A\in\bbR^{d\times d}$ be symmetric positive definite and $b\in\bbR^d$, and consider the loss
+    \begin{equation}
+        \cL(\theta) = \frac{1}{2}\theta^{\top}A\theta - b^{\top}\theta,\quad\nabla\cL(\theta) = A\theta - b.
+    \end{equation}
+    Its minimizer and the constants of strong convexity and smoothness are
+    \begin{equation*}
+        \theta^{\ast} = A^{-1}b,\quad\mu = \lambda_{\min}(A),\quad L = \lambda_{\max}(A),
+    \end{equation*}
+    and gradient descent becomes
+    \begin{equation*}
+        \theta_{k+1} = \theta_k + \eta(b - A\theta_k),
+    \end{equation*}
+    which is the Richardson iteration with the step $\eta$. The error $e = \theta - \theta^{\ast}$ of the gradient flow satisfies
+    \begin{equation*}
+        e'(t) = -Ae(t),
+    \end{equation*}
+    and in the eigenvector basis of $A$, it decouples into the test equations~\eqref{EQ: ASTAB} with $\lambda = -\lambda_j(A)$. The forward Euler method is absolutely stable for all of them if and only if
+    \begin{equation*}
+        |1 - \eta\lambda_j(A)| < 1,\quad j = 1, \dots, d,
+    \end{equation*}
+    which means $0 < \eta < 2/L$. This is the condition for the decay of the loss that we derived from the $L$-smoothness. If $\eta\ge 2/L$, the error component along an eigenvector with the eigenvalue $L$ does not decay. The optimal fixed step $\eta = 2/(\mu + L)$ gives the rate $(\kappa - 1)/(\kappa + 1)$, as in the example above.
+\end{remark}
+\end{corrblock}
 \section{Step Length Scheduling}
-Crossref Chebyshev iteration.
+\label{Sec: 10-Sch}
+\begin{corrblock}
+In the last section, the step length is fixed, and it must be smaller than $2/L$. The constant $L$ is often unknown, and a safe fixed step can be very short. In this section, we let the step length change from step to step,
+\begin{equation*}
+    \theta_{k+1} = \theta_k - \eta_kg_k,\quad g_k := \nabla\cL(\theta_k).
+\end{equation*}
+
+\subsection{Line Search}
+\label{SSec: 10-Lin}
+\begin{definition}[exact line search]
+    The \emph{exact line search} chooses the step length that minimizes the loss along the negative gradient,
+    \begin{equation}
+        \eta_k = \argmin_{\eta > 0}\cL(\theta_k - \eta g_k),
+    \end{equation}
+    and gradient descent with these step lengths is called the \emph{steepest descent} method.
+\end{definition}
+\begin{example}[steepest descent for a quadratic loss]
+    For the quadratic loss of the last remark, we have
+    \begin{equation*}
+        \cL(\theta_k - \eta g_k) = \cL(\theta_k) - \eta\|g_k\|^2 + \frac{\eta^2}{2}g_k^{\top}Ag_k,
+    \end{equation*}
+    which is a quadratic polynomial in $\eta$ with the minimizer
+    \begin{equation*}
+        \eta_k = \frac{\|g_k\|^2}{g_k^{\top}Ag_k}.
+    \end{equation*}
+    The step length is the inverse of a Rayleigh quotient, therefore $1/L\le\eta_k\le 1/\mu$. Let $e_k = \theta_k - \theta^{\ast}$, then $g_k = Ae_k$ and
+    \begin{equation*}
+        \cL(\theta_k) - \cL(\theta^{\ast}) = \frac{1}{2}e_k^{\top}Ae_k = \frac{1}{2}g_k^{\top}A^{-1}g_k.
+    \end{equation*}
+    We insert $\eta_k$ and obtain
+    \begin{equation*}
+        \cL(\theta_{k+1}) - \cL(\theta^{\ast}) = \left(1 - \frac{\|g_k\|^4}{(g_k^{\top}Ag_k)(g_k^{\top}A^{-1}g_k)}\right)\left(\cL(\theta_k) - \cL(\theta^{\ast})\right).
+    \end{equation*}
+    The Kantorovich inequality (Problem~\ref{Prb: 10-Kan}) states that
+    \begin{equation}
+        (v^{\top}Av)(v^{\top}A^{-1}v)\le\frac{(L + \mu)^2}{4L\mu}\|v\|^4,\quad v\in\bbR^d,
+    \end{equation}
+    then we obtain
+    \begin{equation*}
+    \begin{aligned}
+        \cL(\theta_{k+1}) - \cL(\theta^{\ast}) &\le\left(1 - \frac{4L\mu}{(L + \mu)^2}\right)\left(\cL(\theta_k) - \cL(\theta^{\ast})\right)\\
+        &= \left(\frac{\kappa - 1}{\kappa + 1}\right)^2\left(\cL(\theta_k) - \cL(\theta^{\ast})\right).
+    \end{aligned}
+    \end{equation*}
+    This is the factor of the best fixed step $2/(\mu + L)$, but the exact line search needs neither $\mu$ nor $L$. The bound cannot be improved. If $g_0$ has equal components along two eigenvectors with the eigenvalues $\mu$ and $L$, the equality holds in every step, which is the second part of the same problem.
+\end{example}
+
+For a general loss, the exact minimizer along the line is expensive to compute, and in practice we only require a sufficient decrease of the loss.
+\begin{definition}[sufficient decrease]
+    Let $c\in(0, 1)$. A step length $\eta$ gives a \emph{sufficient decrease} if
+    \begin{equation}\label{EQ: 10-Arm}
+        \cL(\theta_k - \eta g_k)\le\cL(\theta_k) - c\eta\|g_k\|^2.
+    \end{equation}
+\end{definition}
+The \emph{backtracking line search} starts with a trial step $\bar{\eta} > 0$ and multiplies the step by a factor $\rho\in(0, 1)$ until it gives a sufficient decrease. This rule was proposed in~\cite{armijo1966minimization}, and we obtain Algorithm~\ref{ALG: 10-Arm}, in which each reduction costs one evaluation of the loss and no gradient.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Gradient descent with Armijo backtracking}
+    \label{ALG: 10-Arm}
+    \KwData{$\cL$, $\nabla\cL$, $\theta_0$, trial step $\bar{\eta} > 0$, parameters $c, \rho\in(0, 1)$}
+    \KwResult{approximate minimizer $\theta_k$}
+    \For{$k = 0, 1, \dots$ until convergence}{
+        $g_k\gets\nabla\cL(\theta_k)$, \quad$\eta\gets\bar{\eta}$
+
+        \While{$\cL(\theta_k - \eta g_k) > \cL(\theta_k) - c\eta\|g_k\|^2$}{
+            $\eta\gets\rho\eta$
+        }
+        $\eta_k\gets\eta$, \quad$\theta_{k+1}\gets\theta_k - \eta_kg_k$
+    }
+\end{algorithm}
+
+\begin{lemma}\label{Lem: 10-Arm}
+    Let $\cL$ be $L$-smooth. Then the backtracking loop stops after finitely many reductions, and the accepted step satisfies
+    \begin{equation}
+        \eta_k\ge\eta_{\min} := \min\left(\bar{\eta}, \frac{2(1 - c)\rho}{L}\right).
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    By Theorem~\ref{Thm: 10-L-Lip-Upp-Bou} with $\theta' = \theta_k - \eta g_k$, we have
+    \begin{equation*}
+        \cL(\theta_k - \eta g_k)\le\cL(\theta_k) - \eta\left(1 - \frac{L\eta}{2}\right)\|g_k\|^2.
+    \end{equation*}
+    If $\eta\le 2(1 - c)/L$, then $1 - L\eta/2\ge c$ and the step gives a sufficient decrease, therefore every rejected step satisfies
+    \begin{equation*}
+        \eta > \frac{2(1 - c)}{L},
+    \end{equation*}
+    and the loop stops, since the steps decrease geometrically. If the trial step is accepted, then $\eta_k = \bar{\eta}$. Otherwise, the last rejected step is $\eta_k/\rho$, which means $\eta_k/\rho > 2(1 - c)/L$.
+\end{proof}
+
+\begin{theorem}\label{Thm: 10-Arm}
+    Let $\cL$ be convex and $L$-smooth with a minimizer $\theta^{\ast}$, and let $\frac{1}{2}\le c < 1$. Then gradient descent with Armijo backtracking satisfies
+    \begin{equation}
+        \cL(\theta_k) - \cL(\theta^{\ast})\le\frac{\|\theta_0 - \theta^{\ast}\|^2}{2\eta_{\min}k},\quad k\ge 1.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    Since $c\ge\frac{1}{2}$, the sufficient decrease gives
+    \begin{equation*}
+        \cL(\theta_{k+1})\le\cL(\theta_k) - \frac{\eta_k}{2}\|g_k\|^2.
+    \end{equation*}
+    By convexity, $\cL(\theta_k) - \cL(\theta^{\ast})\le\aver{g_k, \theta_k - \theta^{\ast}}$, and as in the proof of Theorem~\ref{Thm: 10-GD-Loss-Bnd}, we obtain
+    \begin{equation*}
+    \begin{aligned}
+        \cL(\theta_{k+1}) - \cL(\theta^{\ast}) &\le\aver{g_k, \theta_k - \theta^{\ast}} - \frac{\eta_k}{2}\|g_k\|^2\\
+        &= \frac{1}{2\eta_k}\left(\|\theta_k - \theta^{\ast}\|^2 - \|\theta_{k+1} - \theta^{\ast}\|^2\right).
+    \end{aligned}
+    \end{equation*}
+    The left-hand side is nonnegative, therefore the distance to $\theta^{\ast}$ does not increase, and the lower bound $\eta_k\ge\eta_{\min}$ of the last lemma gives
+    \begin{equation*}
+        \cL(\theta_{k+1}) - \cL(\theta^{\ast})\le\frac{1}{2\eta_{\min}}\left(\|\theta_k - \theta^{\ast}\|^2 - \|\theta_{k+1} - \theta^{\ast}\|^2\right).
+    \end{equation*}
+    Since the loss decreases monotonically, the sum over $0, 1, \dots, k - 1$ gives
+    \begin{equation*}
+        k\left(\cL(\theta_k) - \cL(\theta^{\ast})\right)\le\sum_{j=1}^{k}\left(\cL(\theta_j) - \cL(\theta^{\ast})\right)\le\frac{\|\theta_0 - \theta^{\ast}\|^2}{2\eta_{\min}}.
+    \end{equation*}
+\end{proof}
+For $\bar{\eta}\ge 1/L$ and $c = \frac{1}{2}$, we have $\eta_{\min} = \rho/L$, and the last theorem gives
+\begin{equation*}
+    \cL(\theta_k) - \cL(\theta^{\ast})\le\frac{L\|\theta_0 - \theta^{\ast}\|^2}{2\rho k},
+\end{equation*}
+which is the bound of the fixed step $1/L$ up to the factor $1/\rho$. However, the backtracking does not need $L$, and the accepted steps can be longer than $1/L$.
+
+\subsection{Chebyshev Step Sizes}
+\label{SSec: 10-Che}
+We return to the quadratic loss, whose Hessian $A$ has its eigenvalues in $[\mu, L]$. With variable step lengths, the error $e_j = \theta_j - \theta^{\ast}$ satisfies
+\begin{equation*}
+    e_{j+1} = (I - \eta_jA)e_j,\quad e_k = \prod_{j=0}^{k-1}(I - \eta_jA)\,e_0,
+\end{equation*}
+which is the Richardson iteration with variable step sizes~\eqref{EQ: 8-Ric-Var}. Let $s_0, \dots, s_{k-1}$ be the zeros of the Chebyshev polynomial $p_k^{\ast}$ of Theorem~\ref{Thm: 8-Che-Ite} on the interval $[\mu, L]$, and we take the $k$ step lengths
+\begin{equation}
+    \eta_j = \frac{1}{s_j},\quad j = 0, 1, \dots, k - 1.
+\end{equation}
+Then $e_k = p_k^{\ast}(A)e_0$, which means that $\theta_k$ is the $k$-th iterate of the Chebyshev iteration, and the same theorem gives
+\begin{equation*}
+    \|\theta_k - \theta^{\ast}\|_A\le 2\sigma^k\|\theta_0 - \theta^{\ast}\|_A,\quad\sigma = \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}.
+\end{equation*}
+For the loss, we obtain
+\begin{equation*}
+    \cL(\theta_k) - \cL(\theta^{\ast}) = \frac{1}{2}\|\theta_k - \theta^{\ast}\|_A^2\le 4\sigma^{2k}\left(\cL(\theta_0) - \cL(\theta^{\ast})\right).
+\end{equation*}
+To reduce the error by a fixed factor, the number of steps grows like $\sqrt{\kappa}$ instead of $\kappa$.
+
+The schedule contains steps close to $1/\mu$, far beyond the stability limit $2/L$. The loss can increase at such a step, and only the whole cycle of $k$ steps reduces it. The order of the steps does not matter in exact arithmetic, but it matters in floating point arithmetic, as we discussed in Remark~\ref{Rem: 8-Che-Ste}.
+\end{corrblock}
+\subsection{\texorpdfstring{Variable \corr{Step Sizes}}{Variable Step Sizes}}
+\begin{corrblock}
+For general convex $L$-smooth losses, long steps beyond $2/L$ can also improve the rate of the fixed step $1/L$. We write the step lengths relative to $1/L$,
+\begin{equation*}
+    \theta_{k+1} = \theta_k - \frac{h_{k+1}}{L}\nabla\cL(\theta_k),\quad k = 0, 1, \dots,
+\end{equation*}
+and choose the numbers $h_t$ by the powers of two that divide $t$.
+\begin{definition}[silver step sizes]
+    For an integer $t\ge 1$, let $\nu_2(t)$ be the exponent of the largest power of two that divides $t$. With $\rho = 1 + \sqrt{2}$, the \emph{silver step sizes} are
+    \begin{equation}
+        h_t = 1 + \rho^{\nu_2(t) - 1}.
+    \end{equation}
+\end{definition}
+These step sizes were introduced in~\cite{altschuler2025silver}, where the following bound is Theorem~1.
+\begin{theorem}[\corr{silver step sizes}]
+\corrcolor
+Let $\cL:\bbR^d\to\bbR$ be convex with an $L$-Lipschitz gradient, $L > 0$, and a minimizer $\theta^\ast$. Let $R = \|\theta_0 - \theta^\ast\|$, $\rho = 1 + \sqrt{2}$ and $p = \log_2\rho\approx 1.2716$. If $T = 2^m - 1$ for an integer $m\ge 1$, then gradient descent with the silver step sizes satisfies
+\begin{equation}
+    \cL(\theta_T) - \cL(\theta^\ast)\le\frac{LR^2}{1 + \sqrt{4\rho^{2m} - 3}}\le\frac{LR^2}{2(T + 1)^p}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}[Rough Idea]
+We normalize the loss and write
+\begin{equation*}
+    f = \frac{\cL}{L},\quad f_i = f(\theta_i),\quad g_i = \nabla f(\theta_i),
+\end{equation*}
+where the index $\ast$ denotes the minimizer $\theta^\ast$, so that $g_\ast = 0$. The proof of Theorem~\ref{Thm: 10-Co-Coer} gives the two-point inequality
+\begin{equation*}
+    Q_{ij} := 2\bigl(f_i - f_j - \aver{g_j, \theta_i - \theta_j}\bigr) - \|g_i - g_j\|^2\ge 0.
+\end{equation*}
+Let $a_m = 1 + \sqrt{4\rho^{2m} - 3}$. By induction on $m$, we find nonnegative weights $\lambda_{ij}$, $i, j\in\{0, \dots, T, \ast\}$, such that
+\begin{equation*}
+    a_m(f_T - f_\ast) + \Bigl\|\theta_T - \theta^\ast - \frac{a_m}{2}g_T\Bigr\|^2 + \sum_{i\neq j}\lambda_{ij}Q_{ij} = R^2.
+\end{equation*}
+We keep the squared distance with $g_T$ because the induction step uses it when it joins two groups of steps. For $m = 0$, we have $T = 0$ and $a_0 = 2$, and the expansion of the square gives the identity with the single term $Q_{\ast 0}$.
+
+From $T$ to $2T + 1$, the same $T$ steps occur on both sides of the middle step $h_{T+1} = 1 + \rho^{m-1}$. We apply the identity to both groups of steps and multiply the second identity by $\rho^2$. The terms at the middle step cancel after we adjust the weights of the two-point inequalities. Theorem~6 of the same paper shows that the new weights are nonnegative and that the new coefficient is $a_{m+1}$.
+
+We drop the square and the nonnegative sum and obtain $\cL(\theta_T) - \cL(\theta^\ast)\le LR^2/a_m$. Since $\rho^m\ge 1$, we have $\sqrt{4\rho^{2m} - 3}\ge 2\rho^m - 1$, therefore $a_m\ge 2\rho^m = 2(T + 1)^p$.
+\end{proof}
+
+\begin{example}[silver step sizes for a quadratic loss]
+    The loss can increase at an intermediate step. For the loss $\cL(\theta) = L\theta^2/2$ of one variable, each step multiplies $\theta$ by $1 - h_t$. Since $h_4 = 1 + \rho$, we obtain
+    \begin{equation*}
+        \cL(\theta_4) = \rho^2\cL(\theta_3),\qquad\cL(\theta_7) = \rho^{-6}\cL(\theta_0).
+    \end{equation*}
+\end{example}
+
+If $T + 1$ is not a power of two, we take the silver step sizes up to the largest $n = 2^m - 1\le T$ and then the step $1/L$. The loss does not increase in the steps of length $1/L$, which means $\cL(\theta_T)\le\cL(\theta_n)$. Since $n + 1 > (T + 1)/2$, we obtain the same order $\cO(LR^2/T^p)$.
+
+\begin{remark}[lower bounds]
+    The exponent $p$ is sharp for gradient descent with step sizes that are fixed in advance, as Theorem~1.1 of~\cite{jeong2026silver} shows. For every such sequence of step sizes, there exist a smooth convex loss and a starting point with $R > 0$ for which the gap after $T$ steps is at least $cLR^2/T^p$ with an absolute constant $c > 0$.
+
+    The silver step sizes need a Lipschitz gradient. A convex loss that is only $G$-Lipschitz can have corners, as $\cL(\theta) = G|\theta|$. For this class, \cite{drori2016kelley} showed that a deterministic subgradient method can have an objective gap of order at least $GR/\sqrt{T}$ in sufficiently large dimension.
+\end{remark}
+\end{corrblock}
 \section{Momentum Methods}
+\label{Sec: 10-Mom}
+In this section, we return to the ``optimal'' convergence rate for first-order methods. 
+
+\subsection{\texorpdfstring{Polyak's \corr{M}ethod}{Polyak's Method}}
+Polyak's method, or the heavy-ball method, was proposed in~\cite{polyak1964some} to overcome the oscillations of the iterates in the usual gradient descent method. The Polyak iteration includes an additional momentum term, which represents a \textit{second-order correction}. 
+\begin{equation*}
+    \theta_{k+1} = \theta_k - \eta \nabla  \cL(\theta_k) + \beta (\theta_{k} - \theta_{k-1}). 
+\end{equation*}
+Note that we need two initial conditions $\theta_0$ and $\theta_{-1}$ to compute the iterations. Let $\theta_k$ be the position vector of a particle at $t = t_k$, then the above iteration becomes 
+\begin{equation*}
+  (1-\beta) \frac{\theta_{k+1} - \theta_k}{\eta} +  \beta \eta \left( \frac{(\theta_{k+1} - \theta_k )- (\theta_{k} - \theta_{k-1})}{\eta^2}  \right)= -\nabla \cL(\theta_k)\corr{.}
+\end{equation*}
+It can be \textit{locally} viewed as an approximation to the ODE
+\begin{equation*}
+     \frac{d}{dt}\theta + \frac{\beta \eta}{1-\beta} \frac{d^2}{dt^2}\theta = -\frac{1}{1-\beta}\nabla\cL(\theta).
+\end{equation*}
+Next, we show that Polyak's method has a better \emph{local} convergence than the standard gradient descent method. 
+
+\begin{remark}
+A high-order ODE can be transformed into a first-order dynamical system. This is a typical treatment. In the above 2nd-order ODE, we can write
+\begin{equation*}
+    \frac{d}{dt} \begin{pmatrix}
+        \theta\\ \dot{\theta}
+    \end{pmatrix} = \begin{pmatrix}
+        0 & 1 \\
+        0 & -\frac{1-\beta}{\beta \eta} 
+    \end{pmatrix}\begin{pmatrix}
+        \theta \\ \dot{\theta}
+    \end{pmatrix} + \begin{pmatrix}
+        0 \\ -\frac{1}{\beta\eta} \nabla\cL(\theta) 
+    \end{pmatrix}.
+\end{equation*}
+\end{remark}
+
+\begin{remark}
+    From a physics perspective, the ODE can be viewed as Newton's 2nd law with friction. The variable $\theta$ represents the position and $\dot{\theta}$ represents the momentum. The loss function becomes a potential energy. However, it will be hard to explain the standard GD in a similar way using \corr{dimensional analysis}.
+\end{remark}
+
+
+\begin{theorem}\label{Thm: 10-Polyak}
+\corr{Assume $0\le\beta<1$, $\eta>0$, and $0<\lambda\le1$. }Set $p_k = \frac{\beta}{1-\beta} (\theta_k - \theta_{k-1})$.
+    Let $\cL$ be convex and $L$-smooth. If $\theta^{\ast}$ is the global minimizer, then 
+    \begin{equation*}
+    \begin{aligned}
+    \cL(\theta_k) - \cL(\theta^{\ast})  &\le (1-\beta) \frac{ \|\corr{\theta_k+p_k-\theta^\ast}\|^2 - \|\corr{\theta_{k+1}+p_{k+1}-\theta^\ast}\|^2 }{ 2\eta \lambda } \\& \quad + \frac{(\eta - (1-\beta)\frac{2-\lambda}{L} )}{ 2(1-\beta) \lambda}\|\nabla\cL(\theta_k)\|^2\\
+    &\quad - \frac{ \beta} {  (1-\beta) \lambda  }\left( \cL(\theta_{k}) - \cL(\theta_{k-1})  \right) .
+    \end{aligned}
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+Due to the similarity of Polyak's method with the standard gradient descent ($\beta = 0$), the proof shares a similar flavor as Theorem~\ref{Thm: 10-GD-Loss-Bnd}.  
+Then 
+\begin{equation*}
+    \theta_{k+1} + p_{k+1} = \theta_k + p_k - \frac{\eta}{1-\beta} \nabla\cL(\theta_k).
+\end{equation*}
+We have (recall Problem~\ref{Prb: 10-Inequal})
+\begin{equation*}
+\begin{aligned}
+    \|\theta_{k+1} + p_{k+1} - \theta^{\ast}\|^2 &= \|\theta_{k} + p_{k} - \theta^{\ast}\|^2 - \frac{2\eta}{1-\beta} \aver{\theta_{k} + p_{k} - \theta^{\ast},  \nabla\cL(\theta_k)} \\&+ \left( \frac{\eta}{1-\beta}\right)^2\| \nabla\cL(\theta_k)\|^2 \\
+    &= \|\theta_{k} + p_{k} - \theta^{\ast}\|^2 + \left( \frac{\eta}{1-\beta}\right)^2\| \nabla\cL(\theta_k)\|^2 \\& \quad {\color{red}- \frac{2\eta}{1-\beta} \aver{\theta_{k} - \theta^{\ast},  \nabla\cL(\theta_k)}} \\ &\quad  {\color{blue}- \frac{2\eta\beta}{(1-\beta)^2} \aver{\theta_{k} - \theta_{k-1},  \nabla\cL(\theta_k)}}\\
+    &\le \|\theta_{k} + p_{k} - \theta^{\ast}\|^2 + \left( \frac{\eta}{1-\beta}\right)^2\| \nabla\cL(\theta_k)\|^2 \\& \quad {\color{red}- \frac{2\eta}{1-\beta} \frac{1-\lambda}{L} \|\nabla\cL(\theta_k)\|^2} \\ 
+    & \quad {\color{red}- \frac{2\eta}{1-\beta} \lambda \left(\cL(\theta_k) - \cL(\theta^{\ast}) + \frac{1}{2L}\|\nabla \cL(\theta_k)\|^2 \right)}\\
+    &\quad  {\color{blue}- \frac{2\eta\beta}{(1-\beta)^2} (\cL(\theta_{k}) - \cL(\theta_{k-1}))}
+\end{aligned}
+\end{equation*}
+where $\corr{\lambda\in(0,1]}$ is an arbitrary parameter. The conclusion is obtained by rearranging the terms.
+\end{proof}
+Therefore, if $\eta \le \frac{2-\lambda}{L}(1-\beta)$, we have 
+\begin{equation*}
+\begin{aligned}
+ \cL(\theta_k) - \cL(\theta^{\ast})  &\le (1-\beta)\frac{ \|\theta_k + p_k - \theta^{\ast}\|^2 - \|\theta_{k+1} + p_{k+1} - \theta^{\ast}\|^2 }{ 2\eta  \lambda} \\&\quad - \frac{\beta} {  (1-\beta) \lambda }\left( \cL(\theta_{k}) - \cL(\theta_{k-1})  \right). 
+\end{aligned}
+\end{equation*}
+Take the sum over $k$, we find that 
+\begin{equation*}
+\begin{aligned}
+\corr{\sum_{k=0}^T(\cL(\theta_k)-\cL(\theta^\ast))} &\le  (1-\beta) \frac{\|\theta_0 + p_0 - \theta^{\ast}\|^2}{2\eta \lambda}  + \frac{\beta}{(1-\beta) \lambda } (\cL(\theta_{-1}) - \cL(\theta_T) )\\
+&\le (1-\beta) \frac{\|\theta_0 + p_0 - \theta^{\ast}\|^2}{\corr{2\eta\lambda} }  + \frac{\beta}{(1-\beta) \lambda} (\cL(\theta_{-1}) - \cL(\theta^{\ast}) ).
+\end{aligned}
+\end{equation*}
+Using the convexity of $\cL$, we can replace the LHS by the ``moving average''. 
+\begin{corollary}
+    If $\eta \le \frac{2-\lambda}{L}(1-\beta)$, then 
+    \begin{equation*}
+        \cL(\overline{\theta}_T) - \cL(\theta^{\ast}) \le \frac{1}{T+1} \left(   (1-\beta)\frac{\|\theta_0 + p_0 - \theta^{\ast}\|^2}{2\eta \lambda }  + \frac{\beta (\cL(\theta_{-1}) - \cL(\theta^{\ast}) ) }{(1-\beta) \lambda } \right),
+    \end{equation*}
+    where $\overline{\theta}_T = \frac{1}{T+1}\sum_{k=0}^T \theta_k$ is the Ces\corr{\`a}ro average. 
+\end{corollary}
+
+\begin{remark}
+    If $\theta_{-1} = \theta_0$ as the initial points, then $p_0 =0$ and by \corr{$L$}-smoothness, 
+    \begin{equation*}
+        \cL(\theta_0) - \cL(\theta^{\ast}) \le \frac{L}{2} \|\theta_0 - \theta^{\ast}\|^2.  
+    \end{equation*}
+    The above RHS can be reduced to 
+    \begin{equation*}
+      \frac{1}{2 \lambda }  \cdot \frac{1}{T+1} \left(\frac{1-\beta}{\eta} + \frac{\beta L}{(1-\beta)} \right)  \|\theta_0 - \theta^{\ast}\|^2.  
+    \end{equation*}
+    The optimal $\beta^{\ast}$ satisfies $\beta^{\ast} = 1 - \sqrt{\eta L}$.
+\end{remark}
+
+\begin{theorem}
+    \corr{Initialize $\theta_{-1}=\theta_0$.} Take $\lambda = 1$. If $\eta \le \frac{1}{L}$ and $\beta = 1 - \sqrt{\eta L}$, then
+    \begin{equation*}
+        \left[ \min_{0\le k\le T} \cL(\theta_k) \right] - \cL(\theta^{\ast}) \le \frac{1}{ 2(T+1)} \left( \frac{2\sqrt{\eta L} - \eta L}{\eta} \right) \|\theta_0 - \theta^{\ast}\|^2 .
+    \end{equation*}
+\end{theorem}
+We can compare the bound for $\beta = 0$, which reduces to $\frac{1}{2(T+1)} \frac{1}{\eta} \|\theta_0 -\theta^{\ast}\|^2$ for the standard gradient descent method. \corr{Polyak's upper bound is at least as tight} since 
+\begin{equation*}
+    2\sqrt{\eta L} - \eta L - 1 \corr{=-(1-\sqrt{\eta L})^2} \le 0.
+\end{equation*}
+These two bounds coincide when $\eta = \frac{1}{L}$. 
+If we allow variable learning rates and momentum parameters\corr{, t}he convergence can be quantified \corr{for the last iterate}. 
+
+\begin{corollary}\label{Cor: 10-Pol-Las}
+\corr{Let $\cL$ be convex and $L$-smooth with a minimizer $\theta^\ast$, let $\theta_{-1} = \theta_0$ and $0 < h\le 1/L$, and let}
+\begin{equation*}
+    \corr{\beta_k=\frac{k}{k+2},\qquad \eta_k=\frac{h}{k+2},\qquad k\ge0.}
+\end{equation*}
+\corr{Then the last iterate of Polyak's method satisfies}
+\begin{equation*}
+    \cL(\theta_T) - \cL(\theta^{\ast}) \le \frac{\|\theta_0 - \theta^{\ast}\|^2}{\corr{2h(T+1)}}.
+\end{equation*}   
+\end{corollary}
+\corr{This corollary is Theorem~2 of~\cite{ghadimi2015global}, and we leave its proof as Problem~\ref{Prb: 10-Pol-Las}.}
+
+
+Next, we consider $\cL$ as a \corr{$\mu$-strongly convex and $L$-smooth} loss function. The following proof is based on~\cite{ghadimi2015global}. The following simple lemma describes when a sequence decays exponentially.
+
+\begin{lemma}[\corr{exponentially decaying sequence}]
+    Let $\{ A_k\}_{k\ge 0}$ and $\{ B_k \}_{k\ge 0}$ be two non-negative sequences. Suppose there are constants $\corr{a_1,a_2\ge0,\ b>0}$ and $c\in\bbR$ that 
+    \begin{equation*}
+        A_{k+1} + b B_{k+1} \le a_1 A_k + a_2 A_{k-1} + c B_{k},
+    \end{equation*}
+    where $A_0 = A_{-1}$, $a_1 + a_2 < 1$, $c < b$.
+    Then 
+    \begin{equation*}
+        A_k \le \rho^k \left( (\rho - a_1 + 1) A_0 + b B_0 \right),
+    \end{equation*}
+    where 
+    \begin{equation*}
+        \rho = \max\left( \frac{c}{b}, \frac{a_1 + \sqrt{a_1^2 + 4a_2}}{2}\right).
+    \end{equation*}
+\end{lemma}
+
+\begin{proof}
+Let $r \ge 0$, we construct the relation
+\begin{equation*}
+\begin{aligned}
+    A_{k+1} + r A_k + b B_{k+1} &\le (a_1 + r) A_k + a_2 A_{k-1} + c B_k\\
+    &\le \underbrace{(a_1 + r)}_{=\rho} \left[A_k + rA_{k-1} + b B_k\right].
+\end{aligned}
+\end{equation*}
+This requires
+\begin{equation*}
+    (a_1 + r) r \ge a_2,\quad (a_1+r) b \ge c.
+\end{equation*}
+That is, 
+\begin{equation*}
+    r \ge \max\left(\frac{c}{b} - a_1, \frac{-a_1 + \sqrt{a_1^2+ 4a_2}}{2}\right).
+\end{equation*}
+Thus, 
+\begin{equation*}
+\begin{aligned}
+    A_{k} \le A_k + r A_{k-1} + b B_{k} &\le \rho^k (A_0 + r A_{-1} + b B_0) \\&= \rho^k( (1+\rho - a_1)A_0 + b B_0).
+\end{aligned}
+\end{equation*}
+\end{proof}
+The general idea of the proof of convergence in the $\mu$-strongly convex case is similar to that in the previous convex case. The (Lyapunov) functional will be a combination of the loss function and the quadratic distance. 
+\begin{theorem}
+Suppose $\cL$ is $\mu$-strongly convex and $L$-smooth.
+\corr{Let $\theta_{-1} = \theta_0$, $0 < \eta\le 1/(2L)$ and $0\le\beta\le 1/2$. Then there exist constants $\rho\in(0, 1)$ and $C < \infty$ such that}
+$$\cL(\theta_{k}) - \cL(\theta^{\ast}) \le C \rho^k (\cL(\theta_0) - \cL(\theta^{\ast})).$$ 
+\end{theorem}
+
+\begin{proof}
+    We consider the following quantities
+    \begin{equation*}
+        A_{k+1} = \cL(\theta_{k+1}) - \cL(\theta^{\ast}),\quad B_{k+1} = \|\theta_{k+1} - \theta_k \|^2. 
+    \end{equation*}
+    We verify that 
+    \begin{equation*}
+    \begin{aligned}
+        {\color{red}\cL(\theta_{k+1}) - \cL(\theta_k)} &\le \nabla\cL(\theta_k)\cdot (\theta_{k+1} - \theta_k) + \frac{L}{2} \|\theta_{k+1} - \theta_k\|^2 \\ &=- {\color{teal}\eta(1 - \frac{L\eta}{2}) \|\nabla\cL(\theta_k)\|^2} + \frac{L\beta^2}{2} \|\theta_k - \theta_{k-1}\|^2 \\ &\qquad + {\color{blue}\beta(1-\eta L) \nabla\cL(\theta_k)\cdot (\theta_k - \theta_{k-1})}, 
+    \end{aligned}
+    \end{equation*}
+    and
+    \begin{equation*}
+    \begin{aligned}
+         \|\theta_{k+1} - \theta_k \|^2 &= {\color{teal}\eta^2 \|\nabla\cL(\theta_k)\|^2} + \beta^2 \|\theta_k - \theta_{k-1}\|^2 - {\color{blue}2\eta \beta \nabla\cL(\theta_k)\cdot (\theta_k - \theta_{k-1})}.
+    \end{aligned}
+    \end{equation*}
+    The following inequalities are straightforward \corr{(Problem~\ref{Prb: 10-Str-Con})}:
+    \begin{equation*}
+        \begin{aligned}
+         {\color{teal}\|\nabla \cL(\theta_k)\|^2} &\ge 2\mu ( \cL(\theta_k) - \cL(\theta^{\ast}) )  , \\
+         {\color{blue}\nabla \cL(\theta_k)\cdot (\theta_k - \theta_{k-1})} &\ge \cL(\theta_k) - \cL(\theta_{k-1}) + \frac{\mu}{2} \|\theta_k - \theta_{k-1}\|^2.
+        \end{aligned}
+    \end{equation*}
+    Suppose we find $b\in\bbR_{+}$ that 
+    \begin{equation*}
+        \frac{(1-\eta L)}{2\eta}< b < \frac{2 - \eta L}{2\eta}.
+    \end{equation*}
+    Then (why?)
+    \begin{equation*}
+    \begin{aligned}
+    &A_{k+1} + b B_{k+1} - A_k - b B_k\\
+    &={\color{red}\cL(\theta_{k+1}) - \cL(\theta_k)} + b \left(\|\theta_{k+1} - \theta_k \|^2 - \|\theta_{k} - \theta_{k-1} \|^2\right) \\&\quad \le {\color{teal}\left( b \eta^2 - \eta(1-\frac{L\eta}{2}) \right) \|\nabla \cL(\theta_k)\|^2} + \frac{(L+2b)\beta^2 -2 b}{2} \|\theta_k - \theta_{k-1}\|^2 \\
+    &\qquad + {\color{blue}\left( \beta(1-\eta L) - 2 b\eta\beta  \right) \nabla\cL(\theta_k)\cdot (\theta_k - \theta_{k-1})} \\
+    &\quad \le {\color{teal} 2\mu \left( b \eta^2 - \eta(1-\frac{L\eta}{2}) \right) \left( \cL(\theta_k) - \cL(\theta^{\ast}) \right)} + \frac{(L+2b)\beta^2 -2b}{2} \|\theta_k - \theta_{k-1}\|^2 \\
+    &\qquad + {\color{blue}\left( \beta(1-\eta L) - 2 b\eta\beta  \right)    \left[ \cL(\theta_k) - \cL(\theta_{k-1}) + \frac{\mu}{2} \|\theta_k - \theta_{k-1}\|^2 \right]  }\\
+    &\quad = ( a_1 - 1) A_k +  a_2 A_{k-1}  + (c - b)\|\theta_k - \theta_{k-1}\|^2\corr{,}
+    \end{aligned}
+    \end{equation*}
+    where the constants 
+    \begin{equation*}
+        \begin{aligned}
+            a_1 &= 1 + 2\mu \eta \left(b\eta + \frac{L\eta}{2} - 1\right) + \beta \left(1-\eta L - 2b\eta \right),\\
+            a_2 &=  - \beta(1-\eta L - 2b\eta), \\
+            c &= \frac{L+2b}{2}\beta^2 - \frac{\mu}{2} a_2.
+        \end{aligned}
+    \end{equation*}
+    Therefore, 
+    \begin{equation*}
+        A_{k+1} + b B_{k+1} \le a_1 A_k + a_2 A_{k-1} + c B_k\corr{,}
+    \end{equation*}
+    and we verify the conditions.
+    \begin{equation*}
+        \corr{a_1,a_2\ge0,\quad b>0},\quad a_1 + a_2 < 1, \quad c < b.
+    \end{equation*}
+    \corr{Solving $c<b$ for $\beta\ge0$ gives} 
+    \begin{equation*}
+        0\le \beta < \frac{\mu((L+2b)\eta-1) + \sqrt{\mu^2 ((L+2b)\eta-1)^2 \corr{+8b(L+2b)}}}{2(L+2b)}\corr{.}
+    \end{equation*}
+    \corr{For the parameters of the theorem, we take $b = 1/(2\eta)$, then
+    \begin{equation*}
+        a_2 = \beta\eta L,\quad a_1 + a_2 = 1 - \mu\eta(1 - \eta L) < 1,\quad a_1\ge 0,\quad c\le\frac{1}{8}\left(L + \frac{1}{\eta}\right) < b,
+    \end{equation*}
+    and the last lemma gives}
+   \begin{equation*}
+       \rho = \max\left(\frac{c}{b}, \frac{a_1 + \sqrt{a_1^2 + 4a_2}}{2}\right).
+   \end{equation*}
+    Therefore, 
+    \begin{equation*}
+        \cL(\theta_{k+1}) - \cL(\theta^{\ast}) \le \rho^{k+1} (1+\rho - a_1) (\cL(\theta_0) - \cL(\theta^{\ast}) ) .
+    \end{equation*}
+\end{proof}
+\corr{The proof applies to all parameters $\eta$ and $\beta$ for which the four conditions on the constants above hold, and the range in the theorem is one simple choice.}
+
+\begin{remark}
+    Using the relation that $\cL(\theta) - \cL(\theta^{\ast}) \sim \|\theta - \theta^{\ast}\|^2$, this theorem implies the exponential decay of $\|\theta_k - \theta^{\ast}\|$. The ODE version of the above theorem can be constructed using a similar idea.
+\end{remark}
+
+
+\subsection{\texorpdfstring{Nesterov's \corr{M}ethod}{Nesterov's Method}}
+Nesterov's method~\cite{nesterov1998introductory} improves on Polyak's method. Instead of the $\cO(T^{-1})$ convergence rate for $L$-smooth convex loss function, Nesterov's method can attain the ``optimal'' $\cO(T^{-2})$ convergence rate using \textbf{variable} parameters, which is known as Nesterov Accelerated Gradient (NAG) method. The update scheme is slightly different (and more complicated) from Polyak's momentum method. We first review the case with constant parameters.
+\begin{equation*}\tag{NAG}
+\begin{aligned}
+    \theta_{k+1} &= \gamma_k - \eta \nabla \cL({\color{blue}\gamma_k})\\
+    \gamma_{k} &= \theta_k + \beta \underbrace{(\theta_{k} - \theta_{k-1})}_{\text{momentum}}.
+\end{aligned}
+\end{equation*}
+Note that there is a difference from Polyak's method
+\begin{equation*}\tag{Heavy-Ball}
+\begin{aligned}
+    \theta_{k+1} &= \gamma_k - \eta \nabla \cL({\color{blue}\theta_k})\\
+    \gamma_{k} &= \theta_k + \beta\underbrace{(\theta_{k} - \theta_{k-1})}_{\text{momentum}}.
+\end{aligned}
+\end{equation*}
+The iteration $\gamma_k$ can be viewed as a ``lookahead'' correction of $\theta_k$ in the sense that if $\gamma_k$ improves the convergence over $\theta_k$, then why not use a more accurate version in the update of gradient descent?
+
+\begin{remark}
+    If we let $v_k = \theta_k - \theta_{k-1}$ be the momentum variable, then the Heavy-Ball algorithm becomes
+    \begin{equation*}
+        v_{k+1} = \beta v_k - \eta \nabla\cL(\theta_k),\qquad \theta_{k+1} = \theta_k + v_{k+1}.
+    \end{equation*}
+    The NAG becomes 
+    \begin{equation*}
+        v_{k+1} = \beta v_k - \eta \nabla\cL(\underbrace{\theta_k + \beta v_{k}}_{\text{lookahead point}}),\qquad \theta_{k+1} = \theta_k + v_{k+1}.    
+    \end{equation*}
+\end{remark}
+
+\corr{With a fixed momentum parameter, we obtain the rate $\cO(T^{-1})$ for the average of the lookahead points.}
+
+\begin{theorem}
+    Let $\cL$ be convex and $L$-smooth. \corr{Assume $0<\eta\le1/L$, $\beta\in[0,1)$, and $\theta_{-1}=\theta_0$. Then}
+    \begin{equation*}
+        \cL(\overline{\gamma}_T) - \cL(\theta^{\ast}) \le \frac{1}{T+1} \left( \frac{\beta}{1-\beta} (\corr{\cL(\gamma_0)} - \cL(\theta^{\ast}) ) + \frac{1-\beta}{2\eta} \|\gamma_0 - \theta^{\ast}\|^2 \right),
+    \end{equation*}
+    where $\overline{\gamma}_T = \frac{1}{T+1}\sum_{k=0}^T \gamma_k$ is the Ces\corr{\`a}ro average.
+\end{theorem}
+\begin{proof}
+\corr{Let $g_k = \nabla\cL(\gamma_k)$ and
+\begin{equation*}
+    p_k = \frac{\beta}{1 - \beta}(\gamma_k - \theta_k),
+\end{equation*}
+then $p_0 = 0$, and $p_k = \frac{\beta}{1 - \beta}(\gamma_k - \gamma_{k-1} + \eta g_{k-1})$ for $k\ge 1$. For every $k\ge 0$, we have}
+\begin{equation*}
+\begin{aligned}
+    \gamma_{k+1} + p_{k+1} &= \frac{1}{1-\beta} \gamma_{k+1} + \frac{\beta}{1-\beta} (\eta \nabla \cL(\gamma_k) - \gamma_k) \\
+    &= \gamma_k + p_k - \frac{\eta}{1-\beta} \nabla \cL(\gamma_k).
+\end{aligned}
+\end{equation*}
+\corr{Let $\gamma^\ast = \theta^\ast$ and $k\ge 1$. We expand the square with both expressions of $p_k$ and use the inequalities of Problem~\ref{Prb: 10-Inequal}.}
+\begin{equation*}
+\begin{aligned}
+    &\|\gamma_{k+1} + p_{k+1} - \gamma^{\ast}\|^2 \\
+    &=  \|\gamma_{k} + p_{k} - \gamma^{\ast}\|^2 {\color{red}- \frac{2\eta}{1-\beta}\aver{\gamma_k + p_k - \gamma^{\ast}, \nabla\cL(\gamma_k)} } \\&\quad + \frac{\eta^2}{(1-\beta)^2} \|\nabla\cL(\gamma_k)\|^2 \\
+    &=  \|\gamma_{k} + p_{k} - \gamma^{\ast}\|^2 + \frac{\eta^2}{(1-\beta)^2} \|\nabla\cL(\gamma_k)\|^2 \\& \quad {\color{blue}- \frac{2\eta}{1-\beta}\aver{\gamma_k - \gamma^{\ast}, \nabla\cL(\gamma_k)}}  \\
+     &\quad {\color{teal}- \frac{2\beta \eta}{(1-\beta)^2}\aver{\gamma_k - \gamma_{k-1}, \nabla\cL(\gamma_k)} } \\
+    &\quad {\color{orange}- \frac{2\beta \eta^2}{(1-\beta)^2}\aver{\nabla\cL(\gamma_{k-1}), \nabla\cL(\gamma_k)}} \\
+    &\le  \|\gamma_{k} + p_{k} - \gamma^{\ast}\|^2 + \frac{\eta^2}{(1-\beta)^2} \|\nabla\cL(\gamma_k)\|^2\\
+    &\quad {\color{blue} - \frac{2\eta}{1-\beta}(\cL(\gamma_k) - \cL(\gamma^{\ast}) + \frac{1}{2L}\|\nabla\cL(\gamma_k)\|^2 )}\\
+    &\quad {\color{teal} - \frac{2\beta \eta}{(1-\beta)^2} (\cL(\gamma_k) - \cL(\gamma_{k-1}) + \frac{1}{2L}\|\nabla\cL(\gamma_k) - \nabla\cL(\gamma_{k-1})\|^2)}\\
+    &\quad {\color{orange}- \frac{2\beta \eta^2}{(1-\beta)^2}\aver{\nabla\cL(\gamma_{k-1}), \nabla\cL(\gamma_k)}} \\ 
+\end{aligned}
+\end{equation*}
+We rearrange the terms and obtain 
+\begin{equation*}
+\begin{aligned}
+    &\frac{2\eta}{(1-\beta)^2}(\cL(\gamma_k) - \cL(\gamma^{\ast})) +  \|\gamma_{k+1} + p_{k+1} - \gamma^{\ast}\|^2 \\ &\le  \frac{2\beta \eta}{(1-\beta)^2}(\cL(\gamma_{k-1}) - \cL(\gamma^{\ast}))  + \|\gamma_{k} + p_{k} - \gamma^{\ast}\|^2 \\
+    &+ \underbrace{\left(\frac{\eta^2}{(1-\beta)^2} - \frac{\eta}{(1-\beta) L} - \frac{\beta\eta}{(1-\beta)^2}\frac{1}{L}\right)}_{=\frac{\eta(\eta-1/L)}{(1-\beta)^2}} \|\nabla\cL(\gamma_k)\|^2 \\
+    &\quad - \frac{\beta\eta}{L(1-\beta)^2} \|\nabla\cL(\gamma_{k-1})\|^2 \\&+ \underbrace{\left(\frac{2\beta\eta}{L(1-\beta)^2} - \frac{2\beta\eta^2}{(1-\beta)^2}\right)}_{=\frac{2\beta\eta}{(1-\beta)^2}(\frac{1}{L}-\eta)}\aver{\nabla\cL(\gamma_{k-1}), \nabla\cL(\gamma_k)}
+\end{aligned}
+\end{equation*}
+\corr{We write
+\begin{equation*}
+    h_k = \cL(\gamma_k) - \cL(\theta^\ast),\quad D_k = \|\gamma_k + p_k - \theta^\ast\|^2,\quad A = \frac{2\eta}{(1 - \beta)^2},\quad u = \frac{1}{L} - \eta\ge 0,
+\end{equation*}
+and complete the square in the last three terms, then we obtain for $k\ge 1$}
+\[
+ \corr{Ah_k+D_{k+1}\le\beta A h_{k-1}+D_k+Q_k,}
+\]
+\[
+ \corr{Q_k=-\frac{\eta}{(1-\beta)^2}
+ \left[u\|g_k-\beta g_{k-1}\|^2+
+       (\beta/L-\beta^2u)\|g_{k-1}\|^2\right].}
+\]
+\corr{For $k = 0$, we expand $D_1$ with $p_0 = 0$ and use the inequality $h_0 + \frac{1}{2L}\|g_0\|^2\le\aver{\gamma_0 - \theta^\ast, g_0}$, which gives}
+\[
+ \corr{Ah_0+D_1\le\beta Ah_0+D_0+
+ \frac{\eta}{(1-\beta)^2}\bigl(\eta-(1-\beta)/L\bigr)\|g_0\|^2.}
+\]
+\corr{For $T\ge 1$, we sum these inequalities over $k = 0, 1, \dots, T$. The two terms with $\|g_0\|^2$, one from the last inequality and one from $Q_1$, add up to the coefficient $-\eta(1 - \beta^2)u/(1 - \beta)^2\le 0$, and the remaining terms of $Q_k$ are nonpositive as well. We drop them and obtain
+\begin{equation*}
+    (1 - \beta)A\sum_{k=0}^Th_k\le\beta Ah_0 + D_0,
+\end{equation*}
+then the convexity of $\cL$ gives the bound at $\overline{\gamma}_T$. For $T = 0$, the bound follows directly from $h_0\le LD_0/2$.}
+\end{proof}
+\begin{remark}
+The conclusion is essentially the same as in Polyak's case. The exponential convergence in the $\mu$-strongly convex setting is similar.
+\end{remark}
+Regarding $\mu$-strongly convex functions, the constant parameters $\eta = \frac{1}{L}$ and $\beta = \frac{1-\sqrt{\corr{q}}}{1+\sqrt{\corr{q}}}$, $\corr{q} = \frac{\mu}{L}$ are typical, 
+\begin{equation*}\tag{NAG-sc}
+\begin{aligned}
+    \theta_{k+1} &= \gamma_k - \frac{1}{L} \nabla \cL({\color{blue}\gamma_k})\\
+    \gamma_{k} &= \theta_k + \frac{1-\sqrt{\corr{q}}}{1+\sqrt{\corr{q}}}\underbrace{(\theta_{k} - \theta_{k-1})}_{\text{momentum}},
+\end{aligned}
+\end{equation*}
+and the convergence is exponentially fast 
+\begin{equation*}
+    \cL(\theta_T) - \cL(\theta^{\ast}) \le \rho^T \left(\cL(\theta_0) - \cL(\theta^{\ast}) + \frac{\mu}{2}\|\theta_0 - \theta^{\ast}\|^2\right),\quad \rho := (1 - \sqrt{\corr{q}}).
+\end{equation*}
+This setting is often known as NAG-sc. The proof is based on the construction of a Lyapunov function.
+
+\begin{theorem}
+If $\cL$ is $\mu$-strongly convex and $L$-smooth \corr{and $\theta_{-1}=\theta_0$}, then NAG-sc converges exponentially, 
+\begin{equation*}
+    \cL(\theta_T) - \cL(\theta^{\ast}) \le \rho^T \left(\cL(\theta_0) - \cL(\theta^{\ast}) + \frac{\mu}{2}\|\theta_0 - \theta^{\ast}\|^2\right).
+\end{equation*}
+\end{theorem}
+
+\begin{proof}
+    Let $\cA_k = \cL(\theta_k) - \cL(\theta^{\ast})$, and $\cB_k = \|\theta_k - \rho \theta_{k-1} - (1-\rho)\theta^{\ast} \|^2$. Then 
+    \begin{equation*}
+    \begin{aligned}
+        \cA_{k+1}  &= \cL(\theta_{k+1}) - \cL(\theta^{\ast}) \\
+        &\le \cL(\gamma_k) - \cL(\theta^{\ast}) + \aver{\nabla\cL(\gamma_k), \theta_{k+1} - \gamma_k} + \frac{L}{2}\|\theta_{k+1} - \gamma_k\|^2\\
+        &= \cL(\gamma_k) - \cL(\theta^{\ast})- \frac{L}{2}\|\theta_{k+1} - \gamma_k\|^2
+    \end{aligned}
+    \end{equation*}
+    and use the following to rewrite the first term
+    \begin{equation*}
+    \begin{aligned}
+        \cL(\gamma_k) - \cL(\theta_k) &\le -\aver{\nabla\cL(\gamma_k), \theta_k - \gamma_k} - \frac{\mu}{2} \|\gamma_k - \theta_k \|^2, \\
+        \cL(\gamma_k) - \cL(\theta^{\ast}) &\le -\aver{\nabla\cL(\gamma_k), \theta^{\ast} - \gamma_k} - \frac{\mu}{2} \|\gamma_k - \theta^{\ast} \|^2.
+    \end{aligned}
+    \end{equation*}
+    We obtain that
+\begin{equation*}
+\begin{aligned}
+    \cA_{k+1} + \frac{L}{2} \cB_{k+1} &\le \rho \left(  \cA_k  -\aver{\nabla\cL(\gamma_k), \theta_k - \gamma_k} - \frac{\mu}{2} \|\gamma_k - \theta_k \|^2 \right) \\
+    &\quad + (1-\rho) \left( -\aver{\nabla\cL(\gamma_k), \theta^{\ast} - \gamma_k} - \frac{\mu}{2} \|\gamma_k - \theta^{\ast} \|^2 \right) \\
+&\quad + \frac{L}{2} \corr{\|\theta_{k+1}-\rho\theta_k-(1-\rho)\theta^\ast\|^2} - \frac{L}{2}\|\theta_{k+1} - \gamma_k\|^2 \\
+&= \rho(\cA_k + \frac{L}{2} \cB_k) \\
+&\quad \color{red}+ \rho L \aver{\theta_{k+1} - \gamma_k, \theta_k - \gamma_k} - \rho \frac{\mu}{2} \|\gamma_k - \theta_k\|^2 \\
+&\quad  \color{red} + (1-\rho) L \aver{\theta_{k+1} - \gamma_k, \theta^{\ast} - \gamma_k} - (1-\rho) \frac{\mu}{2} \|\gamma_k - \theta^{\ast}\|^2 \\
+&\quad  \color{red} + \frac{L}{2} \|\theta_{k+1} - \rho\theta_k - (1-\rho)\theta^{\ast}\|^2 - \frac{L}{2} \|\theta_{k+1} - \gamma_k\|^2 \\& \quad  \color{red} - \rho \frac{L}{2} \|\theta_{k} - \rho\theta_{k-1} - (1-\rho)\theta^{\ast}\|^2
+\end{aligned}
+\end{equation*}
+\corr{For $\mu=L$, one gradient step reaches the minimizer. For $0<\mu<L$, use} $\theta_{k} - \rho\theta_{k-1} = (1-\rho) \theta_k + \frac{\rho}{\beta}(\gamma_k - \theta_k)$\corr{. We can compute} the remainder part using the prescribed parameters as
+\begin{equation*}
+    -\frac{1}{2} (L -\mu)\sqrt{\frac{\mu}{L}} \|\theta_{k} - \gamma_k\|^2 \le 0.
+\end{equation*}
+The verification step can be done symbolically through Mathematica or SymPy.
+
+
+\end{proof}
+
+Now, let us consider the NAG-c (Nesterov Accelerated Gradient) method for general \textbf{convex} functions with a \corr{variable momentum coefficient}.
+\begin{equation*}\tag{NAG-c}
+\begin{aligned}
+    \theta_{k+1} &= \gamma_k - \eta\nabla \cL(\gamma_k),\\
+    \gamma_{k} &= \theta_k + \beta_k (\theta_{k} - \theta_{k-1}).
+\end{aligned}
+\end{equation*}
+\corr{We take $0 < \eta\le 1/L$, $\beta_k = k/(k+3)$ and $\theta_{-1} = \theta_0$. With these parameters, the method attains the optimal rate $\cO(T^{-2})$ for convex $L$-smooth functions.}
+
+
+\begin{theorem}\label{Thm: 10-NAG-c}
+    Let $\cL$ be convex and $L$-smooth. The NAG-c algorithm satisfies 
+    \begin{equation*}
+        \cL(\theta_k) - \cL(\theta^{\ast}) \le \frac{9}{2\eta (k+2)^2} \|\theta_0 - \theta^{\ast}\|^2.
+    \end{equation*}
+\end{theorem}
+
+\begin{proof}
+    For any $x$, denote $x_{+} = x - \eta \nabla\cL(x)$, then 
+    \begin{equation*}
+    \begin{aligned}
+    \cL(x_{+}) - \cL(x) &\le \aver{ \nabla \cL(x), x_{+} - x} + \frac{L}{2}\|x_{+} - x\|^2\\
+    &\le \left( - \frac{1}{\eta} + \frac{L}{2} \right) \|x_{+} - x\|^2 \le -\frac{1}{2\eta}   \|x_{+} - x\|^2 .
+    \end{aligned}
+    \end{equation*} 
+   Then
+   \begin{equation*}\tag{$\ast$}\label{eq:10-Nest-Aux}
+   \begin{aligned}
+\cL(\corr{x_{+}}) - \cL(z) &\le \cL(x) - \cL(z)  -\frac{\eta}{2}   \|\nabla\cL(x)\|^2 \\
+&\le \aver{\nabla \cL(x), x - z}  - \frac{\eta}{2}   \|\nabla\cL(x)\|^2 \\
+& =-\frac{\eta}{2} \|\nabla\cL(x) - \frac{1}{\eta}(x - z)\|^2 + \frac{1}{2\eta}\|x - z\|^2 \\
+&= -\frac{1}{2\eta} \|x_{+} - z\|^2 + \frac{1}{2\eta} \|x-z\|^2.
+   \end{aligned}
+   \end{equation*}
+\corr{Let $h_k = \cL(\theta_k) - \cL(\theta^\ast)$ and $t_k = (k+2)/2$, then $\beta_k = (t_k - 1)/t_{k+1}$, and we define
+\begin{equation*}
+    u_k = t_k\theta_k - (t_k - 1)\theta_{k-1} - \theta^\ast.
+\end{equation*}
+We apply~\eqref{eq:10-Nest-Aux} at $x = \gamma_k$, once with $z = \theta_k$ and once with $z = \theta^\ast$. Then we add the two inequalities with the weights $1 - 1/t_{k+1}$ and $1/t_{k+1}$. The difference of the squared distances on the right-hand side is affine in $z$, and it is easy to check that $t_{k+1}\gamma_k - (t_{k+1} - 1)\theta_k - \theta^\ast = u_k$. After the multiplication by $\eta t_{k+1}^2$, we obtain}
+\[
+ \corr{\eta t_{k+1}^2h_{k+1}+\tfrac12\|u_{k+1}\|^2
+ \le \eta t_{k+1}(t_{k+1}-1)h_k+\tfrac12\|u_k\|^2.}
+\]
+\corr{Since $t_{k+1}(t_{k+1} - 1) = t_k^2 - 1/4$, the energy $\eta t_k^2h_k + \frac{1}{2}\|u_k\|^2$ does not increase. Initially $t_0 = 1$ and $u_0 = \theta_0 - \theta^\ast$, and $\eta h_0\le\eta L\|u_0\|^2/2\le\|u_0\|^2/2$, therefore}
+\[
+ \corr{h_k\le\frac{4\|\theta_0-\theta^\ast\|^2}{\eta(k+2)^2},}
+\]
+\corr{which implies the stated bound.}
+\end{proof}
+\begin{remark}
+\corr{The energy argument only needs $\beta_k = (t_k - 1)/t_{k+1}$ and $t_{k+1}(t_{k+1} - 1)\le t_k^2$. For example, we may take the first step as a gradient step from $\theta_0$, and let $t_1 = 1$ and
+\begin{equation*}
+    t_{k+1} = \frac{1 + \sqrt{1 + 4t_k^2}}{2},\quad k\ge 1.
+\end{equation*}
+Then the first step bounds the energy by $\frac{1}{2}\|\theta_0 - \theta^\ast\|^2$, and $t_k\ge(k+1)/2$ gives
+\begin{equation*}
+    h_k\le\frac{2\|\theta_0 - \theta^\ast\|^2}{\eta(k+1)^2}.
+\end{equation*}}
+\end{remark}
+The use of NAG-c for strongly convex functions has been extensively studied over the past decade. Early results~\cite{su2016differential} show that the naive way of ODE formulation of NAG-c cannot converge exponentially fast, while the numerical experiments show exponential convergence. Later, the gap can be closed by adding higher-order correction terms in the ODE formulation.
+
+\subsection{Lyapunov Functions}
+\label{SSec: 10-Lya}
+\corr{In the last proof, we combined the loss gap and a squared distance into one quantity that does not increase from step to step. The same idea works for ordinary differential equations, where the time derivative of such a quantity $V$ along a solution plays the role of the difference $V_{k+1} - V_k$.} Consider the dynamical system
+\begin{equation*}
+    \frac{d\theta}{dt} = \phi(\theta(t)).
+\end{equation*}
+Let $V(\theta(t))$ be a \textbf{Lyapunov function} satisfying
+\[
+V(\theta(t)) \ge V^{\ast},
+\]
+where $V^{\ast}$ is a lower bound. The time derivative of $V$ along trajectories is
+\begin{equation*}
+    \frac{dV}{dt}
+    =
+    \left\langle \nabla V(\theta(t)), \frac{d\theta}{dt} \right\rangle
+    =
+    \left\langle \nabla V(\theta(t)), \phi(\theta(t)) \right\rangle \le 0.
+\end{equation*}
+\begin{corrblock}
+\begin{example}[gradient flow of a quadratic loss]
+    The gradient flow of $\cL(\theta) = \theta^2/2$ is $\dot\theta = -\theta$. We choose $V = \cL$, then $\dot V = -\theta^2 = -2V$, which means $V(\theta(t)) = e^{-2t}V(\theta(0))$.
+\end{example}
+In general, we look for a quantity $W\ge 0$ with $-\dot V\ge W$. The integral of this inequality bounds the time average of $W$. If $W$ also controls the remaining energy $V - V^{\ast}$, we obtain an estimate of the error at the time $T$ itself.
+\end{corrblock}
+
+\begin{theorem}\label{Thm: 10-Lya-1}
+\corr{Assume $t\mapsto W(\theta(t))$ is continuous.} Assume $V(\theta(t))$ is bounded from below by $V^{\ast}$ and
+\[
+- \frac{dV}{dt} \ge W(\theta(t)) \ge 0.
+\]
+Then:
+\begin{enumerate}
+    \item $\displaystyle \liminf_{t \to \infty} W(\theta(t)) = 0$,
+    \item For any $T>0$,
+    \[
+    \min_{0 \le t \le T} W(\theta(t)) 
+    \le
+    \frac{1}{T} \bigl(V(\theta(0)) - V(\theta(T) ) \bigr) \le
+    \frac{1}{T} \bigl(V(\theta(0)) - V^{\ast}\bigr) .
+    \]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Since $W(\theta(t)) \le -\frac{dV}{dt}$, integrating over $[0,T]$ gives
+\[
+\int_0^T W(\theta(t))\,dt
+\le
+V(\theta(0)) - V(\theta(T))
+\le
+V(\theta(0)) - V^{\ast}.
+\]
+Hence,
+\[
+T \min_{0\le t\le T} W(\theta(t))
+\le
+V(\theta(0)) - V^{\ast},
+\]
+which implies the result. Letting $T \to \infty$ yields
+$\liminf_{t\to\infty} W(\theta(t)) = 0$.
+\end{proof}
+The following theorem is a direct conclusion from convexity.
+\begin{theorem}\label{Thm: 10-Lya-2}
+\corr{Under the hypotheses of Theorem~\ref{Thm: 10-Lya-1},} if $W(\theta)$ is convex, then
+\[
+W\!\left(\bar{\theta}_T\right)
+\le
+\frac{1}{T}\bigl(V(\theta(0)) - V^{\ast}\bigr),
+\]
+where
+\[
+\bar{\theta}_T := \frac{1}{T}\int_0^T \theta(t)\,dt.
+\]
+\end{theorem}
+\begin{theorem}\label{Thm: 10-Lya-3}
+\corr{Under the same dissipation inequality,} if there exists $\gamma > 0$ such that
+\[
+W(\theta(t)) \ge \gamma \bigl(V(\theta(t)) - V^{\ast}\bigr),
+\]
+then
+\[
+V(\theta(t)) - V^{\ast}
+\le
+\bigl(V(\theta(0)) - V^{\ast}\bigr)e^{-\gamma t}.
+\]
+\end{theorem}
+\begin{proof}
+We have
+\[
+\frac{dV}{dt}
+\le
+- W(\theta(t))
+\le
+-\gamma \bigl(V(\theta(t)) - V^{\ast}\bigr).
+\]
+The result follows from Grönwall's inequality.
+\end{proof}
+
+Next, we consider the specific example of gradient flow
+\begin{equation*}
+    \frac{d\theta}{dt} = -\nabla \cL(\theta(t)).
+\end{equation*}
+\begin{theorem}
+If $\cL \in C^1$ and $\cL(\theta) \ge \cL^{\ast}$, then
+\[
+\min_{0 \le t \le T} \|\nabla \cL(\theta(t))\|^2
+\le
+\frac{1}{T}\bigl(\cL(\theta(0)) - \cL^{\ast}\bigr).
+\]
+\end{theorem}
+\begin{proof}
+Take
+\[
+W(\theta(t)) = \|\nabla \cL(\theta(t))\|^2,
+\qquad
+V(\theta(t)) = \cL(\theta(t)).
+\]
+Then
+\[
+\frac{dV}{dt}
+=
+\langle \nabla \cL(\theta(t)), \dot{\theta}(t) \rangle
+=
+- \|\nabla \cL(\theta(t))\|^2,
+\]
+\corr{t}hus take
+\[
+W(\theta(t)) := \|\nabla \cL(\theta(t))\|^2\corr{,}
+\]
+and apply Theorem~\ref{Thm: 10-Lya-1}.
+\end{proof}
+
+
+\begin{theorem}
+If
+\[
+\|\nabla \cL(\theta(t))\|^2
+\ge
+2\mu \bigl(\cL(\theta(t)) - \cL^{\ast}\bigr),
+\]
+then
+\[
+\cL(\theta(t)) - \cL^{\ast}
+\le
+e^{-2\mu t}
+\bigl(\cL(\theta(0)) - \cL^{\ast}\bigr).
+\]
+\end{theorem}
+\begin{proof}
+Apply Theorem~\ref{Thm: 10-Lya-3} (exponential decay under
+$W(\theta) \ge \gamma (V(\theta)-V^{\ast})$)
+with $\gamma = 2\mu$.
+\end{proof}
+\begin{theorem}
+If $\cL$ is convex and $\cL^{\ast} = \cL(\theta^{\ast})$,
+then
+\[
+\cL(\overline{\theta}_T) - \cL^{\ast}
+\le
+\corr{\frac{1}{2T}}\|\theta(0)-\theta^{\ast}\|^2,
+\]
+where
+\[
+\overline{\theta}_T
+=
+\frac{1}{T}\int_0^T \theta(t)\,dt.
+\]
+\end{theorem}
+\begin{proof}
+Let $V(\theta) = \|\theta - \theta^{\ast}\|^2$. 
+Then
+\[
+\frac{dV}{dt} 
+= 2
+\langle \theta(t) - \theta^{\ast}, \dot{\theta}(t) \rangle
+= 2
+\langle \theta(t) - \theta^{\ast}, -\nabla \cL(\theta(t)) \rangle.
+\]
+By convexity,
+\[
+\cL(\theta(t)) - \cL^{\ast}
+\le
+\langle \nabla \cL(\theta(t)), \theta(t)-\theta^{\ast} \rangle.
+\]
+Hence
+\[
+\frac{dV}{dt}
+\le
+- 2 \bigl(\cL(\theta(t)) - \cL^{\ast}\bigr).
+\]
+Thus
+\[
+- \frac{dV}{dt}
+\ge
+W(\theta(t)),
+\qquad
+W(\theta(t)) := 2 (\cL(\theta(t)) - \cL^{\ast}).
+\]
+Applying Theorem~\ref{Thm: 10-Lya-2} yields
+\[
+{\cL}(\overline{\theta}_T) - \cL^{\ast}
+\le
+\frac{1}{2T}\bigl(V(\theta(0)) - 0\bigr)
+=
+\frac{1}{2T}\|\theta(0)-\theta^{\ast}\|^2.
+\]
+\end{proof}
+\begin{theorem}
+If $\cL$ is $\mu$-strongly convex, then
+\[
+\cL(\theta(t)) - \cL^{\ast}
+\le
+e^{-\gamma t}
+\bigl(\cL(\theta(0)) - \cL^{\ast}\bigr),
+\qquad
+\gamma = \corr{2\mu}.
+\]
+\end{theorem}
+\begin{proof}
+\corr{By strong convexity, we have
+\begin{equation*}
+\begin{aligned}
+    \cL^{\ast} = \min_{\theta'}\cL(\theta') &\ge\min_{\theta'}\left(\cL(\theta) + \aver{\nabla\cL(\theta), \theta' - \theta} + \frac{\mu}{2}\|\theta' - \theta\|^2\right)\\
+    &= \cL(\theta) - \frac{1}{2\mu}\|\nabla\cL(\theta)\|^2.
+\end{aligned}
+\end{equation*}
+Along the gradient flow, the derivative of $\cL(\theta(t))$ is $-\|\nabla\cL(\theta(t))\|^2$, therefore Theorem~\ref{Thm: 10-Lya-3} with $V = \cL$ and $\gamma = 2\mu$ gives the result.}
+\end{proof}
+
+Next, we consider another example of the second-order \corr{system for Polyak's momentum method with $a,b>0$}
+\[
+\ddot{\theta}
++ a \dot{\theta}
++ b \nabla \cL(\theta)
+=
+0.
+\]
+This can be written as the first-order system
+\[
+\begin{cases}
+\corr{\dot{\theta}=y}, \\
+\dot{y} = -a y - b \nabla \cL(\theta).
+\end{cases}
+\]
+\corr{The state now contains the velocity $y$. The derivative of the loss along a solution is $\aver{\nabla\cL(\theta), y}$, whose sign depends on the direction of motion, and we add the kinetic energy to cancel this term,}
+\[
+    \corr{\frac{d}{dt}\left(\cL(\theta)+\frac{\|y\|^2}{2b}\right)
+        =-\frac{a}{b}\|y\|^2.}
+\]
+\corr{This energy only controls the velocity. To control the gradient as well, we add a multiple of $\aver{\nabla\cL(\theta), y}$ to the Lyapunov function in the following proof.}
+\begin{theorem}
+Let $\cL \in C^2$ and assume $\|\nabla^2 \cL(\theta)\| \le L$
+(i.e., $\cL$ is $L$-smooth) and \corr{$\cL(\theta)\ge\cL^{\ast}$ for every $\theta$}. Suppose $y(0) = 0$, then
+\[
+\begin{aligned}
+\min_{0 \le t \le T}
+\|\nabla \cL(\theta(t))\|^2
+\le
+\frac{1}{T} \frac{a^2 + 2bL}{ab} \bigl( \cL(\theta(0)) - \cL^{\ast} \bigr).
+\end{aligned}
+\]
+\end{theorem}
+\begin{proof}
+ Let the Lyapunov function be defined as:
+\[
+V(\theta(t)) = \cL(\theta(t)) - \cL^* + \frac{a}{a^2 + 2bL} \langle \nabla \cL(\theta(t)), y \rangle + \frac{L}{a^2 + 2bL} \|y\|^2.
+\]
+Then, using the property of $L$-smoothness where $\cL(\theta) - \cL^* \geq \frac{1}{2L} \|\nabla \cL(\theta)\|^2$:
+\begin{align*}
+V(\theta(t)) &\geq \frac{1}{2L} \|\nabla \cL\|^2 + \frac{a}{a^2 + 2bL} \langle \nabla \cL(\theta(t)), y \rangle + \frac{L}{a^2 + 2bL} \|y\|^2 \\
+&\geq V^{\ast}:= 0\corr{,}
+\end{align*}
+\corr{since} 
+\begin{align*}
+    \left(\frac{a}{a^2 + 2bL} \right)^2 - 4  \frac{1}{2L} \frac{L}{a^2 + 2bL}  = \frac{1}{(a^2 + 2bL)^2} \left(a^2 - 2(a^2 + 2bL)\right) \le 0.
+\end{align*}
+The time derivative is given by:
+\begin{align*}
+-\frac{dV}{dt} &=\corr{-}\langle \nabla \cL(\theta(t)), y \rangle - \frac{a}{a^2 + 2bL} \langle \underbrace{\nabla^2 \cL(\theta(t))}_{\le L} y, y \rangle \\
+&\quad - \frac{a}{a^2 + 2bL} \langle \nabla \cL(\theta(t)), -ay - b\nabla \cL \rangle \\
+&\quad - \frac{2L}{a^2 + 2bL} \langle y, -ay - b\nabla \cL \rangle.
+\end{align*}
+Bounding the terms:
+\begin{align*}
+-\frac{dV}{dt} &\geq -\langle \nabla \cL(\theta(t)), y \rangle - \frac{aL}{a^2 + 2bL} \|y\|^2 + \frac{a^2}{a^2 + 2bL} \langle \nabla \cL(\theta(t)), y \rangle \\
+&\quad + \frac{ab}{a^2 + 2bL} \|\nabla \cL(\theta(t))\|^2 + \frac{2La}{a^2 + 2bL} \|y\|^2 + \frac{2bL \langle y, \nabla \cL (\theta(t))\rangle}{a^2 + 2bL} \\
+&= \frac{La}{a^2 + 2bL} \|y\|^2 + \frac{ab}{a^2 + 2bL} \|\nabla \cL(\theta(t))\|^2 =: W(\theta(t)).
+\end{align*}
+From this, it follows that:
+\[
+\min_{0 \leq t \leq T} W(\theta(t)) \leq \frac{1}{T} \left( V(\theta(0)) - V^* \right)
+\]  
+\end{proof}
+\begin{theorem}
+Suppose $\cL$ is convex, then 
+\begin{equation*}
+    \cL(\overline{\theta}(T)) - \cL^{\ast} \le \corr{\frac{1}{aT}} \left(\cL(\theta(0)) - \cL^* + \frac{a^2}{2b} \left\| \theta(0) - \theta^* + \frac{1}{a} y(0) \right\|^2  \right)
+\end{equation*}
+\end{theorem}
+\begin{proof}
+Let $V(\theta(t)) = \cL(\theta(t)) - \cL^* + \frac{a^2}{2b} \left\| \theta(t) - \theta^* + \frac{1}{a} y \right\|^2$.
+And we can check
+\begin{align*}
+\frac{dV(\theta(t))}{dt} &= \langle \nabla \cL (\theta(t)), \dot{\theta} \rangle + \frac{a^2}{b} \langle \theta(t) - \theta^* + \frac{1}{a}y, \dot{\theta} + \frac{1}{a}\dot{y} \rangle \\
+&= \langle \nabla \cL (\theta(t)) , y \rangle + \frac{a^2}{b} \langle \theta(t) - \theta^* + \frac{1}{a}y, y + \frac{1}{a}(-ay - b\nabla \cL (\theta(t))) \rangle \\
+&= \langle \nabla \cL (\theta(t)) , y \rangle + \frac{a^2}{b} \langle \theta(t) - \theta^* + \frac{1}{a}y, - \frac{b}{a}\nabla \cL (\theta(t)) \rangle \\
+&= \langle \nabla \cL (\theta(t)) , y \rangle - a \langle \theta(t) - \theta^*, \nabla \cL (\theta(t)) \rangle - \langle y, \nabla \cL (\theta(t)) \rangle \\
+&= -a \langle \nabla \cL (\theta(t)), \theta(t) - \theta^* \rangle
+\end{align*}
+  Thus, $W(\theta(t)) = a ( \cL(\theta(t)) - \cL^{\ast} )$ and we use Theorem~\ref{Thm: 10-Lya-2}.
+\end{proof}
+Finally, we consider the Nesterov acceleration case that 
+\begin{equation*}
+    \ddot{\theta} + \frac{a}{t} \dot{\theta} + b \nabla \cL(\theta) = 0
+\end{equation*}
+\corr{Here we let the energy depend explicitly on $t$. If it does not increase and equals $t^2(\cL(\theta(t)) - \cL^\ast)$ plus a nonnegative term, then its initial value divided by $t^2$ bounds the loss gap at the time $t$.}
+\begin{theorem}
+    \corr{Let $\cL$ be differentiable and convex with a minimizer $\theta^\ast$, let $a\ge 3$ and $b > 0$, and let the solution extend to $t = 0$ with a finite velocity. Then} 
+    \begin{equation*}
+        \cL(\theta(T)) - \cL^{\ast} \le \frac{(a - 1)^2}{2 b}\frac{\| (\theta(0) - \theta^{\ast})\|^2}{T^2}
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    Let $V(\theta(t)) = t^2 (\cL(\theta(t)) - \cL^{\ast}) + \frac{1}{2 b} \| (a-1) (\theta(t) - \theta^{\ast}) + t y \|^2$. Then, 
+    \begin{equation*}
+    \begin{aligned}
+    \frac{dV(\theta(t))}{dt} &= 2t (\cL(\theta(t)) - \cL^{\ast}) + t^2 \aver{\nabla \cL(\theta(t)), y} \\ & \quad + \frac{1}{b}\aver{ (a - 1) (\theta(t) - \theta^{\ast}) + t y,  -b t \nabla \cL(\theta(t)) } \\
+    &= 2t (\cL(\theta(t)) - \cL^{\ast})  - t \aver{(a -1 ) (\theta(t) - \theta^{\ast}),   \nabla \cL(\theta(t)) } \\
+    &\le t(3-a)  (\cL(\theta(t)) - \cL^{\ast}).
+    \end{aligned}
+    \end{equation*}
+    Therefore, as long as $a\ge 3$, we can choose $W \equiv 0$ and use Theorem~\ref{Thm: 10-Lya-1},  
+    \begin{equation*}
+        V(\theta(T)) \le V(\theta(0)).
+    \end{equation*}
+\end{proof}
+\begin{remark}
+    \corr{For $a = 3$, the constant in this bound is $2/b$. The bound decays like $T^{-2}$ in the time, as the bound of NAG-c decays like $k^{-2}$ in the number of steps.}
+\end{remark}
+\begin{corrblock}
+\begin{remark}[heavy ball and Chebyshev iteration]\label{Rem: 10-Che-Pol}
+    For the quadratic loss, we apply the Chebyshev iteration (Algorithm~\ref{ALG: 8-Che}) with the interval $[\mu, L]$ to the system $A\theta = b$, whose residual is $r_k = -\nabla\cL(\theta_k)$. The first step is the best fixed step $2/(L + \mu)$, the inverse of the center of the interval, and we write the three-term recurrence~\eqref{EQ: 8-Che-Rec} as
+    \begin{equation*}
+        \theta_{k+1} = \theta_k - \frac{2\omega_{k+1}}{L + \mu}\nabla\cL(\theta_k) + (\omega_{k+1} - 1)(\theta_k - \theta_{k-1}),\quad k\ge 1.
+    \end{equation*}
+    It is Polyak's heavy ball method with the variable parameters
+    \begin{equation*}
+        \eta_k = \frac{2\omega_{k+1}}{L + \mu},\quad\beta_k = \omega_{k+1} - 1.
+    \end{equation*}
+    The coefficients $\omega_k$ decrease to the limit
+    \begin{equation*}
+        \omega_{\infty} = \frac{2}{1 + \sqrt{1 - \rho^2}},\quad\rho = \frac{\kappa - 1}{\kappa + 1},
+    \end{equation*}
+    where $\rho$ is the factor of the best fixed step. Since $1 - \rho^2 = 4\kappa/(\kappa + 1)^2$, we obtain
+    \begin{equation*}
+        \omega_{\infty} = \frac{2(\kappa + 1)}{\kappa + 1 + 2\sqrt{\kappa}} = \frac{2(\kappa + 1)}{(\sqrt{\kappa} + 1)^2}.
+    \end{equation*}
+    Therefore, the parameters converge to
+    \begin{equation}
+    \begin{aligned}
+        \beta &= \omega_{\infty} - 1 = \frac{\kappa - 2\sqrt{\kappa} + 1}{(\sqrt{\kappa} + 1)^2} = \left(\frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}\right)^2,\\
+        \eta &= \frac{2\omega_{\infty}}{L + \mu} = \frac{4(\kappa + 1)}{\mu(\kappa + 1)(\sqrt{\kappa} + 1)^2} = \frac{4}{(\sqrt{L} + \sqrt{\mu})^2}.
+    \end{aligned}
+    \end{equation}
+    These are the optimal parameters of the heavy ball method for quadratic losses, found in~\cite{polyak1964some}. Therefore the heavy ball method with these constant parameters is the limit of the Chebyshev iteration, and its error decays asymptotically with the factor $\sigma = \sqrt{\beta}$ of Theorem~\ref{Thm: 8-Che-Ite} (Problem~\ref{Prb: 10-Hea-Bal}).
+
+    The conjugate gradient method can be written in the same form with parameters that change in every step, as shown in the same problem. These parameters are chosen optimally in every step, and Theorem~\ref{Thm: 8-CG-Con} gives the factor $\sigma$ without the knowledge of $\mu$ and $L$.
+\end{remark}
+\end{corrblock}
+\section{Stochastic Variants}
+Stochastic variants of training algorithms are essential in practice due to hardware limitations. \corr{We assume that the loss is the average of $n$ differentiable losses, one for each training example,}
+\begin{equation*}
+    \corr{\cL(\theta)=\frac1n\sum_{i=1}^n\ell_i(\theta).}
+\end{equation*}
+\corr{A step of gradient descent evaluates all $n$ gradients, while stochastic gradient descent (SGD) takes a step after the evaluation of a single gradient $\nabla\ell_i$.}
+
+\subsection{\texorpdfstring{Sampling \corr{with and without Replacement}}{Sampling with and without Replacement}}\label{SSec: 10-Sam}
+\begin{corrblock}
+\begin{definition}[stochastic gradient descent]
+    Let $I_t\in\{1, \dots, n\}$ be the index selected at the step $t$. Starting from $\theta_0$, \emph{stochastic gradient descent} computes
+    \begin{equation}
+        g_t = \nabla\ell_{I_t}(\theta_{t-1}),\qquad\theta_t = \theta_{t-1} - \eta_tg_t,\quad t = 1, 2, \dots.
+    \end{equation}
+\end{definition}
+Let $\cF_{t-1}$ denote the information in the starting point and in the indices of the first $t - 1$ steps, so that $\theta_{t-1}$ is known when we condition on it. There are two ways to select the indices.
+\begin{definition}[sampling with and without replacement]
+    In \emph{sampling with replacement}, every index $I_t$ is uniform on $\{1, \dots, n\}$ and independent of $\cF_{t-1}$. In \emph{sampling without replacement}, we take a uniform random permutation of $\{1, \dots, n\}$ and visit the examples in this order. One pass through the $n$ examples is called an \emph{epoch}, and if we draw a new independent permutation at the start of every epoch, the method is called \emph{random reshuffling}.
+\end{definition}
+With replacement, we have
+\begin{equation*}
+    \bbE[g_t\mid\cF_{t-1}] = \frac{1}{n}\sum_{i=1}^n\nabla\ell_i(\theta_{t-1}) = \nabla\cL(\theta_{t-1}),
+\end{equation*}
+and the same example can occur several times in $n$ steps. Without replacement, let $S_{t-1}$ be the set of the indices that are still available in the current epoch, then
+\begin{equation*}
+    \bbE[g_t\mid\cF_{t-1}] = \frac{1}{|S_{t-1}|}\sum_{i\in S_{t-1}}\nabla\ell_i(\theta_{t-1}),
+\end{equation*}
+which can differ from the full gradient. For example, if $n = 2$ and the first index is $1$, then the second gradient is $\nabla\ell_2(\theta_1)$.
+
+The following example compares the two sampling rules in least squares.
+\begin{example}[least squares]
+    Let $\ell_i(\theta) = \frac{1}{2}\left(a_i^{\top}(\theta - \theta^\ast)\right)^2$, and let $\eta > 0$ be fixed with $\eta\|a_i\|^2\le 1$ for every $i$. In every step, the error $e_t = \theta_t - \theta^\ast$ is multiplied by one of the positive semidefinite matrices $A_i = I - \eta a_ia_i^{\top}$, and after $m$ steps, we have
+    \begin{equation*}
+        e_m = P_me_0,\qquad P_m = A_{I_m}\cdots A_{I_1}.
+    \end{equation*}
+    With replacement, the indices are independent, and $\bbE_{\rm wr}P_m = \bar{A}^m$ with $\bar{A} = \frac{1}{n}\sum_iA_i$. Without replacement, the first $m\le n$ indices are uniform over all ordered tuples of distinct indices. If the matrices $A_i$ commute, the scalar Maclaurin inequality in each common eigendirection gives
+    \begin{equation}\label{EQ: 10-recht-re}
+        \left\|\bbE_{\rm wor}P_m\right\|_{\rm op} = \left\|\frac{(n-m)!}{n!}\sum_{\substack{i_1, \dots, i_m\\\text{distinct}}}A_{i_m}\cdots A_{i_1}\right\|_{\rm op}\le\|\bar{A}\|_{\rm op}^m.
+    \end{equation}
+    For $m = n$, the scalar inequality is the arithmetic--geometric mean inequality.
+\end{example}
+
+\begin{remark}[a noncommutative arithmetic--geometric mean inequality]
+    In their Conjecture~1, \cite{recht2012matrix} proposed the inequality~\eqref{EQ: 10-recht-re} for arbitrary positive semidefinite matrices, in order to compare the two sampling rules. A second inequality of their conjecture concerns the mean squared error
+    \begin{equation*}
+        \bbE\|e_m\|^2 = e_0^{\top}\bbE(P_m^{\top}P_m)e_0,
+    \end{equation*}
+    which involves a different matrix than the mean error $\bbE e_m = (\bbE P_m)e_0$. Both inequalities fail in general. \cite{lai2020matrix} found a violation of the first one at $m = n = 5$, and \cite{desa2020reshuffling} gave explicit counterexamples to both of them.
+
+    For shorter products, Theorem~1.2 of~\cite{zhong2026matrix} proves the inequality whenever $n\ge 2\lceil m/2\rceil^2$. The examples in Section~1.1 of that paper show that this quadratic order in $m$ is necessary for the inequality to hold for all positive semidefinite matrices. For a full pass $m = n$ with update matrices close to the identity, as they occur for small learning rates, \cite{peng2026shuffle} proved the inequality under the condition
+    \begin{equation*}
+        \left(1 - \frac{1}{4n^2 + 1}\right)I\preceq A_i\preceq I,\quad i = 1, \dots, n.
+    \end{equation*}
+    He also showed that reusing one permutation for two epochs can give a larger norm of the mean update than drawing a new permutation for each epoch, even for matrices arbitrarily close to the identity.
+\end{remark}
+
+We next compare the variance of the two sampling rules when all gradients are evaluated at a fixed point.
+\begin{proposition}[\corr{mini-batch variance}]\label{Prop: 10-BatchVariance}
+\corrcolor
+Let $n\ge 2$ and $1\le b\le n$. We fix $\theta$ and draw a batch of $b$ indices from all $n$ examples, with or without replacement. Let $\widehat{g}_b$ be the mean of their gradients, and let
+\begin{equation*}
+    s^2(\theta) = \frac{1}{n}\sum_{i=1}^n\|\nabla\ell_i(\theta) - \nabla\cL(\theta)\|^2.
+\end{equation*}
+Then $\bbE\widehat{g}_b = \nabla\cL(\theta)$ for both sampling rules, and
+\begin{equation}
+    \bbE\|\widehat{g}_b - \nabla\cL(\theta)\|^2 =
+    \begin{cases}
+        s^2(\theta)/b, &\text{with replacement},\\[2pt]
+        \dfrac{n-b}{n-1}\dfrac{s^2(\theta)}{b}, &\text{without replacement}.
+    \end{cases}
+\end{equation}
+\end{proposition}
+\begin{proof}
+Let $v_i = \nabla\ell_i(\theta) - \nabla\cL(\theta)$, then $\sum_iv_i = 0$. Each draw is uniform on $\{1, \dots, n\}$, which gives the mean. We expand the squared norm of $\widehat{g}_b - \nabla\cL(\theta)$, the mean of the $b$ drawn vectors $v_i$. Each of the $b$ diagonal terms has the expectation $s^2(\theta)$. For independent draws, the $b(b-1)$ cross terms have the expectation zero. For two distinct positions drawn without replacement, the expected inner product is
+\begin{equation*}
+    \frac{1}{n(n-1)}\sum_{i\neq j}\aver{v_i, v_j} = -\frac{1}{n(n-1)}\sum_i\|v_i\|^2 = -\frac{s^2(\theta)}{n-1}.
+\end{equation*}
+We add the $b(b-1)$ cross terms and divide by $b^2$, which gives the second formula. In particular, for $b = n$, a batch without replacement gives the full gradient exactly.
+\end{proof}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Stochastic Gradient Descent}}{Stochastic Gradient Descent}}\label{SSec: 10-SGD}
+\begin{corrblock}
+We assume that every $\ell_i$ is convex with an $L$-Lipschitz gradient, $L > 0$, and that $\cL$ attains its minimum at $\theta^\ast$. Let $R > 0$ with $\|\theta_0 - \theta^\ast\|\le R$, and let
+\begin{equation*}
+    \Delta(\theta) = \cL(\theta) - \cL(\theta^\ast),\qquad\sigma_*^2 = \frac{1}{n}\sum_{i=1}^n\|\nabla\ell_i(\theta^\ast)\|^2.
+\end{equation*}
+Although $\nabla\cL(\theta^\ast) = 0$, the individual gradients at $\theta^\ast$ can be nonzero, and $\sigma_*^2$ measures their size. We use a constant learning rate $\eta > 0$. After $T$ evaluations of component gradients, we consider the two outputs
+\begin{equation*}
+    \bar\theta_T = \frac{1}{T}\sum_{t=0}^{T-1}\theta_t\qquad\text{and}\qquad\theta_T.
+\end{equation*}
+In the following estimates, $\Lambda_T = 1 + \log T$, and $C$ denotes an absolute constant.
+
+\begin{theorem}[\corr{sampling with replacement}]
+\corrcolor
+Let the indices be sampled with replacement. If $T\ge 1$ and $0 < \eta\le 1/(4L)$, then the averaged iterate satisfies
+\begin{equation}
+    \bbE\Delta(\bar\theta_T)\le\frac{R^2}{\eta T} + 2\eta\sigma_*^2.
+\end{equation}
+If $T\ge 3$ and $0 < \eta\le 1/(4L\Lambda_T)$, then the last iterate satisfies
+\begin{equation}
+    \bbE\Delta(\theta_T)\le C\left(\frac{R^2}{\eta T} + \eta\sigma_*^2\Lambda_T\right).
+\end{equation}
+\end{theorem}
+\begin{proof}
+Let $\bbE_{t-1}$ denote the conditional expectation given $\cF_{t-1}$. We apply the two-point inequality from the proof of Theorem~\ref{Thm: 10-Co-Coer} to every $\ell_i$ at $\theta_{t-1}$ and $\theta^\ast$ and take the average over $i$. Since $\nabla\cL(\theta^\ast) = 0$, we obtain
+\begin{equation*}
+    \frac{1}{n}\sum_{i=1}^n\|\nabla\ell_i(\theta_{t-1}) - \nabla\ell_i(\theta^\ast)\|^2\le 2L\Delta(\theta_{t-1}),
+\end{equation*}
+therefore $\bbE_{t-1}\|g_t\|^2\le 4L\Delta(\theta_{t-1}) + 2\sigma_*^2$. We expand the squared distance after the update and use the conditional unbiasedness of $g_t$ and the convexity of $\cL$, then
+\begin{equation*}
+\begin{aligned}
+    \bbE_{t-1}\|\theta_t - \theta^\ast\|^2 &\le\|\theta_{t-1} - \theta^\ast\|^2 - 2\eta\Delta(\theta_{t-1}) + \eta^2\bbE_{t-1}\|g_t\|^2\\
+    &\le\|\theta_{t-1} - \theta^\ast\|^2 - \eta\Delta(\theta_{t-1}) + 2\eta^2\sigma_*^2.
+\end{aligned}
+\end{equation*}
+We take expectations and sum over $t = 1, \dots, T$, then the convexity of $\Delta$ at $\bar\theta_T$ gives the first bound.
+
+For the last iterate, the estimate of Theorem~3.1 in~\cite{garrigos2025last} with $u = \eta L$ reads
+\begin{equation*}
+    \bbE\Delta(\theta_T)\le T^{2u/(1+u)}\left(\frac{2R^2}{(1-u)\eta T} + \frac{8\eta\sigma_*^2\log(T+1)}{(1-u)^2}\right).
+\end{equation*}
+Here $u\le 1/(4\Lambda_T)$, therefore $1 - u\ge 3/4$ and $T^{2u/(1+u)}\le e^{1/2}$, which gives the second bound.
+\end{proof}
+
+We choose the step length as the smaller of the largest allowed step and the step that balances $R^2/(\eta T)$ with $\eta\sigma_*^2$ for the average, or with $\eta\sigma_*^2\Lambda_T$ for the last iterate. Then
+\begin{equation*}
+\begin{aligned}
+    \bbE\Delta(\bar\theta_T)&\le C\left(\frac{LR^2}{T} + \frac{\sigma_*R}{\sqrt{T}}\right),\\
+    \bbE\Delta(\theta_T)&\le C\left(\frac{LR^2\Lambda_T}{T} + \frac{\sigma_*R\sqrt{\Lambda_T}}{\sqrt{T}}\right),
+\end{aligned}
+\end{equation*}
+and for $\sigma_* = 0$, we take the largest allowed step.
+
+\begin{example}[a fixed learning rate]
+    Let $\ell_i(\theta) = (\theta - a_i)^2/2$ with $\theta\in\bbR$, then $\theta^\ast = \frac{1}{n}\sum_ia_i$. With replacement, the error $e_t = \theta_t - \theta^\ast$ satisfies
+    \begin{equation*}
+        \bbE e_t^2 = (1 - \eta)^2\bbE e_{t-1}^2 + \eta^2\sigma_*^2,
+    \end{equation*}
+    and for $0 < \eta < 2$, the mean squared error of the last iterate tends to $\eta\sigma_*^2/(2 - \eta)$.
+\end{example}
+
+For random reshuffling, we run $K$ complete epochs, which means $T = nK$. The average $\bar\theta_T$ includes all $nK$ points at which a gradient was evaluated, and $\theta_T$ is the point after the last update.
+
+\begin{theorem}[\corr{random reshuffling}]
+\corrcolor
+Let the indices be sampled by random reshuffling with $K\ge 1$ epochs. If $0 < \eta\le 1/(6L)$, then the averaged iterate satisfies
+\begin{equation}
+    \bbE\Delta(\bar\theta_T)\le\frac{6R^2}{\eta T} + 51\sigma_*^2\min\{\eta, nL\eta^2\}.
+\end{equation}
+If $0 < \eta\le 1/(1024L\Lambda_T)$, then the last iterate satisfies
+\begin{equation}
+    \bbE\Delta(\theta_T)\le C\left(\frac{R^2}{\eta T} + \Lambda_T^{3/2}\sigma_*^2\min\{\eta, nL\eta^2\}\right).
+\end{equation}
+\end{theorem}
+\begin{proof}[Rough Idea]
+We consider one epoch with the permutation $\pi$, and let $v_i = \nabla\ell_i(\theta^\ast)$, then $\sum_iv_i = 0$. Proposition~\ref{Prop: 10-BatchVariance} with the batch size $j$ gives
+\begin{equation*}
+    \bbE\left\|\sum_{s=1}^jv_{\pi(s)}\right\|^2 = \frac{j(n-j)}{n-1}\sigma_*^2,\quad 1\le j\le n,\quad n\ge 2,
+\end{equation*}
+which means that the gradients at $\theta^\ast$ cancel over a complete epoch. The algorithm evaluates the gradients at moving points, and the error that this introduces has to be bounded. In Theorem~1 of~\cite{liu2026reshuffling}, the bias of a single update is bounded by a comparison of two permutations that exchange a pair of indices. The sum over an epoch uses the cancellation above. These two estimates give the terms $\eta\sigma_*^2$ and $nL\eta^2\sigma_*^2$ in the bound for the average.
+
+For the last iterate, Theorem~1 of~\cite{chen2026reshuffling} compares its loss with averages over successively shorter final portions of the trajectory. The bounds on the sampling bias in these comparisons give the factor $\Lambda_T^{3/2}$.
+\end{proof}
+
+To see the rates in $T$, we balance the initial term with each of the two noise terms and respect the restriction on the step length. With
+\begin{equation*}
+    A_T = \frac{\sigma_*R}{\sqrt{T}},\qquad B_T = \left(\frac{nL\sigma_*^2R^4}{T^2}\right)^{1/3},
+\end{equation*}
+the better of the two choices gives for each output
+\begin{equation*}
+\begin{aligned}
+    \bbE\Delta(\bar\theta_T)&\le C\left(\frac{LR^2}{T} + \min\{A_T, B_T\}\right),\\
+    \bbE\Delta(\theta_T)&\le C\left(\frac{LR^2\Lambda_T}{T} + \min\{\Lambda_T^{3/4}A_T, \Lambda_T^{1/2}B_T\}\right).
+\end{aligned}
+\end{equation*}
+For a fixed data set, $B_T = (L\sigma_*^2R^4/(nK^2))^{1/3}$ decreases like $K^{-2/3}$ with the number of epochs.
+
+\begin{remark}[a partial pass]
+    For a partial pass through the data, there is also a last-iterate estimate. Let $0 < \eta\le 1/L$, and let $T\ge 1$ with replacement, or let the indices be the first $1\le T\le n$ indices of a uniform random permutation without replacement. Theorem~2.1 and Corollary~2.2 of~\cite{zhong2026last} give for both sampling rules
+    \begin{equation*}
+        \bbE\Delta(\theta_T)\le\frac{C\log^3(T+2)}{\log(2 + \log(T+2))}\left(\frac{R^2}{\eta T} + \eta\sigma_*^2\right).
+    \end{equation*}
+    If all components have the same minimizer, then $\sigma_* = 0$, and the step $\eta = 1/L$ gives a rate of order $LR^2(\log T)^3/(T\log\log T)$ for large $T$.
+\end{remark}
+\end{corrblock}
+\section{\texorpdfstring{\corr{Exercises}}{Exercises}}
+\subsection{\texorpdfstring{\corr{Theoretical Part}}{Theoretical Part}}
+\begin{problem}\label{Prb: 10-L-Smo}
+    \corr{Let $\cL\in C^1$ and let $\nabla\cL$ be $L$-Lipschitz. Prove that
+    \begin{equation*}
+        \cL(\theta')\le\cL(\theta) + \aver{\nabla\cL(\theta), \theta' - \theta} + \frac{L}{2}\|\theta' - \theta\|^2,\quad\theta, \theta'\in\bbR^d.
+    \end{equation*}
+    Hint: write}
+    \begin{equation*}
+        \corr{\cL(\theta') - \cL(\theta) = \int_0^1\aver{\nabla\cL(\theta + s(\theta' - \theta)), \theta' - \theta}\,ds.}
+    \end{equation*}
+\end{problem}
+
+\begin{problem}\label{Prb: 10-Inequal}
+    Let $\cL$ be convex and $L$-smooth. Suppose $\theta^{\ast}$ is the global minimizer. \corr{Let $\theta_k, \theta_{k-1}\in\bbR^d$, for example two consecutive iterates of gradient descent.} Prove that  
+    \begin{enumerate}
+        \item $\frac{1}{L}\|\nabla \cL(\theta_k)\|^2 \le \aver{\theta_k - \theta^{\ast}, \nabla \cL(\theta_k) }$. 
+        \item $\cL(\theta_k) - \cL(\theta^{\ast}) + \frac{1}{2L} \|\nabla \cL(\theta_k)\|^2 \le \aver{\theta_k - \theta^{\ast}, \nabla \cL(\theta_k) }$.
+        \item $\aver{\theta_k - \theta^{\ast}, \nabla \cL(\theta_k) } \le \cL(\theta_k) - \cL(\theta^{\ast}) + \frac{L}{2} \|\theta_k - \theta^{\ast}\|^2$
+        \item $\cL(\theta_k) - \cL(\theta_{k-1}) + \frac{1}{2L} \|\nabla \cL(\theta_k) - \nabla\cL(\theta_{k-1})\|^2 \le \aver{\theta_k - \theta_{k-1}, \nabla \cL(\theta_k) }$.
+        \item $\cL(\theta_k) - \cL(\theta_{k-1}) \le \aver{\theta_k - \theta_{k-1}, \nabla \cL(\theta_k)}$.
+    \end{enumerate}
+    Which statements use convexity, and which statements use $ L$-smoothness?
+    \corr{Hint: use Theorem~\ref{Thm: 10-L-Lip-Upp-Bou} and the last inequality in the proof of Theorem~\ref{Thm: 10-Co-Coer}.}
+
+    Find out the continuous version of \corr{these inequalities. Let $\theta(t)$ be a continuously differentiable curve. Apply items 4 and 5 to $\theta_k = \theta(t + h)$ and $\theta_{k-1} = \theta(t)$, divide by $h > 0$ and let $h\to 0$. Show that the gradient term of item 4 vanishes in the limit and that both items give}
+    \begin{equation*}
+        \corr{\frac{d}{dt}\cL(\theta(t))\le\aver{\theta'(t), \nabla\cL(\theta(t))}.}
+    \end{equation*}
+    \corr{By the chain rule, the equality holds, and items 1--3 hold at $\theta_k = \theta(t)$ without change.}
+\end{problem}
+
+\begin{problem}\label{Prb: 10-Str-Con}
+    Show that if $\cL$ is \corr{differentiable and} $\mu$-strongly convex, then 
+    \begin{equation*}
+        \cL(\theta') \ge \cL(\theta) + \nabla\cL(\theta)\cdot (\theta' - \theta) + \frac{\mu}{2} \|\theta' - \theta\|^2.
+    \end{equation*}
+    If $\theta^{\ast}$ is a global minimizer, then 
+    \begin{equation*}
+             \cL(\theta) - \cL(\theta^{\ast}) \le \frac{1}{2\mu} \|\nabla \cL(\theta)\|^2.
+    \end{equation*}
+    \corr{Hint: apply the convexity inequality to $\cL(\theta) - \frac{\mu}{2}\|\theta\|^2$. For the second claim, minimize the right-hand side of the first one over $\theta'$.}
+\end{problem}
+
+\begin{problem}
+    \corr{Let $\theta(t)$ be the solution of the gradient flow $\theta' = -\nabla\cL(\theta)$ with $\theta(0) = \theta_0$, and let $\theta^{\ast}$ be a global minimizer.}
+    \begin{enumerate}
+        \item Show \corr{that} the gradient flow (suppose the solution is unique) for a convex $\cL(\theta)$ \corr{satisfies}
+        \begin{equation*}
+            \cL(\theta(t)) - \cL(\theta^{\ast}) \le \frac{\|\theta_0 - \theta^{\ast}\|^2}{2t}.
+        \end{equation*}
+        \corr{Compare with the rate of gradient descent with a fixed step $\eta\le 1/L$. Hint: show that $t(\cL(\theta(t)) - \cL(\theta^{\ast})) + \frac{1}{2}\|\theta(t) - \theta^{\ast}\|^2$ is nonincreasing.}
+        \item \corr{Let $\cL$ be $\mu$-strongly convex.} Prove that the gradient flow now satisfies
+        \begin{equation*}
+            \|\theta(t) - \theta^{\ast}\|^2 \le \exp(-\mu t) \|\theta_0 - \theta^{\ast}\|^2.
+        \end{equation*}
+        \corr{Hint: differentiate $\|\theta(t) - \theta^{\ast}\|^2$. In fact, the factor $\exp(-2\mu t)$ holds.}
+    \end{enumerate}
+\end{problem}
+
+\begin{corrblock}
+\begin{problem}\label{Prb: 10-Pow}
+    Let $p\ge 2$ be an integer. Gradient descent with $\eta = 1$ for the loss $\cL(\theta) = \frac{1}{2p(2p-1)}\theta^{2p}$ on $[-1, 1]$ is
+    \begin{equation*}
+        \theta_{k+1} = \theta_k - \frac{\theta_k^{2p-1}}{2p - 1},\quad\theta_1 = 1.
+    \end{equation*}
+    Let $q = 2p - 2$ and $u_k = \theta_k^{-q}$. Show that
+    \begin{equation*}
+        1 + \frac{q}{q + 1}(k - 1)\le u_k\le 1 + C_p(k - 1),\quad k\ge 1,
+    \end{equation*}
+    where $C_p$ depends only on $p$, and conclude that $\theta_k\asymp k^{-\frac{1}{2p-2}}$.
+\end{problem}
+\end{corrblock}
+
+\begin{problem}
+    \corr{Let $\cL$ be $L$-smooth, and let $\theta_{k+1} = \theta_k - \eta_k\nabla\cL(\theta_k)$.}
+    \begin{enumerate}
+        \item Does \corr{Theorem}~\ref{Thm: 10-conv-nonconvex} hold with constant learning rates $\eta_k\equiv \eta < \frac{2}{L}$?
+        \item What if the learning rates only satisfy a weaker condition $\sum_{k}\eta_k =\infty$ and $\lim_{k\to\infty} \eta_k = 0$?
+    \end{enumerate}
+    \corr{Hint: find the steps of its proof that use $\sum_k\eta_k^2 < \infty$.}
+\end{problem}
+
+\begin{corrblock}
+\begin{problem}[steepest descent]\label{Prb: 10-Kan}
+    Let $A$ be symmetric positive definite with eigenvalues in $[\mu, L]$ and $\mu > 0$.
+    \begin{enumerate}
+        \item Prove the Kantorovich inequality
+        \begin{equation*}
+            (v^{\top}Av)(v^{\top}A^{-1}v)\le\frac{(L + \mu)^2}{4L\mu}\|v\|^4,\quad v\in\bbR^d.
+        \end{equation*}
+        Hint: show that
+        \begin{equation*}
+            t + \frac{L\mu}{t}\le L + \mu,\quad t\in[\mu, L].
+        \end{equation*}
+        \item Let $A = \diag(\mu, L)$, $\kappa = L/\mu$ and $\cL(\theta) = \frac{1}{2}\theta^{\top}A\theta$. The steepest descent method uses the step lengths $\eta_k = \|g_k\|^2/(g_k^{\top}Ag_k)$, and we start it at a point with the gradient $g_0 = (1, 1)^{\top}$. Show that it takes the best fixed step $2/(\mu + L)$ in every step, and
+        \begin{equation*}
+            \cL(\theta_{k+1}) - \cL(\theta^{\ast}) = \left(\frac{\kappa - 1}{\kappa + 1}\right)^2\left(\cL(\theta_k) - \cL(\theta^{\ast})\right).
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[Armijo backtracking]\label{Prb: 10-Arm-Sha}
+    We consider the loss
+    \begin{equation*}
+        \cL(\theta) = \frac{L}{2}\theta^2,\quad\theta\in\bbR,
+    \end{equation*}
+    and let $\theta_k\neq 0$. Show that a step $\eta > 0$ gives the sufficient decrease~\eqref{EQ: 10-Arm} if and only if
+    \begin{equation*}
+        \eta\le\frac{2(1 - c)}{L}.
+    \end{equation*}
+    Conclude that the accepted step of the backtracking line search with the factor $\rho$ can be arbitrarily close to the lower bound $2(1 - c)\rho/L$. Show also that for every $L$-smooth loss, the backtracking with the trial step $\bar{\eta}$ needs at most
+    \begin{equation*}
+        \max\left(0, \left\lceil\frac{\log(\bar{\eta}L) - \log(2(1 - c))}{\log(1/\rho)}\right\rceil\right)
+    \end{equation*}
+    reductions in one step.
+\end{problem}
+
+\begin{problem}\label{Prb: 10-Arm-Str}
+    Let $\cL$ be $\mu$-strongly convex and $L$-smooth, and let $c\in(0, 1)$. Show that the iterates of gradient descent with Armijo backtracking, with the trial step $\bar{\eta}$ and the factor $\rho$, satisfy
+    \begin{equation*}
+        \cL(\theta_{k+1}) - \cL(\theta^{\ast})\le(1 - 2c\mu\eta_{\min})\left(\cL(\theta_k) - \cL(\theta^{\ast})\right),
+    \end{equation*}
+    where $\eta_{\min} = \min\left(\bar{\eta}, 2(1 - c)\rho/L\right)$, and that the factor lies in $[0, 1)$. Hint: use the inequality
+    \begin{equation*}
+        \|\nabla\cL(\theta)\|^2\ge 2\mu\left(\cL(\theta) - \cL(\theta^{\ast})\right).
+    \end{equation*}
+\end{problem}
+
+\begin{problem}[two Chebyshev steps]\label{Prb: 10-Che-Two}
+    Let $A$ be symmetric positive definite with eigenvalues in $[\mu, L]$, and let $\kappa = L/\mu$. For the loss $\cL(\theta) = \frac{1}{2}\theta^{\top}A\theta - b^{\top}\theta$, we take two steps of gradient descent with the step lengths $1/s_0$ and $1/s_1$. Here $s_0 < s_1$ are the zeros of the Chebyshev polynomial of degree two on $[\mu, L]$ with the value one at the origin. Show that
+    \begin{equation*}
+        s_{0, 1} = \frac{L + \mu}{2}\mp\frac{L - \mu}{2\sqrt{2}}.
+    \end{equation*}
+    Verify directly that $\theta_2$ is the iterate $x_2$ of Algorithm~\ref{ALG: 8-Che} with $x_0 = \theta_0$. Show that
+    \begin{equation*}
+        \|\theta_2 - \theta^{\ast}\|_A\le\frac{(L - \mu)^2}{L^2 + 6L\mu + \mu^2}\|\theta_0 - \theta^{\ast}\|_A,
+    \end{equation*}
+    and compare with two steps of the best fixed step length. Show that the longer step $1/s_0$ exceeds the stability limit $2/L$ if and only if $\kappa > 1 + \sqrt{2}$.
+\end{problem}
+\end{corrblock}
+
+\begin{problem}\label{Prb: 10-Pol-Las}
+    \corr{Let $\cL$ be convex and $L$-smooth, and consider Polyak's method.}
+    \begin{enumerate}
+        \item Does Polyak's iteration outperform the standard GD in the sense of the last iteration $\cL(\theta_T) - \cL(\theta^{\ast})$? What is the main difficulty or difference from the standard GD? \corr{Hint: for gradient descent, $\cL(\theta_k)$ is nonincreasing.}
+        \item Prove \corr{that the parameters $\theta_{-1} = \theta_0$, $0 < h\le 1/L$ and
+        \begin{equation*}
+            \beta_k = \frac{k}{k+2},\quad\eta_k = \frac{h}{k+2},\quad k\ge 0,
+        \end{equation*}
+        give the bound $\cL(\theta_T) - \cL(\theta^{\ast})\le\|\theta_0 - \theta^{\ast}\|^2/(2h(T+1))$ for the last iterate. Hint: let $p_k = k(\theta_k - \theta_{k-1})$. Show that $\theta_{k+1} + p_{k+1} = \theta_k + p_k - h\nabla\cL(\theta_k)$, and use the inequalities of Problem~\ref{Prb: 10-Inequal} in a telescoping argument.}
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}
+    \corr{Let $\cL$ be convex and $L$-smooth with a minimizer $\theta^{\ast}$, and let $0\le\beta < 1$ and $\eta > 0$. With the time step $\eta$, Polyak's method approximates the ODE below.}
+    Show that the ODE's solution $\theta(t)$ to 
+    \begin{equation*}
+        (1-\beta) \frac{d}{dt}\theta + \beta\eta \frac{d^2}{dt^2}\theta = -\nabla\cL(\theta)
+    \end{equation*}
+    with initial condition $\theta(0) = \theta_0$ and $\theta'(0) = 0$ satisfies
+    \begin{equation*}
+       \int_0^T ( \cL(\theta(t)) - \cL(\theta^{\ast}) ) dt \le  \left( (1-\beta) \|\theta_0 - \theta^{\ast}\|^2 + \frac{\beta\eta}{1-\beta} ( \cL(\theta_0) - \cL(\theta^{\ast}) ) \right). 
+    \end{equation*}
+    \corr{Hint: show that}
+    \begin{equation*}
+        \corr{E(t) = \frac{1}{2}\big\|(1 - \beta)(\theta(t) - \theta^{\ast}) + \beta\eta\,\theta'(t)\big\|^2 + \beta\eta\big(\cL(\theta(t)) - \cL(\theta^{\ast})\big)}
+    \end{equation*}
+    \corr{satisfies $E'(t)\le-(1 - \beta)\big(\cL(\theta(t)) - \cL(\theta^{\ast})\big)$.}
+\end{problem}
+
+\begin{corrblock}
+\begin{problem}[heavy ball]\label{Prb: 10-Hea-Bal}
+    Let $A$ be symmetric positive definite with eigenvalues in $[\mu, L]$, and let $\kappa = L/\mu$. We consider the loss $\cL(\theta) = \frac{1}{2}\theta^{\top}A\theta - b^{\top}\theta$.
+    \begin{enumerate}
+        \item Let
+        \begin{equation*}
+            \beta = \left(\frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}\right)^2,\qquad\eta = \frac{4}{(\sqrt{L} + \sqrt{\mu})^2},
+        \end{equation*}
+        and let $\lambda$ be an eigenvalue of $A$. Show that the heavy ball method acts on the corresponding error component by a $2\times 2$ matrix, whose eigenvalues $z$ satisfy
+        \begin{equation*}
+            z^2 - (1 + \beta - \eta\lambda)z + \beta = 0.
+        \end{equation*}
+        Show that $|1 + \beta - \eta\lambda|\le 2\sqrt{\beta}$ for $\lambda\in[\mu, L]$, and conclude that $|z| = \sqrt{\beta} = (\sqrt{\kappa} - 1)/(\sqrt{\kappa} + 1)$.
+        \item Let $\alpha_k$ and $\beta_k$ be the coefficients~\eqref{EQ: 8-CG-Coe} of the conjugate gradient method. Show that its iterates satisfy
+        \begin{equation*}
+            x_{k+1} = x_k + \alpha_kr_k + \frac{\alpha_k\beta_{k-1}}{\alpha_{k-1}}(x_k - x_{k-1}),\quad k\ge 1.
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Computational Part}}{Computational Part}}
+\begin{corrblock}
+\samplecodes
+\begin{problem}
+    Implement gradient descent with the Armijo backtracking line search, Polyak's heavy ball method and Nesterov's method (NAG-c).
+\end{problem}
+\begin{problem}
+    Implement stochastic gradient descent with sampling with replacement and with random reshuffling.
+\end{problem}
+\end{corrblock}
+\bibliographystyle{apalike}
+\bibliography{chap10}

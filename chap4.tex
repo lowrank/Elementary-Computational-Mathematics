@@ -5,15 +5,15 @@ $$\min_{p\in P}\|f - p\|_{\cX}$$
 which aims to select the function $p\in P$ in a specific set with the minimum distance under a certain metric $\|\cdot\|_{\cX}$ from the target function $f$. 
 \section{General Approximation Theory}
 \label{Sec: 4-Gen-App-The}
-The most famous example in approximation theory is the least square problem 
+The most famous example in approximation theory is the \corr{least squares problem}
 $$\min_{x\in S} \|Ax - b\|_2$$
-where $A\in\bbR^{N\times k}$ and a given vector $b\in \bbR^N$. Seeking for solution $x\in S = \bbR^k$ is the simplest case. The problem can be efficiently solved if $S$ is a convex set. 
+where $A\in\bbR^{N\times k}$ and a given vector $b\in \bbR^N$. Seeking a solution $x\in S = \bbR^k$ is the simplest case. The problem can be efficiently solved if $S$ is a convex set. 
 \begin{definition}
-    Let $\cM\subset \cV$ of a normed space $(\cV, \|\cdot\|)$ and given $v\in\cV$, the best approximation in $\|\cdot\|$ is 
+    Let $\cM\subset \cV$ be a subset of a normed space $(\cV, \|\cdot\|)$ and given $v\in\cV$, the best approximation in $\|\cdot\|$ is 
     $$u^{\ast}\in\cM,\quad \|u^{\ast} - v\| = \inf_{u\in\cM} \|u - v\|$$
 \end{definition}
 \begin{definition}
-    The sequence $u_k$, $k\in\bbN$ is an minimizing sequence if 
+    The sequence $u_k$, $k\in\bbN$ is a minimizing sequence if 
     \begin{equation}
         u_k \in\cM,\quad \|u_k - v\|\to \inf_{u\in\cM}\|u - v\|,\quad k\to\infty.
     \end{equation}
@@ -35,43 +35,47 @@ If $u_k$ is a minimizing sequence and has an accumulation point $u^{\ast}$ in $\
 \begin{proof}
     Trivial.
 \end{proof}
-One special case is that $\cM$ is a finite dimension linear subspace of $\cV$, then one can take a bounded closed set truncating the minimizing sequence, then such set must be compact.
+One special case is that $\cM$ is a finite-dimensional linear subspace of $\cV$, then one can take a bounded closed set truncating the minimizing sequence, then such set must be compact.
 \begin{lemma}[convexity]
 \label{Lem: 4-CON}
-If $\cM$ is a convex set of normed space $\cV$, then the set of best approximations is convex.
+If $\cM$ is a convex set of a normed space $\cV$, then the set of best approximations is convex.
 \end{lemma}
 \begin{proof}
 Trivial.    
 \end{proof}
 \begin{theorem}[uniqueness]
 \label{Thm: 4-Uni-1}
-    If $\cM$ is strictly convex of normed space $\cV$, then the best approximation is unique. It is worthwhile to notice that strictly convexity is sufficient but not necessary.
+    If $\cM$ is a strictly convex set of a normed space $\cV$, then the best approximation is unique. It is worthwhile to notice that strict convexity is sufficient but not necessary.
 \end{theorem}
 \begin{proof}
     Trivial.
 \end{proof}
 \begin{definition}
-   The normed space $(\cV, \|\cdot\|)$ is strictly normed if and only if the unit ball is strictly convex).
+   The normed space $(\cV, \|\cdot\|)$ is strictly normed if and only if the unit ball is strictly convex.
 \end{definition}
 \begin{theorem}[uniqueness]
 \label{Thm: 4-Uni-2}
-    If $\cM$ is a strictly normed linear subspace of normed space $\cV$, then there exists at most one best approximation for each $v\in\cV$.
+    If $\cM$ is a linear subspace of a strictly normed space $\cV$, then there exists at most one best approximation for each $v\in\cV$.
 \end{theorem}
 \begin{proof}
     Trivial.
 \end{proof}
 
 \begin{remark}
-    The above theorems are quite preliminary in general Banach spaces. Formalizing the proofs with $\texttt{Lean}$ is recommended. See Exercises.  
+    The above theorems are quite preliminary in general Banach spaces. Formalizing the proofs with \corr{\texttt{Lean}} is recommended. See Exercises.  
 \end{remark}
-\subsection{Orthogonality in \texorpdfstring{$L^p$} - Spaces}
+\subsection{Orthogonality in \texorpdfstring{$L^p$}{Lp} Spaces}
 The orthogonality in $L^p$ spaces is defined similarly to $L^2$ spaces. Here $p\in(1,\infty)$.
 \begin{definition}
     Let $H = L^p(\cX, \mu)$. If $\|f\|_p\le \|f + g\|_p$ for all $g\in H'\subset H$ in a closed subspace, then we say $f\perp H'$. 
 \end{definition}
 Since the $L^p$ norm is strictly convex, for any $f\in H$, there exists a unique $f^{\ast}\in H'\subset H$ as the best approximation in $H'$. It is not difficult to observe that $f-f^{\ast}\perp H'$. 
 
-Using the Hahn-Banach theorem, we can prove the following lemma. 
+Using the Hahn-Banach theorem, we can prove the following lemma. \corr{Here we use the sesquilinear pairing of $L^p$ and $L^{p'}$, $\frac{1}{p} + \frac{1}{p'} = 1$,
+\begin{equation*}
+    \aver{u, v} = \int_{\cX} u\,\overline{v}\, d\mu,
+\end{equation*}
+and we set $|f|^{p-2}\overline{f} = 0$ where $f = 0$. In the real case, the conjugations can be dropped.}
 \begin{lemma}
     Let $H'$ be a closed subspace of $H=L^p(\cX, \mu)$, $p\in(1,\infty)$. Then $f\perp H'$ is equivalent to 
     \begin{equation}
@@ -81,7 +85,7 @@ Using the Hahn-Banach theorem, we can prove the following lemma.
 \begin{proof}
 ($\Leftarrow$) Assuming the equality, 
     \begin{equation}
-      \|f\|_p^p = \aver{ |f|^{p-2} \overline{f}, \overline{f} } = \aver{|f|^{p-2} \overline{f},  \overline{f + g}} \le \| |f|^{p-2} \overline{f} \|_{p'} \|f+g\|_p = \|f\|_p^{p-1} \|f+g\|_p,
+      \begin{aligned}\|f\|_p^p &= \aver{ |f|^{p-2} \overline{f}, \overline{f} } = \aver{|f|^{p-2} \overline{f},  \overline{f + g}} \\&\le \| |f|^{p-2} \overline{f} \|_{p'} \|f+g\|_p = \|f\|_p^{p-1} \|f+g\|_p,\end{aligned}
     \end{equation}
     which implies the orthogonality $\|f\|\le \|f + g\|$ for all $g\in H'$. 
     
@@ -89,31 +93,31 @@ Using the Hahn-Banach theorem, we can prove the following lemma.
 \begin{equation}
     \cD f = 1,\quad \cD H' = 0, \quad \|\cD\|= \|f\|_p^{-1}. 
 \end{equation}
-By Rietz representation theorem, we have an element $h\in L^{p'}$ that $\cD f = \aver{f, h}$ with $\|h\|_{p'}=\|f\|_p^{-1}$. Therefore, the H\"older inequality 
+By Riesz representation theorem, we have an element $h\in L^{p'}$ that $\cD f = \aver{f, h}$ with $\|h\|_{p'}=\|f\|_p^{-1}$. Therefore, the H\"older inequality 
 \begin{equation}
     1 =\cD f = \aver{f, h} \le \|f\|_p \|h\|_{p'} = 1. 
 \end{equation}
-The condition for equality is $f(x) h(x) \ge 0$ and $|h|^{p'} = \lambda |f|^p$ for certain $\lambda > 0$. Thus, $h \propto |f|^{p-2} \overline{f}$ and our conclusion is proved by $\cD H' = 0$.
+The condition for equality is $\corr{f(x) \overline{h(x)}} \ge 0$ and $|h|^{p'} = \lambda |f|^p$ for certain $\lambda > 0$. Thus, $h \propto |f|^{p-2} \corr{f}$ and our conclusion is proved by $\cD H' = 0$\corr{, since $\cD g = \aver{g, h} \propto \int_{\cX} |f|^{p-2}\overline{f} g\, d\mu = \aver{|f|^{p-2}\overline{f}, \overline{g}}$}.
 \end{proof}
 \section{Minimax Approximation}
 \label{Sec: 4-MIN-APP}
 Given $f\in C^0([a, b])$, find a polynomial $p_n\in\Pi_n$ such that $$\|f - p_n\|_{\infty} = \min_{g\in\Pi_n} \|f - g\|_{\infty}$$
-Such a problem is a typical minimax approximation problem. In the previous Chapter~\ref{Ch: 2-Int}, we have seen a similar problem which is to minimize the maximum of $|\omega(x)|$ with $\omega(x) = \prod_{j=0}^n(x - x_j)$. The proof used there can be borrowed for the following theorem as well. 
+Such a problem is a typical minimax approximation problem. \corr{In Chapter}~\ref{Ch: 2-Int}, we have seen a similar problem which is to minimize the maximum of $|\omega(x)|$ with $\omega(x) = \prod_{j=0}^n(x - x_j)$. The proof used there can be borrowed for the following theorem as well. 
 
 \begin{theorem}[de la Vall\'ee-Poussin]
 \label{Thm: 4-DE-LA-VAL-POU}
     Let $f\in C^0([a, b])$ and $n\ge 0$, let $x_0<x_1<\dots<x_{n+1}$ be $n+2$ nodes in $[a, b]$. If there exists a polynomial $q_n\in\Pi_n$ such that 
     $$f(x_j) - q_n(x_j) = (-1)^j e_j,\quad j =0,\dots, n+1.$$ 
-    where $e_j$ are having the same sign and nonzero, then 
+    where $e_j$ are nonzero and have the same sign, then 
     \begin{equation}
-        \min_j |e_j|\le E_n^{\ast}(f): = \min_{g\in\Pi_n} \|f - g\|_{\infty} \le \max_j |e_j|.
+        \min_j |e_j|\le E_n^{\ast}(f): = \min_{g\in\Pi_n} \|f - g\|_{\infty} \le \|f - q_n\|_{\infty}.
     \end{equation}
 \end{theorem}
 
 \begin{proof}
     Prove by contradiction. Suppose $E_n^{\ast}(f)$ is achieved by some polynomial $g\in\Pi_n$. If $q_n$ satisfies that 
     \begin{equation}
-        |e_j| > E_n^{\ast}(f) = \|f - g\|_{\infty} \quad \forall j=0,1,\cdots n+1.
+        |e_j| > E_n^{\ast}(f) = \|f - g\|_{\infty} \quad \forall j=0,1,\cdots, n+1.
     \end{equation}
     Then, $q_n - g = q_n - f - (g - f)$ implies that 
     \begin{equation}
@@ -124,7 +128,7 @@ Such a problem is a typical minimax approximation problem. In the previous Chapt
 The above theorem implies the sufficiency of the ``equioscillation'' property of length $n+2$ for the minimax approximation. The next theorem shows it is also necessary.
 \begin{theorem}[Chebyshev equioscillation theorem]
 \label{Thm: 4-Che-Equ}
-    Let $f\in C^0([a, b])$ and $n\ge 0$. Then there exists a \emph{unique} polynomial $q^{\ast}\in\Pi_n$ such that 
+    Let $f\in C^0([a, b])$ and $n\ge 0$. Then there exists a \emph{unique} polynomial $q_n^{\ast}\in\Pi_n$ such that 
     \begin{equation}
         E_{n}^{\ast}(f) = \|f - q_n^{\ast}\|_{\infty}.
     \end{equation}
@@ -136,13 +140,13 @@ The above theorem implies the sufficiency of the ``equioscillation'' property of
     \end{equation}
 \end{theorem}
 \begin{proof}
-    The existence of such minimizing polynomial $q^{\ast}\in\Pi_n$ can be proved through a minimizing sequence argument. Let $q^k\in \Pi_n$ be a minimizing sequence to having $\|q^k - f\|\to E_n^{\ast}(f)$, then it is clear that the set 
+    The existence of such minimizing polynomial $\corr{q_n^{\ast}}\in\Pi_n$ can be proved through a minimizing sequence argument. Let $q^k\in \Pi_n$ be a minimizing sequence having $\|q^k - f\|\to E_n^{\ast}(f)$, then it is clear that the set 
     \begin{equation}
         \cM = \{q\in \Pi_n\mid \|q - f\|\le  E_n^{\ast}(f) + 1\}
     \end{equation}
     must be non-empty and such a set is compact since $\cM$ is of finite dimension and closed. Then the minimizing sequence will have a converging sub-sequence, so the limit sits in $\cM$.
 
-    Then we show it is necessary (sufficiency by Theorem~\ref{Thm: 4-DE-LA-VAL-POU}) to have~\eqref{EQ: 4-EQUI-OSCI} for this minimizing polynomial $q_n$. If it is not satisfied, then we can partition the interval $[a, b]$ into $1\le N\le n+1$ parts 
+    Then we show it is necessary (sufficiency by Theorem~\ref{Thm: 4-DE-LA-VAL-POU}) to have~\eqref{EQ: 4-EQUI-OSCI} for this minimizing polynomial $q_n\corr{ = q_n^{\ast}}$. If it is not satisfied, then we can partition the interval $[a, b]$ into $1\le N\le n+1$ parts 
     $$[a, b]=\cup_{j=1}^N [t_{j-1}, t_j],\quad a = t_0<\dots< t_N = b,$$
     such that 
     \begin{enumerate}
@@ -169,16 +173,16 @@ The above theorem implies the sufficiency of the ``equioscillation'' property of
     \begin{eqnarray}
         \sgn(g(x)) = (-1)^k,\quad x\in[t_{k-1}, t_k].
     \end{eqnarray}
-    and $\|g\|\le \frac{\eps}{2}$ and let $k(x) = q_n(x) - g(x)\in \Pi_{n}$ and $f(x) - k(x) = f(x)-q_n(x) + g(x)$, which implies that 
+    and $\|g\|\le \frac{\eps}{2}$ and let $\corr{r}(x) = q_n(x) - g(x)\in \Pi_{n}$ and $f(x) - \corr{r}(x) = f(x)-q_n(x) + g(x)$, which implies that
     \begin{enumerate}
-        \item $f(x) - k(x) < f(x) - q_n(x)$, if $x\in (t_{k-1}, t_k)$ for $k$ odd.
-        \item $f(x) - k(x)\ge - \|f - q_n\| + \frac{\eps}{2}$, if $x\in (t_{k-1}, t_k)$ for $k$ odd.
-        \item $f(x) - k(x) > f(x) - q_n(x)$, if $x\in (t_{k-1}, t_k)$ for $k$ even.
-        \item $f(x) - k(x)\le \|f - q_n\| -\frac{\eps}{2}$, if $x\in (t_{k-1}, t_k)$ for $k$ odd.
+        \item $f(x) - \corr{r}(x) < f(x) - q_n(x)$, if $x\in (t_{k-1}, t_k)$ for $k$ odd.
+        \item $f(x) - \corr{r}(x)\ge - \|f - q_n\| + \frac{\eps}{2}$, if $x\in (t_{k-1}, t_k)$ for $k$ odd.
+        \item $f(x) - \corr{r}(x) > f(x) - q_n(x)$, if $x\in (t_{k-1}, t_k)$ for $k$ even.
+        \item $f(x) - \corr{r}(x)\le \|f - q_n\| -\frac{\eps}{2}$, if $x\in (t_{k-1}, t_k)$ for $k$ even.
     \end{enumerate}
-    In this way, $\|f - k\|_{\infty} < \|f - q_n\|_{\infty}$, which is a contradiction.
+    In this way, $\|f - \corr{r}\|_{\infty} < \|f - q_n\|_{\infty}$, which is a contradiction.
 
-    In the last, we show the uniqueness. Suppose there are two polynomials $q_n, \tilde{q}_n$ being the minimax approximation. Then $\frac{1}{2}(q_n +\tilde{q}_n)$ must also be a minimax approximation, therefore there exist the alternation nodes 
+    Finally, we show the uniqueness. Suppose there are two polynomials $q_n, \tilde{q}_n$ being the minimax approximation. Then $\frac{1}{2}(q_n +\tilde{q}_n)$ must also be a minimax approximation, therefore there exist the alternation nodes 
     \begin{equation}
         a\le s_0 < s_1 <\dots < s_{n+1} \le b
     \end{equation}
@@ -206,29 +210,71 @@ The Chebyshev equioscillation theorem does not provide a constructive way to fin
 \begin{equation}
     C_n(x) = \sum_{j=0}^n c_j T_j(x),\quad c_j = \aver{f, T_j}_w/\aver{T_j,T_j}_w
 \end{equation}
-where $w = (1-x^2)^{-1/2}$. The convergence is uniform as $n\to \infty$, especially if $f\in C^r([a, b])$, the coefficient $c_j\sim \cO(j^{-r})$ decays fast, then the reminder approximately $f - C_n\simeq c_{n+1}T_{n+1}$, this reminder achieves equioscillation at exactly $(n+2)$ points. The Remez algorithm (see Algorithm~\ref{ALG: REMEZ}) is based on the above idea and performs an iterative construction.
+where $w = (1-x^2)^{-1/2}$. The convergence is uniform as $n\to \infty$ \corr{if $f$ is Lipschitz continuous on $[-1, 1]$ (for a general $f\in C^0([-1,1])$, the Chebyshev series may diverge at some points)}, especially if $f\in C^r(\corr{[-1, 1]})$, the coefficient $c_j\sim \cO(j^{-r})$ decays fast, then the remainder approximately $f - C_n\simeq c_{n+1}T_{n+1}$, this remainder achieves equioscillation at exactly $(n+2)$ points. The Remez algorithm (see Algorithm~\ref{ALG: REMEZ}) is based on the above idea and performs an iterative construction.
 \begin{algorithm}[!htbp]
     \SetAlgoLined
     \caption{Remez algorithm for polynomial approximation on $[-1,1]$}    \label{ALG: REMEZ}
     \KwData{Objective function $f(x)$ on $[-1, 1]\subset \mathbb{R}$}
     \KwResult{Polynomial $p(x)\in\Pi_n$ and estimated error $E$}
-    $\{x_j\}_{j=0}^n\gets \texttt{findExtreme}(T_{n+1})$//  Initialize local extrema nodes of $T_{n+1}$; 
+    $\{x_j\}_{j=0}^{n+1}\gets \texttt{findExtreme}(T_{n+1})$//  Initialize local extrema nodes of $T_{n+1}$; 
     \\
     \While{True}{
-        Solve the equation for $a_j$ and $E$,
+        Solve the equation for \corr{the new candidate polynomial $p\in\Pi_n$} and $E$ \corr{(see Remark~\ref{Rem: 4-REMEZ})},
         \begin{equation}
-            \sum_{j=0}^{n} a_j x_k^j + (-1)^k E = f(x_k),\quad k = 0, \cdots n+1;
+            \corr{p(x_k)} + (-1)^k E = f(x_k),\quad k = 0, \cdots, n+1;
         \end{equation}\\
-        $p(x) \gets \sum_{j=0}^{n} a_j x^j$; // new candidate polynomial; \\ 
-        $\text{stop} \gets \texttt{isEquioscillation}(p - f)$ // check equioscillation condition~\eqref{EQ: 4-EQUI-OSCI} ; \\
-        \eIf {stop}{ 
+        $\text{stop} \gets \texttt{isEquioscillation}(p - f)$ // check equioscillation condition~\eqref{EQ: 4-EQUI-OSCI}\corr{, for example $\|f - p\|_{\infty} - |E|\le \texttt{tol}\,|E|$}; \\
+        \eIf {stop}{
             return \\
         }
         {
-            $\{x_j\}_{j=0}^n\gets \texttt{findExtreme}((p - f))$ // find local extrema nodes of $p - f$.
+            $\{x_j\}_{j=0}^{n+1}\gets \texttt{findExtreme}((p - f))$ // find local extrema nodes of $p - f$ \corr{(exchange rule in Remark~\ref{Rem: 4-REMEZ})}.
         }
     }
 \end{algorithm}
+\begin{corrblock}
+\begin{remark}[stable implementation of the Remez algorithm]
+\label{Rem: 4-REMEZ}
+Three points matter in practice.
+\begin{enumerate}
+    \item We should not solve the linear system in the monomial basis $p = \sum_{j} a_j x^j$. Its matrix is of Vandermonde type, and the condition number grows exponentially in $n$. In the Chebyshev basis $p = \sum_j a_j T_j$, the matrix is well conditioned. Even better, we can solve the system explicitly. Let
+    \begin{equation*}
+        \lambda_k = \prod_{j=0, j\neq k}^{n+1} \frac{1}{x_k - x_j},\quad k = 0, \dots, n+1.
+    \end{equation*}
+    For every $q\in\Pi_n$, the sum $\sum_{k} \lambda_k q(x_k)$ is the coefficient of $x^{n+1}$ in the Lagrange interpolant of $q$ at the $n+2$ nodes. This interpolant is $q$ itself, therefore the sum vanishes. We apply it to $p(x_k) = f(x_k) - (-1)^k E$ and obtain the levelled error
+    \begin{equation}
+    \label{EQ: 4-REMEZ-LEV}
+        E = \frac{\sum_{k=0}^{n+1} \lambda_k f(x_k)}{\sum_{k=0}^{n+1} (-1)^k\lambda_k}.
+    \end{equation}
+    The denominator does not vanish, since $\sgn \lambda_k = (-1)^{n+1-k}$ and all $(-1)^k\lambda_k$ have the same sign. Then $p$ interpolates $y_k = f(x_k) - (-1)^k E$ at $x_0, \dots, x_n$ (and automatically at $x_{n+1}$). We evaluate it by the barycentric formula
+    \begin{equation*}
+        p(x) = \frac{\sum_{k=0}^{n} \frac{\mu_k y_k}{x - x_k}}{\sum_{k=0}^{n}\frac{\mu_k}{x - x_k}},\quad \mu_k = \prod_{j=0, j\neq k}^{n}\frac{1}{x_k - x_j},
+    \end{equation*}
+    which is the Lagrange form (Chapter~\ref{Ch: 2-Int}) divided by the same formula for $y_k\equiv 1$. It costs $\cO(n^2)$ flops, and no linear system is solved.
+    \item Next, we exchange the reference. Let $e = f - p$ and assume $E\neq 0$. Since $e(x_k) = (-1)^k E$, the error $e$ has a zero $z_k\in(x_{k-1}, x_k)$ for $k = 1,\dots, n+1$. We put $z_0 = -1$ and $z_{n+2} = 1$. On each $[z_k, z_{k+1}]\ni x_k$, we take a point $x_k'$ where $\sgn(E)(-1)^k e$ attains its maximum. Then the values $e(x_k')$ alternate in sign and $|e(x_k')|\ge |E|$.
+
+    If a global maximizer $x^{\ast}$ of $|e|$ is not among the $x_k'$, we insert it as follows.
+    \begin{itemize}
+        \item If $x_j' < x^{\ast} < x_{j+1}'$, then $x^{\ast}$ replaces the one of these two points at which $e$ has the same sign as $e(x^{\ast})$.
+        \item If $x^{\ast} < x_0'$ and $e(x^{\ast})e(x_0') > 0$, then $x^{\ast}$ replaces $x_0'$. Otherwise, $x_{n+1}'$ is dropped and $x^{\ast}$ becomes the first point. The case $x^{\ast} > x_{n+1}'$ is similar.
+    \end{itemize}
+    The new reference again consists of $n+2$ points at which $e$ alternates in sign and $|e|\ge |E|$.
+    \item Finally, the levelled error increases. Let $\lambda_k'$ and $E'$ be the weights and the levelled error on the new reference. Since $\sum_k\lambda_k' p(x_k') = 0$, we obtain from~\eqref{EQ: 4-REMEZ-LEV} that
+    \begin{equation*}
+        E' = \sum_{k=0}^{n+1} \omega_k (-1)^k e(x_k'),\quad \omega_k = \frac{(-1)^k\lambda_k'}{\sum_{j}(-1)^j\lambda_j'} > 0,\quad \sum_{k}\omega_k = 1.
+    \end{equation*}
+    It is a weighted mean of numbers with the same sign and modulus $\ge |E|$. Together with Theorem~\ref{Thm: 4-DE-LA-VAL-POU}, we have
+    \begin{equation*}
+        |E| \le |E'| \le E_n^{\ast}(f) \le \|f - p\|_{\infty},
+    \end{equation*}
+    and $|E| < |E'|$ unless $\|f-p\|_{\infty} = |E|$, because $x^{\ast}$ has a positive weight. Therefore, a practical stopping test is $\|f - p\|_{\infty} - |E| \le \texttt{tol}\,|E|$, which implies
+    \begin{equation*}
+        \|f - p\|_{\infty}\le (1+\texttt{tol})E_n^{\ast}(f).
+    \end{equation*}
+\end{enumerate}
+This barycentric implementation is from~\cite{pachon2009barycentric} and is used in Chebfun, where the local extrema of $e$ are located by rootfinding. Under mild conditions, for example if $f$ is twice differentiable and the error of the best approximation has exactly $n + 2$ extrema, the convergence is quadratic. The rational analogue, based on adaptive barycentric representations, is given in~\cite{filip2018rational}.
+\end{remark}
+\end{corrblock}
 \subsection{Polynomial Approximation for Analytic Functions}
 Let $f(z)$ be an analytic function inside a domain
 $D_{\rho}\subset \bbC$, where a finite interval $I\subset D_{\rho}$. Usually, $f$ can be well approximated by polynomials in $D_{\rho}$. Here, the parameter $\rho$ and the definition of $D_{\rho}$ will be elaborated later. In particular,   
@@ -255,7 +301,7 @@ for a finite number of $t_j\in \bbR$. Then the weighted Cauchy transform of $p_n
 Clearly, $P_n(z)$ is a holomorphic function in $\bbC - \overline{I}$. In addition, if $|z|\to \infty$, then $|P_n(z)| = \cO(|z|^{-1})$. 
 \begin{lemma}[Plemelj formula]
 \label{Lem: 4-PLE-For}
-    For any $x\in I$, then 
+    For any $x\in I$,
     $$\lim_{\eps\to 0^{+}}P_n(x - \eps i) - P_n(x + \eps i) = w(x) p_n(x). $$ 
 \end{lemma}
 \begin{proof}
@@ -278,11 +324,11 @@ Clearly, $P_n(z)$ is a holomorphic function in $\bbC - \overline{I}$. In additio
     where the contour $\cC_{\rho} = \partial D_{\rho}$.
 \end{lemma}
 \begin{proof}
-    Since the functions $f(z)$ and $p_n(z) w(z)$ are analytic in $D_{\rho}$ except a finite number of points. Due to the mild growth of $w(x)p_n(x)$, the infinitesimal contours around these points will not contribute. Therefore, the contour $\cC_{\rho}$ can be deformed in the lower and upper half-planes to the $x$ axis. Then, use Lemma~\ref{Lem: 4-PLE-For}, 
+    The functions $f(z)$ and $p_n(z) w(z)$ are analytic in $D_{\rho}$ except at a finite number of points. Due to the mild growth of $w(x)p_n(x)$, the infinitesimal contours around these points will not contribute. Therefore, the contour $\cC_{\rho}$ can be deformed in the lower and upper half-planes to the $x$ axis. Then, use Lemma~\ref{Lem: 4-PLE-For}, 
     \begin{equation}
-         \int_{\cC} f(z) P_n(z) dz = \lim_{\eps\to 0} \int_{I}  P_n(x - \eps i) + P_n(x + \eps i) f(x) dx = \int_{I} f(x) p_n(x) w(x) dx. 
+         \begin{aligned}\int_{\cC} f(z) P_n(z) dz &= \lim_{\eps\to 0} \int_{I} \left( P_n(x - \eps i) - P_n(x + \eps i)\right) f(x) dx \\&= \int_{I} f(x) p_n(x) w(x) dx. \end{aligned}
     \end{equation}
-    The Lemma~\ref{Lem: 4-Coe-Pol} implies a trivial bound by the maximal modulus principle.
+    The Lemma~\ref{Lem: 4-Coe-Pol} implies a trivial bound by the maximum modulus principle.
 \end{proof}
 The following examples estimate the approximation error for Chebyshev polynomials and Legendre polynomials. The asymptotic expressions of the Cauchy transform are from~\cite{elliott1974asymptotic} for large $n$.  
 \begin{example}
@@ -290,7 +336,7 @@ The following examples estimate the approximation error for Chebyshev polynomial
     \begin{equation}
         P_n(z) \sim \frac{1}{2i (z^2 - 1)^{1/2} [z + (z^2 - 1)^{1/2}]^n},\quad z \notin [-1, 1].
     \end{equation}
-    Therefore, if we choose $D_{\rho} = \{|z + (z^2 - 1)^{1/2}| \le \rho\}$ for $\rho > 1$, the domain is an ellipse with foci at $\pm 1$, the ellipse is also called the Berstein ellipse. Then use $\aver{p_n, p_n} = \frac{\pi}{2}$ for $n > 1$, 
+    Therefore, if we choose $D_{\rho} = \{|z + (z^2 - 1)^{1/2}| \le \rho\}$ for $\rho > 1$, the domain is an ellipse with foci at $\pm 1$, the ellipse is also called the Bernstein ellipse. Then use $\aver{p_n, p_n} = \frac{\pi}{2}$ for $n \ge 1$, 
     \begin{equation}
         |a_n| \sim \frac{\sup_{\cC_{\rho}} |f|}{\pi \rho^n } \int_{\cC_{\rho}} \frac{1}{|(z^2 - 1)|^{1/2}} d|z| = \frac{2}{\rho^n} \sup_{\cC_{\rho}} |f|.
     \end{equation}
@@ -301,7 +347,7 @@ The following examples estimate the approximation error for Chebyshev polynomial
     \begin{equation}
         P_n(z) \sim \frac{2^{2n+1/2}|\Gamma(n+1)|^2}{i\pi \Gamma(2n+2)(z+(z^2-1)^{1/2})^{n+1/2}} (z^2-1)^{-1/4},\quad z\notin [-1,1].
     \end{equation}
-    Then in the Berstein ellipse $D_{\rho}$, 
+    Then in the Bernstein ellipse $D_{\rho}$, 
     \begin{equation}
         |a_n|\sim \frac{\sup_{\cC_{\rho}}|f|}{\pi \rho^{n + 1/2} } \frac{2^{2n-1/2}(n!)^2 }{ (2n)!  }\int_{\cC_{\rho}} \left|(z^2 - 1)^{-1/4}\right| d|z| = \cO\left(\frac{\sqrt{ n}\sup_{\cC_{\rho}}|f|}{\rho^n}\right).
     \end{equation}
@@ -324,7 +370,7 @@ The following examples estimate the approximation error for Chebyshev polynomial
     In other words, the Chebyshev polynomials have attained the best bound. The approximation error by Legendre polynomials only differs by a factor of $\sqrt{n}$. 
 \end{remark}
 \subsection{Polynomial Approximation for Differentiable Functions}
-If $f\in C^{m-1}(I)$ with $f^{(m)}\in L^{\infty}(I)$ instead of being analytic, it is intuitive to conjecture that the coefficients $|a_n| = \cO(n^{-m})$ are an analog to the Fourier approximation theory. Unlike the analytic case, extending the definition of $f$ to the Berstein ellipse is not applicable. 
+If $f\in C^{m-1}(I)$ with $f^{(m)}\in L^{\infty}(I)$ instead of being analytic, it is intuitive to conjecture that the coefficients $|a_n| = \cO(n^{-m})$ are an analog to the Fourier approximation theory. Unlike the analytic case, extending the definition of $f$ to the Bernstein ellipse is not applicable. 
 
 Let us focus on the classical orthogonal polynomials which obey Rodrigues' formula (see Theorem~\ref{Thm: 3-Rod-For}). 
 \begin{equation}
@@ -340,7 +386,7 @@ Denote $Q(x) = c_n w(x) |g(x)|^n$. Since $w(x)g(x)|_{\partial I} = 0$, $\frac{d^
 \begin{equation}
 \begin{aligned}
     a_n &= \frac{1}{ \aver{p_n, p_n}_w}\int_I f(x) p_n(x) w(x) dx \\
-    &= \frac{1}{ \aver{p_n, p_n}_w}\left( f'(x) Q^{(n-1)}(x)\Big|_{\partial I} - \int_{I} f'(x) Q^{(n-1)}(x) dx \right) \\
+    &= \frac{1}{ \aver{p_n, p_n}_w}\left( f(x) Q^{(n-1)}(x)\Big|_{\partial I} - \int_{I} f'(x) Q^{(n-1)}(x) dx \right) \\
     &= \cdots \\
     &= \frac{(-1)^m }{\aver{p_n, p_n}_w} \int_{I} f^{(m)}(x) Q^{(n-m)}(x) dx. 
 \end{aligned}
@@ -349,34 +395,67 @@ Therefore, we only have to estimate $\|Q^{(n - m)}\|_{\infty}$. Using Rodrigues'
 \begin{lemma}
 \label{Lem: 4-Int-Ort-Pol}
     For Jacobi polynomials $p_n = P_{n}^{\alpha, \beta}$,  the constant $c_n = \frac{(-1)^{n}}{2^n n!}$ and \begin{equation}
-        Q^{(n - m)}(x) = \frac{c_n}{c_{n-m}} (1-x)^{\alpha+m}(1+x)^{\beta+m} P_{n-m}^{a+m, \beta + m}(x)
+        Q^{(n - m)}(x) = \frac{c_n}{c_{n-m}} (1-x)^{\alpha+m}(1+x)^{\beta+m} P_{n-m}^{\alpha+m, \beta + m}(x)
     \end{equation}
 \end{lemma}
 \begin{proof}
     Notice that 
     \begin{equation}\nonumber
     \begin{aligned}
-        c_n \frac{d^{n-m}}{d x^{n-m}} \left[(1-x)^{\alpha}(1+x)^{\beta} |(1-x^2)|^n\right] &= c_n  \frac{d^{n-m}}{d x^{n-m}}  \left[ (1-x)^{m+\alpha}(1+x)^{m+\beta} |(1-x^2)|^{n-m} \right] \\
-        &=  \frac{c_n}{c_{n-m}} p_{n-m}^{\alpha+m, \beta+m}(x) (1 - x)^{\alpha+m} (1+x)^{\beta+m}. 
+        &c_n \frac{d^{n-m}}{d x^{n-m}} \left[(1-x)^{\alpha}(1+x)^{\beta} |(1-x^2)|^n\right] \\&\quad= c_n  \frac{d^{n-m}}{d x^{n-m}}  \left[ (1-x)^{m+\alpha}(1+x)^{m+\beta} |(1-x^2)|^{n-m} \right] \\
+        &\quad=  \frac{c_n}{c_{n-m}} p_{n-m}^{\alpha+m, \beta+m}(x) (1 - x)^{\alpha+m} (1+x)^{\beta+m}. 
     \end{aligned}
     \end{equation}
 \end{proof}
-The following estimate is from~\cite{nevai1994generalized} for $\alpha, \beta > -\frac{1}{2}$, which has been improved in a later paper~\cite{krasikov2005maximum}. 
+\begin{corrblock}
+For the Jacobi weight $w(x) = (1-x)^{\alpha}(1+x)^{\beta}$, we denote the squared norm of $P_n^{\alpha,\beta}$ by
+\begin{equation}
+    \gamma_n^{\alpha,\beta} := \aver{P_n^{\alpha,\beta}, P_n^{\alpha,\beta}}_w = \frac{2^{\alpha + \beta + 1}}{2n+\alpha + \beta + 1} \frac{\Gamma(n+\alpha+1)\Gamma(n+\beta + 1)}{\Gamma(n+\alpha+\beta + 1)\Gamma(n+1)}.
+\end{equation}
+For $n = 0$, the right-hand side is read as $2^{\alpha+\beta+1}\frac{\Gamma(\alpha+1)\Gamma(\beta+1)}{\Gamma(\alpha+\beta+2)}$, which also covers $\alpha+\beta = -1$. When $\alpha, \beta$ are fixed, we write $\gamma_n = \gamma_n^{\alpha,\beta} = \aver{p_n, p_n}_w$. Note that
+\begin{equation*}
+    \gamma_n^{\alpha,\beta} = \frac{2^{\alpha+\beta}}{n}\left(1 + \cO(n^{-1})\right),\quad n\to\infty.
+\end{equation*}
+\end{corrblock}
+The following estimate \corr{for the orthonormal Jacobi polynomials $P_n^{\alpha,\beta}/\sqrt{\gamma_n^{\alpha,\beta}}$} is from~\cite{nevai1994generalized} for $\alpha, \beta \corr{\ge} -\frac{1}{2}$, which has been improved in a later paper~\cite{krasikov2005maximum}.
 \begin{theorem}
 \label{Thm: 4-Ort-Poly-Der-Est}
-    $\max_{[-1,1]} (1-x)^{\alpha+\frac{1}{2}}(1+x)^{\beta+\frac{1}{2}} \left|P^{\alpha,\beta}_n(x)\right|^2 \le \frac{2e (2 + \sqrt{\alpha^2+\beta^2})}{\pi}$. 
+    For $\alpha, \beta\ge -\frac{1}{2}$ and $n\ge 0$,
+    $$\max_{[-1,1]} (1-x)^{\alpha+\frac{1}{2}}(1+x)^{\beta+\frac{1}{2}} \frac{\left|P^{\alpha,\beta}_n(x)\right|^2}{\gamma_n^{\alpha,\beta}} \le \frac{2e (2 + \sqrt{\alpha^2+\beta^2})}{\pi}.$$
 \end{theorem}
-Note that the above bound is independent of $n$. Therefore, when $m \ge 1$, there exists a constant $C(\alpha, \beta, m)$ such that 
-\begin{equation}
-    |Q^{(n-m)}(x)| \le  C(\alpha, \beta, m)\left| \frac{c_n}{\gamma_n c_{n-m}} \right|.
-\end{equation}
-Since $Q^{(n-m)}$ is bounded by the product of the following terms.
+\begin{corrblock}
+\begin{remark}
+    The normalization by $\gamma_n^{\alpha,\beta}$ cannot be dropped. Let $\alpha = 0$ and $n = 0$, then the right-hand side $\frac{2e(2+\beta)}{\pi}$ grows linearly in $\beta$, while at $x = \frac{1}{2}$ we have
+    \begin{equation*}
+        (1-x)^{\frac{1}{2}}(1+x)^{\beta+\frac{1}{2}} = 2^{-\frac{1}{2}}\left(\frac{3}{2}\right)^{\beta+\frac{1}{2}},
+    \end{equation*}
+    which grows exponentially in $\beta$. The factor $\gamma_0^{0,\beta} = \frac{2^{\beta+1}}{\beta+1}$ compensates this growth.
+\end{remark}
+\end{corrblock}
+Note that the above bound is independent of $n$. \corr{Let $m\ge 1$ and $\alpha,\beta\ge-\frac{1}{2}$. By Lemma~\ref{Lem: 4-Int-Ort-Pol}, $Q^{(n-m)}$ equals $\frac{c_n}{c_{n-m}}$ times the product of the following two factors, and both of them are bounded on $[-1,1]$. For the second factor, we apply Theorem~\ref{Thm: 4-Ort-Poly-Der-Est} with the parameters $\alpha+m$ and $\beta+m$.}
 \begin{equation*}
 \begin{aligned}
-    &\sup_{[-1,1]} (1-x)^{\frac{\alpha+m}{2}-\frac{1}{4}} (1+x)^{\frac{\beta+m}{2} - \frac{1}{4}} \le 2^{\frac{|\beta-\alpha|}{2}} \\
-    &\sup_{[-1, 1]} \left| p_{n-m}^{\alpha+m, \beta+m}(x) (1 - x)^{\frac{\alpha+m}{2}+\frac{1}{4}} (1+x)^{\frac{\beta+m}{2}+\frac{1}{4}}  \right|\le \left|\frac{2e(2 + \sqrt{ (\alpha+m)^2 + (\beta+m)^2 })}{\pi}\right|^{1/2}.
+    &\sup_{[-1,1]} (1-x)^{\frac{\alpha+m}{2}-\frac{1}{4}} (1+x)^{\frac{\beta+m}{2} - \frac{1}{4}} \le 2^{\frac{|\beta-\alpha|}{2}}, \\
+    &\sup_{[-1, 1]} \left| P_{n-m}^{\alpha+m, \beta+m}(x) (1 - x)^{\frac{\alpha+m}{2}+\frac{1}{4}} (1+x)^{\frac{\beta+m}{2}+\frac{1}{4}}  \right|\\
+    &\qquad\le \left(K_m\, \gamma_{n-m}^{\alpha+m,\beta+m}\right)^{1/2},
 \end{aligned}
 \end{equation*}
+where
+\begin{equation*}
+\begin{aligned}
+    K_m &= \frac{2e}{\pi}\left(2 + \sqrt{ (\alpha+m)^2 + (\beta+m)^2 }\right),\\
+    \left|\frac{c_n}{c_{n-m}}\right| &= \frac{1}{2^m n(n-1)\cdots(n-m+1)}.
+\end{aligned}
+\end{equation*}
+Using $|I| = 2$, we obtain for every $n > m$ that
+\begin{equation}
+\label{EQ: 4-JAC-COE-ELE}
+\begin{aligned}
+    |a_n| &\le \frac{2}{\gamma_n}\|f^{(m)}\|_{\infty}\sup_{[-1,1]}|Q^{(n-m)}| \\
+    &\le \frac{2^{\frac{|\beta-\alpha|}{2}+1}K_m^{1/2}}{2^m n(n-1)\cdots(n-m+1)}\,\frac{\left(\gamma_{n-m}^{\alpha+m,\beta+m}\right)^{1/2}}{\gamma_n^{\alpha,\beta}}\,\|f^{(m)}\|_{\infty},
+\end{aligned}
+\end{equation}
+and the right-hand side is $\cO(n^{-m+\frac{1}{2}})$ as $n\to\infty$.
 % \begin{theorem}
 % \label{Thm: 4-Jac-Bou-Coe}
 % For Jacobi polynomials $p_n = P_{n}^{\alpha, \beta}$, the coefficient $a_n$ satisfies 
@@ -396,25 +475,25 @@ Since $Q^{(n-m)}$ is bounded by the product of the following terms.
 % \end{example}
 
 \begin{theorem}
-    For Jacobi polynomials $p_n = P_n^{\alpha, \beta}$, the coefficient $a_n$ satisfies 
+    For Jacobi polynomials $p_n = P_n^{\alpha, \beta}$\corr{, $\alpha,\beta\ge-\frac{1}{2}$ and $m\ge 1$}, the coefficient $a_n$ satisfies 
     \begin{equation}
-        |a_n| \le \frac{C'(\alpha, \beta)\|f^{(m)}\|_{\infty}}{\gamma_n}  \frac{1}{n(n-1)\cdots (n-m)} \frac{1}{\sqrt{n-m}}
+        |a_n| \le \frac{C'(\alpha, \beta\corr{, m})\|f^{(m)}\|_{\infty}}{\gamma_n}  \frac{1}{n(n-1)\cdots (n-m+1)} \frac{1}{\sqrt{n-m}}
     \end{equation}
     for $n$ sufficiently large.
 \end{theorem}
 \begin{proof}
-By replace $x = \cos\theta$, then 
+By replacing $x = \cos\theta$, then 
 \begin{equation}\nonumber
-    P_{n-m}^{m+\alpha, m+\beta}(x) (1-x)^{m+\alpha}(1+x)^{m+\beta} = P_{n-m}^{m+\alpha, m+\beta}(\cos\theta) \left(2\sin^2 \frac{\theta}{2}\right)^{m+\alpha}\left(2\cos^2\frac{\theta}{2}\right)^{m+\beta}.
+    \begin{aligned} &P_{n-m}^{m+\alpha, m+\beta}(x) (1-x)^{m+\alpha}(1+x)^{m+\beta} \\&\quad= P_{n-m}^{m+\alpha, m+\beta}(\cos\theta) \left(2\sin^2 \frac{\theta}{2}\right)^{m+\alpha}\left(2\cos^2\frac{\theta}{2}\right)^{m+\beta}.\end{aligned}
 \end{equation}
 Using the Darboux formula for large $n$ and $\theta\in [c (n-m)^{-1}, \pi - c(n-m)^{-1}]$, see Theorem 8.21.13 in~\cite{szeg1939orthogonal}, we have the following asymptotic expression.  
 \begin{equation}\nonumber
 \begin{aligned}
 &P_{n-m}^{m+\alpha, m+\beta}(\cos\theta) (2\sin^2 \frac{\theta}{2})^{m+\alpha}(2\cos^2\frac{\theta}{2})^{m+\beta}\\
-&=    2^{2m+\alpha+\beta}|n-m|^{-\frac{1}{2}}\left( \pi^{-\frac{1}{2}}\sin^{m+\alpha-\frac{1}{2}}\frac{\theta}{2} \cos^{m+\beta-\frac{1}{2}}\frac{\theta}{2} \cos(N\theta+\gamma) + \cO((|n-m|\sin\theta)^{-1})\right), 
+&=    2^{2m+\alpha+\beta}|n-m|^{-\frac{1}{2}}\corr{\pi^{-\frac{1}{2}}\sin^{m+\alpha-\frac{1}{2}}\frac{\theta}{2} \cos^{m+\beta-\frac{1}{2}}\frac{\theta}{2}}\bigl( \cos(N\theta+\corr{\phi}) \\&\quad+ \cO((|n-m|\sin\theta)^{-1})\bigr), 
 \end{aligned}
 \end{equation}
-where $N = n + \frac{\alpha+\beta+1}{2}$ and $\gamma = -\frac{\pi}{2}(m + \alpha + \frac{1}{2})$. 
+where $N = n + \frac{\alpha+\beta+1}{2}$ and $\corr{\phi} = -\frac{\pi}{2}(m + \alpha + \frac{1}{2})$. 
     Because the coefficient 
     \begin{equation}
     \begin{aligned}
@@ -425,20 +504,24 @@ where $N = n + \frac{\alpha+\beta+1}{2}$ and $\gamma = -\frac{\pi}{2}(m + \alpha
     where $I_c = \{\theta\mid c (n-m)^{-1}\le \theta\le \pi - c(n-m)^{-1} \} = \{x\in I\mid -1+\frac{c'}{|n-m|^2} \le x \le 1 - \frac{c'}{|n-m|^2}\}$ and $I_c' = I - I_c$. We also have
     \begin{equation}
     \label{EQ: 4-BOU-JAC}
-        2^{m+\frac{\alpha}{2} + \frac{\beta}{2} - \frac{1}{2}} \sin^{m+\alpha-\frac{1}{2}}\frac{\theta}{2} \cos^{m+\beta-\frac{1}{2}}\frac{\theta}{2}  = (1-x)^{\frac{1}{2}(m+\alpha-\frac{1}{2})} (1+x)^{\frac{1}{2}(m+\beta-\frac{1}{2})} \le 2^{|\beta-\alpha|/2}.
+        \begin{aligned}2^{m+\frac{\alpha}{2} + \frac{\beta}{2} - \frac{1}{2}} \sin^{m+\alpha-\frac{1}{2}}\frac{\theta}{2} \cos^{m+\beta-\frac{1}{2}}\frac{\theta}{2}  &= (1-x)^{\frac{1}{2}(m+\alpha-\frac{1}{2})} (1+x)^{\frac{1}{2}(m+\beta-\frac{1}{2})} \\&\le 2^{|\beta-\alpha|/2}.\end{aligned}
     \end{equation}
-    Therefore, applying Theorem~\ref{Thm: 4-Ort-Poly-Der-Est} and neglecting the smaller term, there exists a constant $C'$ such that
+    \corr{Let $q = \max(\alpha,\beta)$, then $\frac{\alpha+\beta}{2} + \frac{|\beta-\alpha|}{2} = q$.} Therefore, applying Theorem~\ref{Thm: 4-Ort-Poly-Der-Est} and neglecting the smaller term, there exists a constant $C'$ such that
     \begin{equation}
     \begin{aligned}
     |a_n| &\le \frac{1}{\gamma_n}  \left( |I_c|\|f^{(m)}\|_{L^{\infty}(I_c)} \sup_{I_c} |Q^{(n-m)}| + |I_c'|\|f^{(m)}\|_{L^{\infty}(I_c')} \sup_{I_c'} |Q^{(n-m)}(x)| \right) \\
-    &\le\left| \frac{c_n}{\gamma_n c_{n-m}} \right|\|f^{(m)}\|_{\infty} \left[  2^{m+q+\frac{1}{2}}\cO(|n-m|^{-1/2})   + \cancel{C(\alpha,\beta, m)\cO(|n-m|^{-2})}\right]\\
-    &\le \frac{C'(\alpha, \beta)}{\gamma_n} \frac{1}{n(n-1)\cdots (n-m)}|n-m|^{-\frac{1}{2}} \|f^{(m)}\|_{\infty}
+    &\le\left| \frac{c_n}{\gamma_n c_{n-m}} \right|\|f^{(m)}\|_{\infty} \Bigl[  2^{m+q+\frac{1}{2}}\cO(|n-m|^{-1/2}) \\&\qquad  + \cancel{C(\alpha,\beta, m)\cO(|n-m|^{-2})}\Bigr]\\
+    &\le \frac{C'(\alpha, \beta\corr{, m})}{\gamma_n} \frac{1}{n(n-1)\cdots (n-m+1)}|n-m|^{-\frac{1}{2}} \|f^{(m)}\|_{\infty}
     \end{aligned}
     \end{equation}
     for sufficiently large $n$. 
 \end{proof}
 \begin{remark}
-    Now it recovers the optimal rate $\cO(n^{-m})$ (resp. $\cO(n^{-m+\frac{1}{2}})$) for Chebyshev polynomials (resp. Legendre) when $n$ is sufficiently large. The constant in $\cO$ depends only on $\|f^{(m)}\|_{\infty}$ and $\alpha, \beta$.
+    \corr{Since $\gamma_n^{\alpha,\beta}\sim 2^{\alpha+\beta}/n$, both the elementary bound~\eqref{EQ: 4-JAC-COE-ELE} and the above theorem give $|a_n| = \cO(n^{-m+\frac{1}{2}})$ for the coefficients in the basis $P_n^{\alpha,\beta}$. The Darboux formula additionally identifies the oscillating leading term. This is the optimal rate for Legendre polynomials. For Chebyshev polynomials, we have
+    \begin{equation*}
+        T_n = \frac{P_n^{-1/2,-1/2}}{P_n^{-1/2,-1/2}(1)},\quad P_n^{-1/2,-1/2}(1)\sim(\pi n)^{-1/2},
+    \end{equation*}
+    therefore the rate becomes the optimal $\cO(n^{-m})$.} The constant in $\cO$ depends only on $\|f^{(m)}\|_{\infty}$\corr{, $m$} and $\alpha, \beta$.
 \end{remark}
 
 \section{Pad\'e Approximation}
@@ -451,49 +534,228 @@ to approximate the objective function $f$, which permits an expansion $f(x) = \s
     R^{(q)}(0) = f^{(q)}(0),\quad q = 0, 1, \cdots, m+n.
 \end{equation}
 \begin{lemma}[existence and uniqueness]
-    
+\begin{corrblock}
+\label{Lem: 4-PADE}
+    Let $n, m\ge 0$ and set $c_k = 0$ for $k < 0$.
+    \begin{enumerate}
+        \item There exist $P\in\Pi_n$ and $Q\in\Pi_m$, $Q\not\equiv 0$, such that
+        \begin{equation}
+        \label{EQ: 4-PADE-LIN}
+            f(x) Q(x) - P(x) = \cO(x^{n+m+1}),\quad x\to 0.
+        \end{equation}
+        Let $P(x) = \sum_{k=0}^n a_k x^k$ and $Q(x) = \sum_{j=0}^m b_j x^j$, then~\eqref{EQ: 4-PADE-LIN} is equivalent to the linear system
+        \begin{equation}
+        \label{EQ: 4-PADE-SYS}
+        \begin{aligned}
+            &\sum_{j=0}^{m} c_{k-j} b_j = 0, && k = n+1, \dots, n+m,\\
+            &a_k = \sum_{j=0}^{\min(k, m)} c_{k-j} b_j, && k = 0,\dots, n.
+        \end{aligned}
+        \end{equation}
+        \item If $(P_1, Q_1)$ and $(P_2, Q_2)$ both satisfy~\eqref{EQ: 4-PADE-LIN}, then $P_1 Q_2 = P_2 Q_1$. Therefore, the rational function $P/Q$ in lowest terms is uniquely determined by $f$, $n$ and $m$.
+        \item If the Toeplitz matrix $C_{n,m} = (c_{n+i-j})_{i,j=1}^m$ is nonsingular, then~\eqref{EQ: 4-PADE-SYS} with $b_0 = 1$ has a unique solution, and $R = P/Q$ is the unique rational function of the form above with $R^{(q)}(0) = f^{(q)}(0)$, $q = 0, \dots, n+m$. We call $R$ the $[n/m]$ Pad\'e approximant of $f$.
+    \end{enumerate}
+\end{corrblock}
 \end{lemma}
+\begin{corrblock}
+\begin{proof}
+    (1) The coefficient of $x^k$ in $fQ$ is $\sum_{j=0}^{\min(k,m)} c_{k-j}b_j$. Thus~\eqref{EQ: 4-PADE-LIN} means that these coefficients equal $a_k$ for $k\le n$ and vanish for $n < k\le n+m$, which is~\eqref{EQ: 4-PADE-SYS}. The first group is a homogeneous system of $m$ equations for the $m+1$ unknowns $b_0,\dots, b_m$, so it has a nontrivial solution. Then the $a_k$ are given by the second group.
+
+    (2) It is easy to see that
+    \begin{equation*}
+        P_1Q_2 - P_2Q_1 = (fQ_1 - P_1)Q_2 - (fQ_2 - P_2)Q_1 = \cO(x^{n+m+1}).
+    \end{equation*}
+    Since $P_1Q_2 - P_2Q_1$ has degree at most $n+m$, it vanishes identically.
+
+    (3) Let $b_0 = 1$, $\bb = (b_1,\dots, b_m)^{T}$ and $\bc = (c_{n+1},\dots, c_{n+m})^{T}$. The first group of~\eqref{EQ: 4-PADE-SYS} reads $C_{n,m}\bb = -\bc$, which has a unique solution. Since $Q(0) = 1$, $R$ is analytic near $0$ and
+    \begin{equation*}
+        f - R = \frac{fQ - P}{Q} = \cO(x^{n+m+1}),
+    \end{equation*}
+    which means the derivatives match up to order $n+m$. Conversely, let $\tilde R = \tilde P/\tilde Q$ with $\tilde Q(0) = 1$ match these derivatives, then
+    \begin{equation*}
+        f\tilde Q - \tilde P = \tilde Q (f - \tilde R) = \cO(x^{n+m+1}).
+    \end{equation*}
+    Therefore, the coefficients of $(\tilde P, \tilde Q)$ solve~\eqref{EQ: 4-PADE-SYS} with $b_0 = 1$, and $(\tilde P, \tilde Q) = (P, Q)$.
+\end{proof}
+\begin{example}
+    Let $f(x) = e^x$, then $c_k = \frac{1}{k!}$. For $n = m = 1$, the system is $c_2 + c_1 b_1 = 0$, so $b_1 = -\frac{1}{2}$, $a_0 = c_0 = 1$ and $a_1 = c_1 + c_0 b_1 = \frac{1}{2}$. We obtain
+    \begin{equation*}
+        R_{1,1}(x) = \frac{1 + \frac{x}{2}}{1 - \frac{x}{2}},\qquad e^x - R_{1,1}(x) = -\frac{x^3}{12} + \cO(x^4).
+    \end{equation*}
+    With $x = \lambda h$, $R_{1,1}$ is the amplification factor of the trapezoidal (Crank--Nicolson) method for $y' = \lambda y$, see the next chapter. Similarly, we have
+    \begin{equation*}
+        R_{2,2}(x) = \frac{1 + \frac{x}{2} + \frac{x^2}{12}}{1 - \frac{x}{2} + \frac{x^2}{12}},\qquad e^x - R_{2,2}(x) = \frac{x^5}{720} + \cO(x^6),
+    \end{equation*}
+    and $[n/0]$ is the Taylor polynomial. In general, the $[n/m]$ Pad\'e approximant of $e^x$ is $P_{n,m}(x)/P_{m,n}(-x)$ with
+    \begin{equation*}
+        P_{n,m}(x) = \sum_{k=0}^{n} \frac{(n+m-k)!\, n!}{(n+m)!\, k!\, (n-k)!} x^k.
+    \end{equation*}
+\end{example}
+\begin{example}
+    If $C_{n,m}$ is singular, the $[n/m]$ Pad\'e approximant may not exist. Let $f(x) = 1 + x^2$ and $n = m = 1$. Then $C_{1,1} = (c_1) = (0)$, and the first group of~\eqref{EQ: 4-PADE-SYS} reads
+    \begin{equation*}
+        b_0 c_2 + b_1 c_1 = b_0 = 0.
+    \end{equation*}
+    Therefore, $Q = b_1 x$, $P = b_1 x$, and the reduced function is $P/Q = 1$. However, $f - 1 = x^2\neq\cO(x^3)$. Every $R = (a_0 + a_1 x)/(1 + b_1x)$ with matching derivatives would solve~\eqref{EQ: 4-PADE-SYS} with $b_0 = 1$, therefore no such $R$ exists.
+\end{example}
+\end{corrblock}
 % \section{Rank one approximation}
 \section{Neural Network}
 The neural network (NN) is a popular model for constructing nonlinear function approximations. Next, we introduce the fundamentals and leave the rest to later topics. The basic structure of NN consists of several layers of neurons that are connected through linear maps and activation functions. 
 
 \begin{example}[Feed-forward]
-Let $\bff_0(\bx) = \bx\in \bbR^{n_0}$ and $W_k\in \bbR^{n_{k-1}\times n_k}$, $\bb_k \in \bbR^{n_k}$, 
+Let $\bff_0(\bx) = \bx\in \bbR^{n_0}$ and $W_k\in \bbR^{n_k\times n_{k-1}}$, $\bb_k \in \bbR^{n_k}$, 
 \begin{equation}
     \bff_k(\bx) = \sigma(W_k \bff_{k-1}(\bx) + \bb_k) , \quad k=1, 2,\cdots, K.
 \end{equation}
 and
-$\bff_{K+1} = W_{k+1} \bff_k(\bx)$. 
+$\bff_{K+1}(\bx) = W_{K+1} \bff_K(\bx)$. 
 The activation function $\sigma$ is a nonlinear function. 
 \end{example}
 \subsection{Universal Approximation Theorem}
-The universal approximation theorem validates the feasibility of applying neural networks for approximation when the activation function is not polynomial. 
+The universal approximation theorem validates the feasibility of applying neural networks for approximation when the activation function is not polynomial.
+\begin{corrblock}
+Let $\sigma:\bbR\to\bbR$ be a continuous activation function and $d\ge 1$. We denote the set of shallow networks of arbitrary width by
+\begin{equation}
+    \cN_{\sigma} = \operatorname{span}\{\bx\mapsto \sigma(\bw\cdot\bx - b)\mid \bw\in\bbR^d,\ b\in\bbR\}.
+\end{equation}
+\begin{theorem}[universal approximation]
+\label{Thm: 4-UAT}
+    Let $\sigma\in C^0(\bbR)$ and let $K\subset\bbR^d$ be compact. If $\sigma$ is not a polynomial, then $\cN_{\sigma}$ is dense in $(C^0(K), \|\cdot\|_{\infty})$, that is, for every $f\in C^0(K)$ and $\eps > 0$ there exist $n$, $a_l, b_l\in\bbR$ and $\bw_l\in\bbR^d$ such that
+    \begin{equation}
+        \sup_{\bx\in K}\Big|f(\bx) - \sum_{l=1}^n a_l\sigma(\bw_l\cdot\bx - b_l)\Big| < \eps.
+    \end{equation}
+    If $\sigma$ is a polynomial and $K$ has an interior point, then $\cN_{\sigma}$ is not dense in $C^0(K)$.
+\end{theorem}
+A continuous function $\sigma$ is called sigmoidal if
+\begin{equation*}
+    \lim_{t\to+\infty}\sigma(t) = 1,\quad \lim_{t\to-\infty}\sigma(t) = 0.
+\end{equation*}
+For example, the logistic function $\sigma(t) = (1 + e^{-t})^{-1}$ is sigmoidal. The theorem was proved by~\cite{cybenko1989approximation} for continuous sigmoidal $\sigma$ and by~\cite{hornik1991approximation} for bounded nonconstant continuous $\sigma$. The above form is from~\cite{leshno1993multilayer}, where $\sigma$ may even be locally bounded and piecewise continuous.
+
+We sketch the proof for the ReLU $\sigma(t) = \max(t, 0)$ and for continuous sigmoidal $\sigma$.
+\begin{proof}[Sketch of proof]
+    \emph{Polynomial $\sigma$.} If $\sigma\in\Pi_r$, every $\sigma(\bw\cdot\bx - b)$ is a polynomial of total degree at most $r$ in $\bx$. Then $\cN_{\sigma}$ lies in a finite-dimensional subspace, which is closed. This subspace does not contain $x_1^{r+1}$, because a polynomial vanishing on an open set vanishes identically.
+
+    \emph{Step 1: ReLU, $d = 1$, $K = [a, b]$.} Let $a = x_0 < \dots < x_N = b$ and $h = \max_j(x_j - x_{j-1})$. Let $s_1$ be the piecewise linear interpolant of $f$ (Chapter~\ref{Ch: 2-Int}) with slope $m_j$ on $[x_j, x_{j+1}]$, and set $m_{-1} = 0$. Then on $[a, b]$ we have
+    \begin{equation*}
+        s_1(x) = f(x_0)\left[\sigma(x - a + 1) - \sigma(x - a)\right] + \sum_{j=0}^{N-1} (m_j - m_{j-1})\sigma(x - x_j)\in\cN_{\sigma},
+    \end{equation*}
+    since both sides are continuous and piecewise linear, agree at $x_0$, and have the slope $m_k$ on each $[x_k, x_{k+1}]$. Therefore, $\|f - s_1\|_{\infty}\le \omega(f; h)\to 0$ as $h\to 0$.
+
+    \emph{Step 2: sigmoidal $\sigma$, $d = 1$.} Let $x_j = a + jh$, $h = (b - a)/N$, $t_j = x_j - \frac{h}{2}$ and $\Delta_j = f(x_j) - f(x_{j-1})$. Let $H$ be the indicator function of $[0, \infty)$, then the step function
+    \begin{equation*}
+        g(x) = f(x_0) + \sum_{j=1}^N \Delta_j H(x - t_j)
+    \end{equation*}
+    equals $f(x_k)$ on $[t_k, t_{k+1})\cap[a,b]$, so $\|f - g\|_{\infty}\le\omega(f; h)$. Constants belong to $\cN_{\sigma}$ (take $\bw = 0$), therefore
+    \begin{equation*}
+        G_{\lambda}(x) = f(x_0) + \sum_{j=1}^N \Delta_j\sigma(\lambda(x - t_j))\in\cN_{\sigma}.
+    \end{equation*}
+    Let $M = \sup|\sigma| + 1$. For each $x$, at most one $t_j$ satisfies $|x - t_j| < \frac{h}{4}$. For the other $j$, $|\sigma(\lambda(x - t_j)) - H(x - t_j)|\le \frac{1}{N}$ once $\lambda$ is large enough. Since $|\Delta_j|\le\omega(f; h)$, we obtain
+    \begin{equation*}
+        \|g - G_{\lambda}\|_{\infty}\le (M + 1)\,\omega(f; h),\quad \|f - G_{\lambda}\|_{\infty}\le (M + 2)\,\omega(f; h)\to 0.
+    \end{equation*}
+
+    \emph{Step 3: $d\ge 1$.} The span of $\{e^{\bw\cdot\bx}\mid \bw\in\bbR^d\}$ is an algebra, since $e^{\bw\cdot\bx}e^{\bv\cdot\bx} = e^{(\bw + \bv)\cdot\bx}$. It contains the constants and separates points (for $\bx\neq\by$ take $\bw = \bx - \by$), so it is dense in $C^0(K)$ by the Stone--Weierstrass theorem. We choose $\sum_{i=1}^{M'}\alpha_i e^{\bw_i\cdot\bx}$ within $\frac{\eps}{2}$ of $f$. As $\bx$ ranges over $K$, $t = \bw_i\cdot\bx$ ranges over a compact interval. On this interval, Steps 1--2 give $g_i(t) = \sum_{l}a_{il}\sigma(v_{il}t - b_{il})$ with $|e^t - g_i(t)| < \frac{\eps}{2\sum_i|\alpha_i|}$. Then
+    \begin{equation*}
+        \sum_{i}\alpha_i g_i(\bw_i\cdot\bx) = \sum_{i, l}\alpha_i a_{il}\sigma((v_{il}\bw_i)\cdot\bx - b_{il})\in\cN_{\sigma}
+    \end{equation*}
+    is within $\eps$ of $f$.
+\end{proof}
+\begin{remark}
+    Let $\sigma\in C^{\infty}(\bbR)$ be not a polynomial, then for each $k$ there is $b_k$ with $\sigma^{(k)}(-b_k)\neq 0$. The $k$-th difference quotients in $w$ of $\sigma(wt - b_k)$ belong to $\cN_{\sigma}$, and they converge uniformly on compact sets to
+    \begin{equation*}
+        \partial_w^k\sigma(wt - b_k)\big|_{w=0} = t^k\sigma^{(k)}(-b_k).
+    \end{equation*}
+    Therefore, all monomials lie in the closure of $\cN_{\sigma}$, and the Weierstrass theorem gives the case $d = 1$. Then Step 3 gives $d\ge 1$. In~\cite{leshno1993multilayer}, non-smooth $\sigma$ are reduced to this case by mollification. Note that the theorem gives no rate and no bound on the width $n$.
+\end{remark}
+\end{corrblock}
 \subsection{Shallow Neural Network}
 The shallow neural networks (with $K=1$ hidden layer) can be simplified to 
 \begin{equation}
     \bff(\bx) = W_{2}\sigma(W_1 \bx + \bb_1).
 \end{equation}
-For simplicity, we assume that the function $\bff: I\mapsto \bbR$ for some compact set $I\subset \bbR$. The neural network can be formulated in an explicit form. 
+For simplicity, we assume that the function $\corr{f: I\to \bbR}$ for some compact set $I\subset \bbR$. The neural network can be formulated in an explicit form.
 \begin{equation}
-    \bff(\bx) = \sum_{l=1}^n a_l \sigma(w_l \bx - b_l),\quad a_l, w_l, b_l\in\bbR.
+    \corr{f(x)} = \sum_{l=1}^n a_l \sigma(w_l \corr{x} - b_l),\quad a_l, w_l, b_l\in\bbR.
 \end{equation}
 \begin{example}
-    If the parameters $w_l\equiv 1$, then the function $\bff$ is a linear combination of shifted spline basis $\sigma(\bx -\cdot)$, 
+    If the parameters $w_l\equiv 1$, then the function $\corr{f}$ is a linear combination of \corr{shifted basis functions} $\sigma(\corr{x} -\cdot)$,
     \begin{equation}
-     \bff(\bx) = \sum_{l=1}^n a_l \sigma(\bx - b_l).
+     \corr{f(x)} = \sum_{l=1}^n a_l \sigma(\corr{x} - b_l).
     \end{equation}
     For example, if $\sigma(x - \cdot)$ is a spline function, then the network is a spline approximation with trainable shifts.
 \end{example}
 
-\subsection{Gradient-Flow}
+\subsection{\texorpdfstring{Gradient \corr{Flow}}{Gradient Flow}}
 The training stage involves an optimization process that minimizes an empirical loss function.
+\begin{corrblock}
+Given data $(x_i, y_i)\in I\times\bbR$, $i = 1, \dots, N$, we consider the shallow network $f_{\theta}(x) = \sum_{l=1}^n a_l\sigma(w_l x - b_l)$ with parameters $\theta = (a_l, w_l, b_l)_{l=1}^n\in\bbR^{3n}$. The empirical (least squares) loss is
+\begin{equation}
+    L(\theta) = \frac{1}{2N}\sum_{i=1}^N |f_{\theta}(x_i) - y_i|^2.
+\end{equation}
+The gradient flow is the ODE
+\begin{equation}
+\label{EQ: 4-GRA-FLO}
+    \theta'(t) = -\nabla L(\theta(t)),\quad \theta(0) = \theta_0,
+\end{equation}
+and gradient descent with step size (learning rate) $\eta > 0$,
+\begin{equation}
+    \theta_{k+1} = \theta_k - \eta\nabla L(\theta_k),\quad k = 0, 1, \dots,
+\end{equation}
+is its forward Euler discretization with time step $\eta$, so that $\theta_k\approx\theta(k\eta)$ (see the next chapter). If $\sigma\in C^1$, then along a solution of~\eqref{EQ: 4-GRA-FLO} we have
+\begin{equation*}
+    \frac{d}{dt}L(\theta(t)) = \nabla L(\theta(t))\cdot\theta'(t) = -|\nabla L(\theta(t))|^2\le 0.
+\end{equation*}
+Therefore, the loss is nonincreasing and
+\begin{equation*}
+    \int_0^T|\nabla L(\theta(t))|^2 dt = L(\theta_0) - L(\theta(T))\le L(\theta_0).
+\end{equation*}
+In general, $L$ is not convex in $\theta$, and the flow may approach a critical point that is not a global minimizer. For example, one neuron with $\sigma(t) = t$, $b = 0$ and one datum $x_1 = y_1 = 1$ gives
+\begin{equation*}
+    L(a, w) = \frac{1}{2}(aw - 1)^2,
+\end{equation*}
+which vanishes at $(1, 1)$ and $(-1,-1)$ but not at their midpoint $(0,0)$. The analysis is complete in the convex case where only the outer weights are trained.
+
+We fix $w_l, b_l$ (for instance, randomly) and train only $\ba = (a_1, \dots, a_n)^{T}$. Let $\Phi\in\bbR^{N\times n}$, $\Phi_{il} = \sigma(w_l x_i - b_l)$, and $\by = (y_1,\dots, y_N)^{T}$, then
+\begin{equation*}
+    L(\ba) = \frac{1}{2N}|\Phi\ba - \by|^2,\quad \nabla L(\ba) = \frac{1}{N}\Phi^{T}(\Phi\ba - \by).
+\end{equation*}
+Let $G = \frac{1}{N}\Phi^{T}\Phi$ (Gram matrix) and $K = \frac{1}{N}\Phi\Phi^{T}$ (kernel matrix). They have the same positive eigenvalues, and we denote the smallest one by $\lambda_{+}$. Let $\ba^{\dagger} = \Phi^{+}\by$ be the minimum-norm least squares solution, $L^{\ast} = L(\ba^{\dagger}) = \min L$, and let $P$ be the orthogonal projection onto $\ker\Phi$.
+\begin{theorem}[random features]
+\label{Thm: 4-GF-RF}
+    The gradient flow $\ba' = -\nabla L(\ba)$, $\ba(0) = \ba_0$, satisfies
+    \begin{equation}
+    \begin{aligned}
+        |\ba(t) - \ba^{\dagger} - P\ba_0| &\le e^{-\lambda_{+}t}\,|\ba_0 - \ba^{\dagger} - P\ba_0|,\\
+        L(\ba(t)) - L^{\ast} &\le e^{-2\lambda_{+}t}\left(L(\ba_0) - L^{\ast}\right).
+    \end{aligned}
+    \end{equation}
+    In particular, from $\ba_0 = 0$ the flow converges to $\ba^{\dagger}$. If $\Phi$ has full column rank, then $\lambda_{+} = \lambda_{\min}(G)$ and $\ba^{\dagger}$ is the unique least squares solution. If $\Phi$ has full row rank ($n\ge N$, over-parametrized), then $L^{\ast} = 0$ and $\lambda_{+} = \lambda_{\min}(K)$, which means the data are interpolated at the rate $e^{-2\lambda_{\min}(K)t}$.
+\end{theorem}
+\begin{proof}
+    Let $\boldsymbol{\beta}(t) = \ba(t) - \ba^{\dagger} - P\ba_0$. The normal equations give $\Phi^{T}(\Phi\ba^{\dagger} - \by) = 0$, and $\Phi P = 0$, so
+    \begin{equation*}
+        \boldsymbol{\beta}' = -G(\ba - \ba^{\dagger}) = -G\boldsymbol{\beta},\quad \boldsymbol{\beta}(t) = e^{-Gt}\boldsymbol{\beta}(0).
+    \end{equation*}
+    Since $\ba^{\dagger}\in\operatorname{range}(\Phi^{T})$, $\boldsymbol{\beta}(0) = (I - P)\ba_0 - \ba^{\dagger}$ lies in $\operatorname{range}(\Phi^{T}) = (\ker G)^{\perp}$. This subspace is spanned by the eigenvectors of $G$ with eigenvalues $\ge\lambda_{+}$, so $|\boldsymbol{\beta}(t)|\le e^{-\lambda_{+}t}|\boldsymbol{\beta}(0)|$. Next, $\Phi\ba - \by = \Phi\boldsymbol{\beta} + (\Phi\ba^{\dagger} - \by)$, and the second term is orthogonal to $\operatorname{range}(\Phi)$. Therefore,
+    \begin{equation*}
+        L(\ba) - L^{\ast} = \frac{1}{2N}|\Phi\boldsymbol{\beta}|^2 = \frac{1}{2}\boldsymbol{\beta}^{T}G\boldsymbol{\beta}.
+    \end{equation*}
+    We expand $\boldsymbol{\beta}(0)$ in the eigenvectors of $G$. Each term of $\frac{1}{2}\boldsymbol{\beta}(t)^{T}G\boldsymbol{\beta}(t)$ is multiplied by $e^{-2\lambda t}\le e^{-2\lambda_{+}t}$, where $\lambda\ge\lambda_{+}$ (terms with $\lambda = 0$ vanish). The last statements follow from $P = 0$ and from the solvability of $\Phi\ba = \by$, respectively.
+\end{proof}
+\begin{remark}
+    Gradient descent for $L(\ba)$ is analyzed in Problem~\ref{Prb: 4-GF}. It converges for all $\ba_0$ and $\by$ if and only if $0 < \eta < 2/\lambda_{\max}(G)$, which is the absolute stability condition of the forward Euler method for $y' = -\lambda y$, $\lambda\in[\lambda_{+}, \lambda_{\max}(G)]$. Random features are often nearly linearly dependent, so $\lambda_{+}$ is tiny and both the flow and gradient descent are slow.
+
+    When the inner weights $w_l, b_l$ are trained as well, $L$ is not convex. However, it was shown in~\cite{jacot2018neural} that for very wide networks under a suitable scaling, the training dynamics stay close to linear dynamics of the above type with a fixed kernel, the neural tangent kernel.
+\end{remark}
+\end{corrblock}
 \section{Exercises}
 \subsection{Theoretical Part}
 \begin{problem}
     Show that the vector space $C^0([a, b])$ with $\|\cdot\|_{\infty}$ is not strictly normed.
 \end{problem}
 \begin{problem}
-    Let $f(x)\in C^0([-1,1])$ is even (odd). Show that the minimax approximation $q_n(x)\in\Pi_n$ is also even (odd).
+    Let $f(x)\in C^0([-1,1])$ be even (odd). Show that the minimax approximation $q_n(x)\in\Pi_n$ is also even (odd).
     Hint: Think about the function $\frac{1}{2}(q_n(x) \pm q_n(-x))$, then use the Chebyshev equioscillation theorem and the uniqueness.
 \end{problem}
 \begin{problem}
@@ -509,12 +771,28 @@ The training stage involves an optimization process that minimizes an empirical 
 \begin{problem}
     Prove the Jacobi polynomials $P_n^{\alpha, \beta}(x)$ achieve maximum/minimum at $x= \pm 1$ if $\alpha, \beta \ge -\frac{1}{2}$.  
 \end{problem}
-
+\begin{corrblock}
 \begin{problem}
-    TODO: analyze gradient flow.
+\label{Prb: 4-GF}
+    Let $L(\ba) = \frac{1}{2N}|\Phi\ba - \by|^2$, and let $G$, $\lambda_{+}$, $\ba^{\dagger}$ and $P$ be as in Theorem~\ref{Thm: 4-GF-RF}. Let $\lambda_{\max} = \lambda_{\max}(G)$.
+    \begin{enumerate}
+        \item Show that the gradient descent iterates $\ba_{k+1} = \ba_k - \eta\nabla L(\ba_k)$ satisfy
+        \begin{equation*}
+            \ba_k - \ba^{\dagger} - P\ba_0 = (I - \eta G)^k(\ba_0 - \ba^{\dagger} - P\ba_0),
+        \end{equation*}
+        and that they converge for all $\ba_0$ and $\by$ if and only if $0 < \eta < 2/\lambda_{\max}$. Show that the contraction factor $\max(|1 - \eta\lambda_{+}|, |1 - \eta\lambda_{\max}|)$ is minimized by $\eta = 2/(\lambda_{+} + \lambda_{\max})$, with the value $(\kappa - 1)/(\kappa + 1)$, $\kappa = \lambda_{\max}/\lambda_{+}$.
+        \item Show that
+        \begin{equation*}
+            L(\ba_{k+1})\le L(\ba_k) - \eta\left(1 - \frac{\eta\lambda_{\max}}{2}\right)|\nabla L(\ba_k)|^2,
+        \end{equation*}
+        so the loss decreases for $0 < \eta < 2/\lambda_{\max}$.
+        \item Show that the implicit Euler scheme $\ba_{k+1} = \ba_k - \eta\nabla L(\ba_{k+1})$ is well defined and converges to $\ba^{\dagger} + P\ba_0$ for every $\eta > 0$. Compare with the stability of the implicit Euler method in the next chapter.
+        \item Now we train all parameters $\theta = (a_l, w_l, b_l)_{l=1}^n$ of $f_{\theta}(x) = \sum_{l=1}^n a_l\sigma(w_l x - b_l)$ with $\sigma(t) = \max(t, 0)$. Show that along the gradient flow~\eqref{EQ: 4-GRA-FLO}, the quantities $a_l^2 - w_l^2 - b_l^2$, $l = 1, \dots, n$, are conserved as long as $w_l x_i - b_l\neq 0$ for all $i$ and $l$. Hint: $\sigma(t) = \sigma'(t)\,t$ for $t\neq 0$.
+    \end{enumerate}
 \end{problem}
+\end{corrblock}
 \subsection{Computational Part}
-The sample codes and test cases are available on GitHub. 
+\samplecodes
 \begin{problem}
     Implement the Remez algorithm and find the minimax approximation in $\Pi_3$ for the function $f(x) = e^x$ on $[0, 1]$.
 \end{problem}

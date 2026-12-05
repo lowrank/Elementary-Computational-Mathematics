@@ -19,7 +19,7 @@ The simplest bracket method is the bisection method. Once $f(a)f(b) < 0$, one ca
     \item If $f(a)f(c) = 0$, then $c$ is the root.
 \end{itemize}
 
-For the first two cases, we can repeat the process with the new interval until certain stop criteria are met. Each iteration reduces the size of the interval by half (gaining one bit each iteration), and the total number of iterations required to reduce the interval to a certain size is $\lceil\log_2\left(\frac{b - a}{\epsilon}\right)\rceil$, where $\epsilon$ is the desired tolerance.
+For the first two cases, we can repeat the process with the new interval until certain stopping criteria are met. Each iteration reduces the size of the interval by half (gaining one bit each iteration), and the total number of iterations required to reduce the interval to a certain size is $\lceil\log_2\left(\frac{b - a}{\epsilon}\right)\rceil$, where $\epsilon$ is the desired tolerance.
 
 Once the function $f$ has a sign change over the bracket $[a, b]$, the bisection method is guaranteed to converge to a root, but it is not very efficient. It is usually used to obtain a rough estimate of the root, which is then taken as an initial guess for a more efficient method.
 
@@ -38,7 +38,7 @@ $$c = \frac{f(b) a - f(a) b}{f(b) - f(a)} = a - f(a)\frac{b - a}{f(b) - f(a)}.$$
 The false position method is also guaranteed to converge to a root if $f(a)f(b) < 0$ and the implementation is quite similar to the bisection method. It usually converges faster than the bisection method, but sometimes exceptions occur.
 
 \begin{remark}
-    When $f''$ keeps the same sign over $[a, b]$, it is not hard to show that only one side of the bracket is updating. The bracket size will never decrease to zero, which is different from the bisection method. In the following, we use an example to illustrate this, see Figure~\ref{FIG: 0-RO-FI-FA}. The function $f(x) = x^2 - 1$ over the initial bracket $[0, 2]$. The left endpoint is updating to the root while the right endpoint is fixed at $2$.
+    When $f''$ keeps the same sign over $[a, b]$, it is not hard to show that only one side of the bracket is updating. The bracket size will never decrease to zero, which is different from the bisection method. In the following, we use an example to illustrate this, see Figure~\ref{FIG: 0-RO-FI-FA}. Consider the function $f(x) = x^2 - 1$ over the initial bracket $[0, 2]$. The left endpoint is updating to the root while the right endpoint is fixed at $2$.
 
 \begin{figure}[!htb]
     \centering
@@ -105,7 +105,7 @@ where the weight $\lambda$ controls the position of $c$. The weight is initially
 
 
 \begin{remark}
-The choice of decay factor $\frac{1}{2}$ is optimal if it has to be a constant (explain later). The factor can be replaced with other variable values. A usual replacement is the Pegasus method.
+The choice of decay factor $\frac{1}{2}$ is optimal if it has to be a constant (see Proposition~\ref{Prop: 0-IL-LAM} and Remark~\ref{REM: 0-IL-LAM}). The factor can be replaced with other variable values. A usual replacement is the Pegasus method.
 
 Essentially, the Pegasus method replaces $\lambda = 1/2$ with $\lambda=\frac{f_1}{f_1 + f_2}$.
 
@@ -130,9 +130,9 @@ We use the previous example to illustrate the difference between the false posit
 The order of convergence quantifies how fast the sequence approximates the limiting value.
 
 \begin{definition}
-The order of convergence of a sequence $\{x_n\}$ is $p > 0$ if 
+The order of convergence of a sequence $\{x_n\}$ is $p \corr{\ge 1}$ if
 $$
-\lim_{n\to\infty}\frac{|x_{n+1} - x^{\ast}|}{|x_n - x^{\ast}|^p} = \rho,
+\lim_{n\to\infty}\frac{|x_{n+1} - x^{\ast}|}{|x_n - x^{\ast}|^p} = \rho\corr{,\quad 0 < \rho < \infty \ (\text{and } \rho < 1 \text{ if } p = 1)}.
 $$
 The constant $\rho$ is the rate of convergence. If $p = 1$, the sequence is said to have linear convergence. If $p = 2$, the sequence is said to have quadratic convergence. 
 If the limit does not exist while the upper bound exists for sufficiently large $n$:
@@ -142,17 +142,33 @@ $$
 then the order of convergence is at least $p$ and the rate of convergence is at most $\rho$.
 \end{definition}
 \begin{remark}
-   In practice, the limit or even upper bound may not exist for $\frac{|x_{n+1} - x^{\ast}|}{|x_n - x^{\ast}|^p}$, it is possible to consider the convergence rate in a weaker sense. For instance, for sufficiently large $n$ that the inequality 
+\label{REM: 0-ME-OR}
+   In practice, the limit or even upper bound may not exist for $\frac{|x_{n+1} - x^{\ast}|}{|x_n - x^{\ast}|^p}$, it is possible to consider the convergence rate in a weaker sense. \corr{This happens, for instance, when the iteration repeats a cycle of $k$ different kinds of steps, such as the Illinois and Pegasus methods below. Let $\epsilon_n = x_n - x^{\ast}$, then we define the following.}
+\begin{corrblock}
+\begin{itemize}
+    \item ($p = 1$) If for some $n$ with $\epsilon_n\neq 0$
+    \begin{equation}
+    \limsup_{k\to\infty}\sqrt[k]{\frac{|\epsilon_{n+k}|}{|\epsilon_n|}} = \rho < 1,
+    \end{equation}
+    then we say the sequence converges linearly in the mean with the mean convergence rate $\rho$. On average, each iteration reduces the error by the factor $\rho$.
+    \item ($p > 1$) If there is an integer $k\ge 1$ (the length of a cycle) such that
+    \begin{equation}
+    \lim_{n\to\infty}\frac{\log|\epsilon_{n+k}|}{\log|\epsilon_n|} = q > 1,
+    \end{equation}
+    then we say the sequence has the mean order of convergence $p = q^{1/k}$. On average, each iteration raises the error to the power $p$. For example, if $|\epsilon_{n+k}|\approx K|\epsilon_n|^q$ with a constant $K > 0$, then the above limit is $q$, because $\log K/\log|\epsilon_n|\to 0$.
+\end{itemize}
+For $k = 1$, the second item is consistent with the definition above. If $|\epsilon_{n+1}|/|\epsilon_n|^p\to\rho\in(0,\infty)$, then $\log|\epsilon_{n+1}|/\log|\epsilon_n|\to p$.
 
-$$
-\lim_{k\to\infty}\sqrt[k]{\frac{|x_{n+k} - x^{\ast}|}{|x_n - x^{\ast}|^{p^k}}}= \rho
-$$
-
-holds for certain $p > 0$ and $\rho > 0$, then the sequence has a mean order of convergence is $p$ and a mean convergence rate $\rho$. On average, each iteration contributes an order of $p$ and a rate of $\rho$. 
+For a two-term relation such as $|\epsilon_{n+1}|\approx C|\epsilon_n||\epsilon_{n-1}|$ for the secant method below, we take the logarithm
+\begin{equation*}
+    \log|\epsilon_{n+1}|\approx\log|\epsilon_n| + \log|\epsilon_{n-1}|
+\end{equation*}
+and divide it by $\log|\epsilon_{n-1}|$, then $q$ is a root of the polynomial equation $q^2 = q + 1$.
+\end{corrblock}
 \end{remark}
 
 \begin{theorem}
-The bisection method has a linear convergence rate.   
+The bisection method \corr{converges linearly in the mean (Remark~\ref{REM: 0-ME-OR}) with mean convergence rate at most $\frac{1}{2}$}.
 \end{theorem}
 
 \begin{proof}
@@ -164,10 +180,11 @@ where $b_i$ is the $i$-th bit of the binary representation. The error at the $n$
 $$|x_n - x^{\ast}| = |2^{-n} - \sum_{j\ge n} 2^{-j} b_j|=\begin{cases}\sum_{j>n} 2^{-j}b_j & \text{if } b_n=1\\\sum_{j>n} 2^{-j}(1-b_j) &\text{if }b_n=0\end{cases}$$
 For each $n$ such that $b_n = 1$ (similar argument holds for $b_n=0$), we can find $s\in\mathbb N$ such that $b_{s+n} = 1$, otherwise we arrive at the exact solution. 
 $$
-\frac{|x_{n+k} - x^{\ast}|}{|x_n - x^{\ast}|} = \frac{\sum_{j>n+k} 2^{-j} b_j }{\sum_{j>n} 2^{-j}b_j} \le \frac{2^{-(n+k)}}{2^{-(n+s)}} =2^{s - k} $$
+\frac{|x_{n+k} - x^{\ast}|}{|x_n - x^{\ast}|} = \frac{\corr{|x_{n+k} - x^{\ast}|}}{\sum_{j>n} 2^{-j}b_j} \le \frac{2^{-(n+k)}}{2^{-(n+s)}} =2^{s - k}\corr{,} $$
+\corr{since $x_{n+k}$ is the midpoint of a bracket of length $2^{-(n+k-1)}$ that contains $x^{\ast}$.}
 Therefore, the geometric mean of the convergence rate is bounded by $\frac{1}{2}$.
 $$
-\rho =\lim_{k\to\infty} \sqrt[k]{\frac{|x_{n+k} - x^{\ast}|}{|x_n - x^{\ast}|}} \le \lim_{k\to\infty}2^{s/k}\frac{1}{2} =\frac{1}{2}.
+\rho =\corr{\limsup_{k\to\infty}} \sqrt[k]{\frac{|x_{n+k} - x^{\ast}|}{|x_n - x^{\ast}|}} \le \lim_{k\to\infty}2^{s/k}\frac{1}{2} =\frac{1}{2}.
 $$
 \end{proof}
 
@@ -197,7 +214,7 @@ Now, we consider the adjustment of the Illinois method. Without loss of generali
 
 $$
 \begin{aligned}
-c' - x^{\ast} &= \frac{\frac{1}{2} f(b) (c - x^{\ast}) - f(c) (b - x^{\ast})}{\frac{1}{2} f(b) - f(c)}  = (c - x^{\ast}) - \frac{f(c)(b-x^{\ast})}{\frac{1}{2}f(b) - f(c)}
+c' - x^{\ast} &= \frac{\frac{1}{2} f(b) (c - x^{\ast}) - f(c) (b - x^{\ast})}{\frac{1}{2} f(b) - f(c)} \\ &= (c - x^{\ast}) - \frac{f(c)(b-x^{\ast})}{\frac{1}{2}f(b) - f(c)}
 + \frac{f(c)(c - x^{\ast})}{\frac{1}{2}f(b) - f(c)}\\
 &= (c - x^{\ast}) - \frac{2f(c)}{f(b)}(b - x^{\ast}) \frac{1}{1 - \frac{2f(c)}{f(b)}} + \frac{2f(c)}{f(b)}(c - x^{\ast}) \frac{1}{1 - \frac{2f(c)}{f(b)}}
 \end{aligned}
@@ -215,29 +232,93 @@ Therefore, we obtain
 
 $$
 \begin{aligned}
-c' - x^{\ast} &= (c- x^{\ast}) + 2(x^{\ast} - c)\left(1 + \cO(|a - x^{\ast}|)\right) + \cO(|a - x^{\ast}||c - x^{\ast}|) \\
-&= (x^{\ast} - c)(1 + \cO(|a - x^{\ast}|)),
+c' - x^{\ast} &= (c- x^{\ast}) + 2(x^{\ast} - c)\left(1 + \cO(|a - x^{\ast}|\corr{ + |b - x^{\ast}|})\right) \\ &\quad + \cO(|a - x^{\ast}||c - x^{\ast}|) \\
+&= (x^{\ast} - c)(1 + \cO(|a - x^{\ast}|\corr{ + |b - x^{\ast}|})),
 \end{aligned}
 $$
-which moves the new point to the other side of the root by almost reflection. The next bracket becomes $[c, c']$ such that $|c - x^{\ast}|\approx |c' - x^{\ast}|$. Therefore, if denote the last two points as $c = x_{n}$ and $c'=x_{n+1}$, then $|x_{n} - x^{\ast}|\approx |x_{n+1} - x^{\ast}|$, currently $c'$ is on the right side of the root. The next three iterations satisfy
+which moves the new point to the other side of the root by almost reflection. The next bracket becomes $[c, c']$ such that $|c - x^{\ast}|\approx |c' - x^{\ast}|$. Therefore, if we denote the last two points as $c = x_{n}$ and $c'=x_{n+1}$, then $|x_{n} - x^{\ast}|\approx |x_{n+1} - x^{\ast}|$, currently $c'$ is on the right side of the root. The next three iterations satisfy
 
 \begin{itemize}
-    \item  $|x_{n+2} - x^{\ast}| = \Theta(|x_n - x^{\ast}| |x_{n+1} - x^{\ast}|) = \Theta(|x_{n+1} - x^{\ast}|^2) $, the iteration $x_{n+2}$ is on left side.
-    \item  $|x_{n+3} - x^{\ast}| = \Theta(|x_{n+2} - x^{\ast}||x_{n+1} - x^{\ast}|) = \Theta(|x_{n+1} - x^{\ast}|^3)$, the iteration $x_{n+3}$ is again on left side.
-    \item  $|x_{n+4} - x^{\ast}| = \Theta(|x_{n+3} - x^{\ast}|) = \Theta(|x_{n+1} - x^{\ast}|^3)$, adjusted by Illinois method, the iteration $x_{n+4}$ is on right side, which completes a cycle.
+    \item  $|x_{n+2} - x^{\ast}| = \Theta(|x_n - x^{\ast}| |x_{n+1} - x^{\ast}|) = \Theta(|x_{n+1} - x^{\ast}|^2) $, the iteration $x_{n+2}$ is on the left side.
+    \item  $|x_{n+3} - x^{\ast}| = \Theta(|x_{n+2} - x^{\ast}||x_{n+1} - x^{\ast}|) = \Theta(|x_{n+1} - x^{\ast}|^3)$, the iteration $x_{n+3}$ is again on the left side.
+    \item  $|x_{n+4} - x^{\ast}| = \Theta(|x_{n+3} - x^{\ast}|) = \Theta(|x_{n+1} - x^{\ast}|^3)$, adjusted by Illinois method, the iteration $x_{n+4}$ is on the right side, which completes a cycle.
 \end{itemize}
 
-By the previous definition of order of convergence, the Illinois method has an order of convergence $\sqrt[3]{3}$.
+By the \corr{definition of the mean order in Remark~\ref{REM: 0-ME-OR} with the cycle length $k = 3$ and $q = 3$}, the Illinois method has an order of convergence $\sqrt[3]{3}$.
 \end{proof}
 
 \begin{remark}
 \label{REM: 0-CO-IL-AS}
 A quick way of proof uses the asymptotic analysis. 
 
-If we denote $\epsilon_{n} =x_n - x^{\ast}$, then if $\epsilon_{i} > 0$ and $\epsilon_{i-1} < 0$, then $\epsilon_{i+1} \simeq C \epsilon_{i}\epsilon_{i-1}$, where $C\approx \frac{f''(x^{\ast})}{2f'(x^{\ast})}$, here we may assume $C > 0$, then $\epsilon_{i+1} < 0$.  The next iteration applies the same rule, which is $\epsilon_{i+2} \simeq C \epsilon_{i+1}\epsilon_{i} = C^2 \epsilon_i^2 \epsilon_{i-1} < 0$.  Now, we need an adjustment step, which gives $\epsilon_{i+3} = -C^2 \epsilon_i^2 \epsilon_{i-1} > 0$, which completes a cycle. Every three iterations make a cycle, to derive the order of convergence, we continue to derive $\epsilon_{i+6}$, which equals to $-C^8\epsilon_{i}^6\epsilon_{i-1}^3 = C^2\epsilon_{i+3}^3$. Therefore, the order of convergence is $\sqrt[3]{3}$.
+If we denote $\epsilon_{n} =x_n - x^{\ast}$, then if $\epsilon_{i} > 0$ and $\epsilon_{i-1} < 0$, then $\epsilon_{i+1} \simeq C \epsilon_{i}\epsilon_{i-1}$, where $C\approx \frac{f''(x^{\ast})}{2f'(x^{\ast})}$, here we may assume $C > 0$, then $\epsilon_{i+1} < 0$.  The next iteration applies the same rule, which is $\epsilon_{i+2} \simeq C \epsilon_{i+1}\epsilon_{i} = C^2 \epsilon_i^2 \epsilon_{i-1} < 0$.  Now, we need an adjustment step, which gives $\epsilon_{i+3} = -C^2 \epsilon_i^2 \epsilon_{i-1} > 0$, which completes a cycle. Every three iterations make a cycle, to derive the order of convergence, we continue to derive $\epsilon_{i+6}$, which equals $-C^8\epsilon_{i}^6\epsilon_{i-1}^3 = C^2\epsilon_{i+3}^3$. Therefore, the order of convergence is $\sqrt[3]{3}$.
 \end{remark}
 
-By taking the decay factor as a constant, the order of convergence is at most $\sqrt[3]{3}$. However, if the decay factor can be chosen as a variable one, the order of convergence can be improved. Next, we apply the same technique to analyze the Pegasus method, which is a variant of the Illinois method. Interestingly, the Pegasus method was initially discovered in a subroutine for the Ferranti Pegasus computer, but no author information is included. The convergence analysis was given by~\cite{dowell1972pegasus} after its discovery.
+\begin{corrblock}
+The analysis above uses the factor $\frac{1}{2}$ only through the reflection $c' - x^{\ast}\approx -(c - x^{\ast})$. Next, we consider a general constant factor $\lambda$ and show why $\frac{1}{2}$ is the right choice.
+\begin{proposition}[Choice of a constant decay factor]
+\label{Prop: 0-IL-LAM}
+    Let $f$ be continuous with $f(c)f(b) < 0$ and let $x^{\ast}$ be a root between $c$ and $b$. Without loss of generality, we assume $c < x^{\ast} < b$ (the other case is symmetric). Denote $u = x^{\ast} - c$, $v = b - x^{\ast}$, and let
+    \begin{equation*}
+        s_c = \frac{f(c)}{c - x^{\ast}},\quad s_b = \frac{f(b)}{b - x^{\ast}},\quad \rho = \frac{s_c}{s_b}
+    \end{equation*}
+    be the slopes of the two chords through $(x^{\ast}, 0)$ and their ratio. For $\lambda > 0$, let
+    \begin{equation*}
+        c_{\lambda} = c - f(c)\frac{b - c}{\lambda f(b) - f(c)}
+    \end{equation*}
+    be the weighted false position point ($\lambda = 1$ is the standard one). Then $\rho > 0$ and
+    \begin{equation}
+    \label{EQ: 0-IL-LAM}
+        c_{\lambda} - x^{\ast} = \frac{\rho - \lambda}{\lambda + \rho\, u/v}\, u.
+    \end{equation}
+    In particular, we have the following.
+    \begin{enumerate}
+        \item The standard false position point $c_1$ stays on the side of $c$ if and only if $\rho < 1$. This is exactly the situation where the Illinois adjustment is triggered.
+        \item The weighted point $c_{\lambda}$ crosses the root (so that it replaces the retained end point $b$) if and only if $\lambda < \rho$. Moreover, $|c_{\lambda} - x^{\ast}| \le \frac{|\rho - \lambda|}{\lambda}|c - x^{\ast}|$, and the equality holds in the limit $u/v\to 0$.
+        \item The estimate $|c_{\lambda} - x^{\ast}| \le |c - x^{\ast}|$ holds for all $\rho\in(0, 1)$ and all $u, v > 0$ if and only if $\lambda\ge\frac{1}{2}$.
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    Since $f(c) = -s_c u$ and $f(b) = s_b v$, the condition $f(c)f(b) < 0$ gives $s_c s_b > 0$, which means $\rho > 0$. Substituting them into the definition of $c_{\lambda}$, we obtain
+    \begin{equation*}
+        c_{\lambda} - x^{\ast} = -u + \frac{s_c u (u + v)}{\lambda s_b v + s_c u} = \frac{u v\,(s_c - \lambda s_b)}{\lambda s_b v + s_c u}.
+    \end{equation*}
+    Dividing the numerator and the denominator by $s_b v$ gives~\eqref{EQ: 0-IL-LAM}. Items 1 and 2 follow from~\eqref{EQ: 0-IL-LAM}, because its denominator satisfies $\lambda + \rho u/v > \lambda > 0$.
+
+    For item 3, if $\lambda\ge\frac{1}{2}$ and $\rho\in(0,1)$, then
+    \begin{equation*}
+        |\rho - \lambda| < \max(\lambda, 1 - \lambda) = \lambda,
+    \end{equation*}
+    and item 2 gives the claim. If $\lambda < \frac{1}{2}$, we take $\rho$ close to $1$ and $u/v$ close to $0$, then $|c_{\lambda} - x^{\ast}|/u$ is close to $\frac{1-\lambda}{\lambda} > 1$.
+\end{proof}
+\begin{remark}
+\label{REM: 0-IL-LAM}
+    Proposition~\ref{Prop: 0-IL-LAM} explains the factor $\frac{1}{2}$ in the Illinois method.
+    \begin{itemize}
+        \item The order of convergence does not single out any constant. Near the root, we have
+        \begin{equation*}
+            s_c = f'(x^{\ast})\left(1 - Cu + \cO(u^2)\right),\quad s_b = f'(x^{\ast})\left(1 + Cv + \cO(v^2)\right),
+        \end{equation*}
+        where $C = \frac{f''(x^{\ast})}{2f'(x^{\ast})}$. Then $\rho = 1 - C(u+v) + \cO((u+v)^2)\to 1$. In the adjusted step of a cycle, we also have $u\ll v$, therefore~\eqref{EQ: 0-IL-LAM} gives
+        \begin{equation*}
+            c_{\lambda} - x^{\ast}\approx -\frac{1-\lambda}{\lambda}(c - x^{\ast}).
+        \end{equation*}
+        We can repeat the cycle analysis of Remark~\ref{REM: 0-CO-IL-AS} with the factor $\frac{1-\lambda}{\lambda}$ in place of $1$, which gives the order $\sqrt[3]{3}$ for every constant $\lambda\in(0,1)$. Only the asymptotic constant changes.
+        \item The robustness does single out $\frac{1}{2}$. In practice, $\rho\in(0,1)$ is unknown. It is close to $1$ near the root, but it can be close to $0$ far from the root or for strongly curved $f$. A factor $\lambda < \frac{1}{2}$ can move the iterate away from the root. By item 3, the error grows by the factor $\frac{1-\lambda}{\lambda} > 1$ when $\rho\approx 1$. A larger factor shrinks the range $\rho\in(\lambda, 1)$ in which a single adjusted step removes the retained end point (item 2), and for $\rho\le\lambda$ the adjustment has to be repeated. Therefore $\lambda = \frac{1}{2}$ is the smallest constant that never increases the error. Equivalently, among all such constants, it crosses the root for the largest range of $\rho$. It is also the minimax guess of the unknown ratio $\rho$, that is,
+        \begin{equation*}
+            \frac{1}{2} = \argmin_{\lambda}\max_{\rho\in[0,1]}|\rho - \lambda|,
+        \end{equation*}
+        and near the root it reflects the iterate, $c_{1/2} - x^{\ast}\approx -(c - x^{\ast})$, as used in the proof of Theorem~\ref{THM: 0-IL-ME}.
+        \item The ideal factor is $\lambda = \rho$, for which $c_{\lambda} = x^{\ast}$ exactly. It cannot be computed, but the Pegasus factor $\lambda = \frac{f_1}{f_1 + f_2}$ approximates it. Let $x_{i+1}$ and $x_{i+2}$ be the two consecutive points on the same side and $x_i$ be the retained end point, then
+        \begin{equation*}
+            \frac{f_2}{f_1}\approx\frac{\epsilon_{i+2}}{\epsilon_{i+1}}\approx C\epsilon_i,\quad \lambda = \frac{1}{1 + f_2/f_1}\approx 1 - C\epsilon_i\approx\rho.
+        \end{equation*}
+        This is why a variable decay factor can exceed the order $\sqrt[3]{3}$.
+    \end{itemize}
+\end{remark}
+\end{corrblock}
+
+By taking the decay factor as a constant, the order of convergence is therefore $\sqrt[3]{3}$, \corr{for every constant $\lambda\in(0,1)$}. However, if the decay factor can be chosen as a variable one, the order of convergence can be improved. Next, we apply the same technique to analyze the Pegasus method, which is a variant of the Illinois method. Interestingly, the Pegasus method was initially discovered in a subroutine for the Ferranti Pegasus computer, but no author information is included. The convergence analysis was given by~\cite{dowell1972pegasus} after its discovery.
 
 \begin{theorem}
     \label{THM: 0-PE-ME}
@@ -274,7 +355,14 @@ Therefore, $\epsilon_{i+4}\approx C \epsilon_{i+3} \epsilon_{i+2}$. A full cycle
 $$
 \epsilon_{i+8} \simeq C^7 \epsilon_{i+4}^6 \epsilon_{i+3}^2 \simeq C^{8}\epsilon_{i+4}^7 \epsilon_i^2.
 $$
-The order of convergence $p$ solves $p^2 - 7p - 2 = 0$, which gives $p = \sqrt[4]{\frac{7+\sqrt{57}}{2}}$.
+\begin{corrblock}
+We take the logarithm
+\begin{equation*}
+    \log|\epsilon_{i+8}|\approx 7\log|\epsilon_{i+4}| + 2\log|\epsilon_i|
+\end{equation*}
+and divide it by $\log|\epsilon_i|$, then $q = p^4$ in Remark~\ref{REM: 0-ME-OR} with the cycle length $k = 4$ satisfies $q^2 = 7q + 2$.
+\end{corrblock}
+The order of convergence $p$ \corr{therefore} solves $p^8 - 7p^4 - 2 = 0$, which gives $p = \sqrt[4]{\frac{7+\sqrt{57}}{2}}$.
 \end{proof}
 
 \begin{remark}
@@ -289,14 +377,17 @@ It is at first not clear why we can retain the first term and drop the rest beca
 
 $$\epsilon_{i}^3 \ll \epsilon_{i+1}\ll \epsilon_i.$$
 
-The latter one is correct because of the relation $\epsilon_{i+1} \simeq C \epsilon_{i}\epsilon_{i-1} \ll \epsilon_i$ once the iterations are close to the root. The former one is equivalent to $\epsilon_{i}^2 \ll \epsilon_{i-1}$. This can be made into an assumption because $\epsilon_{i-1}$ and $\epsilon_{i}$ are the last two iterations in the previous cycle, which correspond to $\epsilon_{i+3}$ and $\epsilon_{i+4}$ in the current cycle, we can use the above asymptotic estimate to find $\epsilon_{i+3}^3 \approx C^6 \epsilon_{i}^9 \epsilon_{i+1}^3 \ll \epsilon_{i+4}$. 
+The latter one is correct because of the relation $\epsilon_{i+1} \simeq C \epsilon_{i}\epsilon_{i-1} \ll \epsilon_i$ once the iterations are close to the root. The former one is equivalent to $\epsilon_{i}^2 \ll \epsilon_{i-1}$. This can be made into an assumption because $\epsilon_{i-1}$ and $\epsilon_{i}$ are the last two iterations in the previous cycle, which correspond to $\epsilon_{i+3}$ and $\epsilon_{i+4}$ in the current cycle, \corr{and the assumption is reproduced there. Indeed, since $\epsilon_{i+3}\approx C^3\epsilon_i^3\epsilon_{i+1}$ and $\epsilon_{i+4}\approx C^5\epsilon_i^4\epsilon_{i+1}^2$, we find
+\begin{equation*}
+    \epsilon_{i+4}^2 \approx C^{10}\epsilon_i^8\epsilon_{i+1}^4 \ll C^3\epsilon_i^3\epsilon_{i+1}\approx\epsilon_{i+3}.
+\end{equation*}}
 
 Therefore, if the inequality does not hold, one can use the current cycle as the starting point to perform the same analysis.
 \end{remark}
 
 In the Pegasus method, two consecutive standard false position steps and two adjustment steps are performed in a full cycle. Although the decay over a full cycle is significant, such an advantage will be gone if the cycle is long. To make the cycle shorter, we need to drop at least one step. According to the previous analysis (see Illinois method), the standard false position step does not change the sign of the error asymptotically, thus it is preferred to drop one of the standard false position steps.
 
-Let us finish this section with a brief discussion on the improved Pegasus method \cite{king1973improved}, which takes advantage of the symmetry in the false position method to avoid consecutive standard false position steps. A similar technique can be also applied to other methods such as the Anderson-Bjorck method \cite{anderson1973new}.
+Let us finish this section with a brief discussion on the improved Pegasus method \corr{of}~\cite{king1973improved}, which takes advantage of the symmetry in the false position method to avoid consecutive standard false position steps. A similar technique can also be applied to other methods such as the Anderson--Bj\"{o}rck method\corr{, which was proposed by}~\cite{anderson1973new}.
 
 \begin{algorithm}[!htb]
     \SetAlgoLined
@@ -324,7 +415,7 @@ Let us finish this section with a brief discussion on the improved Pegasus metho
         {\color{cyan}\If{$f_1 f_2 < 0$}{swap $(x_0, f_0)$ and $(x_1, f_1)$; // avoid false position step}}
         \While{$f_1 f_2 > 0$}{
 
-        $(x_0, f_0)\gets (x_0, \lambda f_0)$, where $\lambda = \frac{1}{2}$
+        $(x_0, f_0)\gets (x_0, \lambda f_0)$, where $\lambda = \frac{f_1}{f_1 + f_2}$
         
         $(x_1, f_1)\gets (x_2, f_2)$ 
         
@@ -345,23 +436,42 @@ Let us finish this section with a brief discussion on the improved Pegasus metho
 \end{algorithm}
 
 \begin{theorem}
+\label{THM: 0-IM-PE-ME}
 The improved Pegasus method has an order of convergence at least $\sqrt[3]{5}$.
 \end{theorem}
 \begin{proof}
 In the same setting as the previous theorem, we will find the first iteration is the same as the Pegasus method (false position) that
 $$\epsilon_{i+1}\simeq C \epsilon_i \epsilon_{i-1} + D \epsilon_i \epsilon_{i-1}(\epsilon_{i} + \epsilon_{i-1}) < 0.$$
-For the second iteration, although $x_{i+1}$ and $x_{i}$ are on different sides, a false position step has been performed in the previous step, thus it will perform an adjustment step with $\lambda = \frac{f(x_{i}) - f(x_{i+1})}{f(x_{i})}$, then
+For the second iteration, although $x_{i+1}$ and $x_{i}$ are on different sides, a false position step has been performed in the previous step, thus it will perform an adjustment step\corr{. After the swap in Algorithm~\ref{ALG: IMPROVE_PEGASUS}, we have $(x_0, x_1) = (x_i, x_{i-1})$, so the retained value $f(x_i)$ is multiplied by} $\lambda = \corr{\frac{f(x_{i-1})}{f(x_{i-1}) + f(x_{i+1})}}$, then
 $$\epsilon_{i+2} \simeq -D \epsilon_{i+1}\epsilon_{i}\epsilon_{i-1},$$
-note the leading term is different from the Pegasus method. There are two options.
+note the leading term is different from the Pegasus method. \begin{corrblock}
+Indeed, we apply~\eqref{EQ: 0-IL-LAM} with $c = x_{i+1}$, $b = x_i$ and $u/v\to 0$, then $\epsilon_{i+2}\approx -(\rho - \lambda)\epsilon_{i+1}$, where
+\begin{equation*}
+    \rho = 1 + C(\epsilon_{i+1} - \epsilon_i) + \cO(\epsilon_i^2).
+\end{equation*}
+Since
+\begin{equation*}
+    \frac{f(x_{i+1})}{f(x_{i-1})} = C\epsilon_i + (D - C^2)\epsilon_i\epsilon_{i-1} + \cO(\epsilon_i^2 + |\epsilon_i|\epsilon_{i-1}^2),
+\end{equation*}
+we obtain
+\begin{equation*}
+    \lambda = 1 - C\epsilon_i - (D - C^2)\epsilon_i\epsilon_{i-1} + \cO(\epsilon_i^2 + |\epsilon_i|\epsilon_{i-1}^2).
+\end{equation*}
+Together with $C\epsilon_{i+1}\simeq C^2\epsilon_i\epsilon_{i-1}$, this gives
+\begin{equation*}
+    \rho - \lambda\simeq C\epsilon_{i+1} + (D - C^2)\epsilon_i\epsilon_{i-1} \simeq D\epsilon_i\epsilon_{i-1}.
+\end{equation*}
+\end{corrblock}%
+There are two options.
 \begin{itemize}
     \item If $D < 0$, then $\epsilon_{i+2} > 0$ which completes a cycle with two iterations, which is very compact. In this case, we find
     $$\epsilon_{i+4} \simeq C^{2}  \epsilon_{i+2}^3,$$
-    which implies an order of convergence at $\sqrt{3}$.
+    which implies an order of convergence of $\sqrt{3}$.
     \item If $D > 0$, then it will perform another adjustment step,
-    $$\epsilon_{i+3} =  \frac{\epsilon_{i+2}\lambda f(x_i) - \epsilon_i f(x_{i+2})}{\lambda f(x_{i}) - f(x_{i+2})},\quad \lambda = \frac{f(x_{i+1})-f(x_{i+2})}{f(x_{i+1})}\frac{f(x_{i})-f(x_{i+1}) }{ f(x_{i})}$$
+    $$\begin{aligned}\epsilon_{i+3} &=  \frac{\epsilon_{i+2}\lambda f(x_i) - \epsilon_i f(x_{i+2})}{\lambda f(x_{i}) - f(x_{i+2})},\\ \lambda &= \corr{\frac{f(x_{i+1})}{f(x_{i+1}) + f(x_{i+2})}\frac{f(x_{i-1})}{f(x_{i-1}) + f(x_{i+1})}},\end{aligned}$$
     which will make $\epsilon_{i+3} \simeq -C^3 D \epsilon_{i-1}^3 \epsilon_i^3 > 0$, which completes a cycle with three iterations. In this case, we find
     $$\epsilon_{i+6} \simeq D^{2}  \epsilon_{i+3}^5,$$
-    which implies an order of convergence at $\sqrt[3]{5}$. 
+    which implies an order of convergence of $\sqrt[3]{5}$. 
 \end{itemize}
 \end{proof}
 
@@ -369,24 +479,24 @@ note the leading term is different from the Pegasus method. There are two option
 \label{Sec: 0-IT-ME}
 In theory, the bracket methods are also iterative. However, one important phenomenon of bracket methods is that the current iteration may not be generated by the latest iterations. For instance, the false position method will have a stalled endpoint once the iterations are near the root. In the following, we will introduce some iterative methods, which generate new iterations based on the latest iterations.
 
-\subsection{Newton-Raphson Method}
-Let $f\in C^2$, if the current iteration $x_{n}$ is close to a root, then the Newton-Raphson method computes the next iteration $x_{n+1}$ by
+\subsection{Newton--Raphson Method}
+Let $f\in C^2$, if the current iteration $x_{n}$ is close to a root, then the Newton--Raphson method computes the next iteration $x_{n+1}$ by
 
 $$
 x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)}.
 $$
 
-Geometrically, $x_{n+1}$ is the $x$-intercept of the tangent line of $f$ at $(x_n, f(x_n))$, see Fig~\ref{FIG: 0-RO-FI-NE-ME}. Asymptotically, the Newton-Raphson method has a quadratic convergence rate if the root is simple.
+Geometrically, $x_{n+1}$ is the $x$-intercept of the tangent line of $f$ at $(x_n, f(x_n))$, see Figure~\ref{FIG: 0-RO-FI-NE-ME}. Asymptotically, the Newton--Raphson method has a quadratic convergence rate if the root is simple.
 
 \begin{figure}[!htb]
     \centering
     \includegraphics[scale=0.6]{Figures/root_finding_img_2.png}
-    \caption{Newton-Raphson method}
+    \caption{Newton--Raphson method}
     \label{FIG: 0-RO-FI-NE-ME}
 \end{figure}
 
 \begin{theorem}
-Suppose $f\in C^2$ and the root is simple, then the order of convergence for the Newton-Raphson method is 2.
+Suppose $f\in C^2$ and the root is simple, then the order of convergence for the Newton--Raphson method is 2.
 \end{theorem}
 \begin{proof}
 The Taylor expansion of $f$ at $x_n$ is
@@ -395,9 +505,9 @@ where $\zeta\in (x, x_n)$. The root is $x^{\ast}$, then $f(x^{\ast}) = 0$, thus
 $$0 = f(x_n) + f'(x_n)(x^{\ast} - x_n) + \frac{f''(\zeta)}{2}(x^{\ast} - x_n)^2.$$
 Therefore,
 $$
--\frac{f''(\zeta)}{f'(x_n)} (x^{\ast} - x_n)^2= x^{\ast} - x_n + \frac{f(x_n)}{f'(x_n)} = x^{\ast} - x_{n+1}.
+-\frac{f''(\zeta)}{2f'(x_n)} (x^{\ast} - x_n)^2= x^{\ast} - x_n + \frac{f(x_n)}{f'(x_n)} = x^{\ast} - x_{n+1}.
 $$
-If we denote the error $\epsilon_{n} = x_n - x^{\ast}$, then $\epsilon_{n+1} = \frac{f''(\zeta)}{f'(x_n)} \epsilon_{n}^2$, which implies the order of convergence is 2.
+If we denote the error $\epsilon_{n} = x_n - x^{\ast}$, then $\epsilon_{n+1} = \frac{f''(\zeta)}{2f'(x_n)} \epsilon_{n}^2$, which implies the order of convergence is 2.
 \end{proof}
 \begin{remark}
     The analysis can only provide convergence for the initial guess close to the root. If the initial guess is far from the root, then the sequence may diverge.
@@ -420,19 +530,63 @@ It is easy to see the order of convergence $p$ solves the equation $p^2 - p - 1 
     The secant method can be generalized to higher dimensions, which is known as Broyden's method which iteratively updates both the point position and the approximated Jacobian. 
 \end{remark}
 \subsection{Brent Method}
+\label{SSec: 0-BR-ME}
 Brent's method belongs to the class of hybrid methods. It combines the bisection method, secant method, and inverse quadratic interpolation method. 
 
-The inverse quadratic interpolation can be viewed as a generalization of the secant method. Instead of using previous two iterations to generate the next, it uses the three points $(f_{n-2}, x_{n-2})$, $(f_{n-1}, x_{n-1})$, and $(f_{n}, x_{n})$ to find the next iteration at $(0, x_{n+1})$, its formula can be derived easily by 
+The inverse quadratic interpolation can be viewed as a generalization of the secant method. Instead of using the previous two iterations to generate the next, it uses the three points $(f_{n-2}, x_{n-2})$, $(f_{n-1}, x_{n-1})$, and $(f_{n}, x_{n})$ to find the next iteration at $(0, x_{n+1})$, its formula can be derived easily by 
 \begin{equation*}
-    x^{n+1} = \frac{f_n f_{n-1}\cdot x_{n-2}}{(f_n - f_{n-2})(f_{n-1} - f_{n-2})}  +  \frac{f_n f_{n-2}\cdot x_{n-1} }{(f_{n} - f_{n-1})(f_{n-2} - f_{n-1})} +  \frac{f_{n-1} f_{n-2}\cdot  x_{n}}{(f_{n-1} - f_{n})(f_{n-2} - f_{n})}.
+    \begin{aligned}x_{n+1} &= \frac{f_n f_{n-1}\cdot x_{n-2}}{(f_n - f_{n-2})(f_{n-1} - f_{n-2})}  +  \frac{f_n f_{n-2}\cdot x_{n-1} }{(f_{n} - f_{n-1})(f_{n-2} - f_{n-1})} \\&\quad +  \frac{f_{n-1} f_{n-2}\cdot  x_{n}}{(f_{n-1} - f_{n})(f_{n-2} - f_{n})}.\end{aligned}
 \end{equation*}
-The error $\eps_{n+1}$ can be found by 
+The error $\corr{\epsilon}_{n+1}$ can be found by 
 \begin{equation*}
-    \eps_{n+1} = \frac{f_n f_{n-1} \cdot \eps_{n-2} }{(f_n - f_{n-2})(f_{n-1} - f_{n-2})}  +  \frac{f_n f_{n-2}\cdot \eps_{n-1}  }{(f_{n} - f_{n-1})(f_{n-2} - f_{n-1})} +  \frac{f_{n-1} f_{n-2}\cdot  \eps_{n}}{(f_{n-1} - f_{n})(f_{n-2} - f_{n})}.
+    \begin{aligned}\corr{\epsilon}_{n+1} &= \frac{f_n f_{n-1} \cdot \corr{\epsilon}_{n-2} }{(f_n - f_{n-2})(f_{n-1} - f_{n-2})}  +  \frac{f_n f_{n-2}\cdot \corr{\epsilon}_{n-1}  }{(f_{n} - f_{n-1})(f_{n-2} - f_{n-1})} \\&\quad +  \frac{f_{n-1} f_{n-2}\cdot  \corr{\epsilon}_{n}}{(f_{n-1} - f_{n})(f_{n-2} - f_{n})}.\end{aligned}
 \end{equation*}
 With the asymptotic expansion $f_n = f'(x^{\ast}) \eps_n + \frac{1}{2} f''(x^{\ast}) \eps_n^2 + \frac{1}{6} f'''(x^{\ast})\eps_n^3 + o(\eps_n^3)$, we can find the leading term is 
-$$\eps_{n+1} \approx \left[2 \left(\frac{f''(x^{\ast})}{2f'(x^{\ast})} \right)^2 - \frac{f'''(x^{\ast})}{6f'(x^{\ast})} \right]\eps_{n}\eps_{n-1}\eps_{n-2}.$$
-Therefore, the order of convergence $p$ solves $p^3 - p^2 - p - 1 = 0$ which implies $p = \frac{1}{3} + \frac{1}{3}\left(c + \frac{4}{c}\right)\approx 1.83929$, where $c = \sqrt[3]{\frac{38 - \sqrt{1188}}{2}}$. Although the order is greater than secant methods and many other methods, it also has several defects. For instance, if the values $f_n\approx f_{n-1}$ or $f_n\approx f_{n-2}$, the interpolation will be numerically unstable. In such cases, we need to roll back to less effective methods such as the secant method.  
+$$\corr{\epsilon}_{n+1} \approx \left[2 \left(\frac{f''(x^{\ast})}{2f'(x^{\ast})} \right)^2 - \frac{f'''(x^{\ast})}{6f'(x^{\ast})} \right]\corr{\epsilon}_{n}\corr{\epsilon}_{n-1}\corr{\epsilon}_{n-2}.$$
+Therefore, the order of convergence $p$ solves $p^3 - p^2 - p - 1 = 0$ which implies $p = \frac{1}{3} + \frac{1}{3}\left(c + \frac{4}{c}\right)\approx 1.83929$, where $c = \sqrt[3]{\frac{38 - \sqrt{1188}}{2}}$. Although the order is greater than secant methods and many other methods, it also has several defects. For instance, if the values $f_n\approx f_{n-1}$ or $f_n\approx f_{n-2}$, the interpolation will be numerically unstable. In such cases, we need to fall back to less effective methods such as the secant method.
+
+\begin{corrblock}
+A hybrid method combines such fast but unsafe steps with bisection steps, so that a bracket of a root is kept in every iteration.
+
+Let $\delta > 0$ be a tolerance. In floating point arithmetic, $\delta$ must not be smaller than a few units of the spacing of $\mathbb{F}$ near the root. For example, we can take $\delta = 4\mathrm{u}|b_k| + \mathrm{tol}$ in the notation below, where $\mathrm{u}$ is the rounding unit in Theorem~\ref{Thm: 1-Mac-pre}.
+
+Dekker's method was proposed by~\cite{dekker1969finding}. It keeps three points: the current iterate $b_k$, the previous iterate $b_{k-1}$ (with $b_{-1} = a_0$ at the start), and a \emph{contrapoint} $a_k$ such that $f(a_k)f(b_k) < 0$. The two points $a_k$ and $b_k$ are swapped whenever $|f(a_k)| < |f(b_k)|$, so that $b_k$ is the better approximation.
+
+In each iteration, we compute the midpoint $m_k = \frac{a_k + b_k}{2}$ and the secant point
+\begin{equation*}
+    s_k = b_k - f(b_k)\frac{b_k - b_{k-1}}{f(b_k) - f(b_{k-1})},
+\end{equation*}
+then we set $b_{k+1} = s_k$ if $s_k$ lies between $b_k$ and $m_k$, otherwise $b_{k+1} = m_k$ (also if $f(b_k) = f(b_{k-1})$). A step shorter than $\delta$ is replaced by a step of length $\delta$ toward $a_k$. The new contrapoint is
+\begin{equation*}
+    a_{k+1} = \begin{cases}
+        a_k & \text{if } f(a_k)f(b_{k+1}) < 0,\\
+        b_k & \text{otherwise}.
+    \end{cases}
+\end{equation*}
+The iteration stops when $|m_k - b_k|\le\delta$ or $f(b_k) = 0$.
+
+Since $a_k$ and $b_k$ bracket a root at every step, Dekker's method cannot fail, and near a simple root it essentially becomes the secant method. However, an accepted secant step may be very short, then the bracket shrinks very slowly. In the worst case, Dekker's method needs of the order of $(b-a)/\delta$ function evaluations, which is far more than bisection.
+
+Brent's method~\cite[Chapter~4]{brent1973algorithms} improves Dekker's method. It keeps the same points, but chooses the new iterate differently.
+\begin{enumerate}
+    \item \emph{Candidate.} If $f(a_k)$, $f(b_k)$ and $f(b_{k-1})$ are distinct, the candidate $s_k$ is the inverse quadratic interpolation point through $a_k$, $b_k$, $b_{k-1}$ given above. Otherwise, $s_k$ is the secant point.
+    \item \emph{Acceptance tests.} The candidate is accepted only if
+    \begin{enumerate}
+        \item[(i)] $s_k$ lies strictly between $\frac{3a_k + b_k}{4}$ and $b_k$, and
+        \item[(ii)] $|s_k - b_k| < \frac{1}{2}|e|$, where $e$ is the step before the last one. After a bisection step, and when the contrapoint has just been changed to $a_k = b_{k-1}$, $e$ is the last step instead.
+    \end{enumerate}
+    Otherwise, the bisection point $m_k$ is taken. We also take $m_k$ without computing a candidate if $|e| < \delta$, or if the last step did not reduce $|f|$, that is, $|f(b_{k-1})|\le|f(b_k)|$.
+\end{enumerate}
+The update of the contrapoint, the minimal step length $\delta$ and the stopping test are the same as in Dekker's method. Test (i) keeps the new point well inside the bracket.
+
+Test (ii) forces the interpolation steps to shrink at least by the factor $2$ in every two iterations. Therefore a run of consecutive interpolation steps ends with a bisection step after at most about $2\log_2(L/\delta)$ iterations, where $L$ is the current length of the bracket. Every bisection step at least halves $L$, so at most
+\begin{equation*}
+    K = \left\lceil\log_2\frac{b-a}{\delta}\right\rceil
+\end{equation*}
+bisection steps occur. Summing these run lengths, we obtain Brent's bound of about $K^2$ function evaluations, compared with $K$ for bisection alone.
+
+On the other hand, near a simple root of a smooth function, the tests are eventually passed in practice, and Brent's method converges superlinearly like the secant method and inverse quadratic interpolation. Brent's algorithm (often called \texttt{zeroin}) is the basis of \texttt{fzero} in \texttt{MATLAB} and \texttt{brentq} in \texttt{SciPy}.
+\end{corrblock}
 
 \section{Exercises}
 \subsection{Theoretical Part}
@@ -440,10 +594,11 @@ Therefore, the order of convergence $p$ solves $p^3 - p^2 - p - 1 = 0$ which imp
 Briefly explain why the formula $x_2 = x_0 - f_0 \frac{x_1 - x_0}{f_1 - f_0}$ in bracket methods will not suffer from catastrophic cancellation when $x_1 - x_0$ is small.
 \end{problem}
 \begin{problem}
-The only difference between the improved Pegasus method and the usual Pegasus method is at the 3rd step in the while loop, which eliminates consecutive false position steps. This change is straightforward, but it leads to an improvement in the order of convergence. Explain why the Illinois method $\lambda = \frac{1}{2}$ cannot be faster by the same technique.
+The only difference between the improved Pegasus method and the usual Pegasus method is \corr{the swap step (in cyan) in the while loop of Algorithm~\ref{ALG: IMPROVE_PEGASUS}}, which eliminates consecutive false position steps. This change is straightforward, but it leads to an improvement in the order of convergence. Explain why the Illinois method $\lambda = \frac{1}{2}$ cannot be faster by the same technique.
 \end{problem}
 \begin{problem}
-Suppose $f\in C^2$ and the root $x^{\ast}$ has a multiplicity of $m>1$, then the order of convergence for the Newton-Raphson method is $1$. The modified Newton-Raphson method
+\label{Prb: 0-Mul-Roo}
+Suppose $f\in C^{m+1}$ and the root $x^{\ast}$ has a multiplicity of $m>1$\corr{. Show that} the order of convergence for the Newton--Raphson method is $1$\corr{, and that} the modified Newton--Raphson method
 $$
 x_{n+1} = x_n - m\frac{f(x_n)}{f'(x_n)}
 $$
@@ -451,6 +606,14 @@ has an order of convergence $2$.
 \end{problem}
 
 \subsection{Computational Part}
-The sample codes and test cases are available on GitHub. 
+\samplecodes
+\begin{corrblock}
+\begin{problem}
+    Implement the Illinois method (Algorithm~\ref{ALG: ILLINOIS}) and the improved Pegasus method (Algorithm~\ref{ALG: IMPROVE_PEGASUS}), and compare the numbers of function evaluations with the bisection method.
+\end{problem}
+\begin{problem}
+    Implement Brent's method of Section~\ref{SSec: 0-BR-ME}.
+\end{problem}
+\end{corrblock}
 \bibliographystyle{apalike}
 \bibliography{chap1}

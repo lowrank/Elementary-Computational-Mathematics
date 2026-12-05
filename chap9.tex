@@ -1,5 +1,2037 @@
 \chapter{Tensor Computation}
 \label{Ch: 9-Ten-Com}
+\begin{corrblock}
+A tensor of order $d$ is an array of numbers with $d$ indices,
+\begin{equation*}
+    \cX = \left(x_{i_1i_2\dots i_d}\right)\in\bbR^{n_1\times n_2\times\cdots\times n_d},\qquad 1\le i_k\le n_k.
+\end{equation*}
+Vectors are tensors of order one and matrices are tensors of order two. Tensors of higher order enter computations in two ways.
+
+First, a tensor stores the values of a function of several variables on a grid. Let $f$ be a function on $[0, 1]^d$, and let $t_1,\dots,t_n$ be nodes in $[0, 1]$. The values
+\begin{equation*}
+    x_{i_1\dots i_d} = f(t_{i_1},\dots,t_{i_d})
+\end{equation*}
+form a tensor of order $d$ with $n^d$ entries, and a product of the one-dimensional quadrature rules of Chapter~\ref{Ch: 3-Dif-Qua} needs all of them.
+
+Second, a tensor defines the multilinear form
+\begin{equation*}
+    \cX\left(u^{(1)},\dots,u^{(d)}\right) = \sum_{i_1,\dots,i_d}x_{i_1\dots i_d}\,u^{(1)}_{i_1}\cdots u^{(d)}_{i_d},\qquad u^{(k)}\in\bbR^{n_k}.
+\end{equation*}
+For $d = 2$, this is the bilinear form $u^{\top}Xv$ of a matrix. The product of two matrices is a bilinear map as well, and its coefficients form a tensor of order three.
+
+The number of entries $n^d$ grows exponentially with the order, which is the \emph{curse of dimensionality}. For moderate $d$, we cannot even store the tensor, let alone compute with it. The remedy is to represent a tensor by a few small tensors, and the simplest representation is a sum of $R$ products,
+\begin{equation*}
+    x_{i_1\dots i_d} = \sum_{r=1}^Ra^{(1)}_{i_1r}a^{(2)}_{i_2r}\cdots a^{(d)}_{i_dr},
+\end{equation*}
+which needs $dnR$ numbers instead of $n^d$. Other formats connect the small tensors in a chain or in a tree. In general, a format is a network of small tensors whose entries are multiplied and summed over the shared indices, and it is useful if the tensors of interest need only few numbers in it and if we can compute in the format.
+
+This chapter addresses two questions.
+\begin{enumerate}
+    \item How do we compress a given tensor into a format, and how do we compute with tensors in a format without forming the full array?
+    \item What is the intrinsic cost of a computation? The number of multiplications needed for a bilinear map is the rank of its tensor, and for matrix multiplication, this rank determines the exponent $\omega$ in the cost $\cO(n^{\omega})$.
+\end{enumerate}
+The four sections of this chapter treat them as follows.
+\begin{enumerate}
+    \item We define the basic operations and the ranks of a tensor, and we compute the canonical polyadic and the Tucker decompositions together with their randomized versions.
+    \item We introduce tensor trains, in which sums, products and quadrature cost only linearly in $d$. The quantized format compresses the samples of a smooth function on a fine grid. We also consider general tensor networks.
+    \item We view a fast matrix multiplication algorithm as a decomposition of a tensor, we prove Strassen's bound, and we present the 2026 preprints which show that $\omega = 9/4$.
+    \item We discuss the asymptotic spectrum of tensors, which describes when many copies of one tensor can be converted into many copies of another.
+\end{enumerate}
+\end{corrblock}
 
 \section{Tensor Decomposition}
 \label{Sec: 9-Ten-Dec}
+\begin{corrblock}
+In this section, we fix the notation, define the ranks of a tensor and compute two decompositions. The canonical polyadic decomposition writes a tensor as a short sum of rank-one tensors, while the Tucker decomposition multiplies a small core tensor by a matrix in each mode. Both reduce to the SVD for matrices, but they behave very differently for tensors of order three and higher.
+\end{corrblock}
+\subsection{\texorpdfstring{\corr{Tensors and Ranks}}{Tensors and Ranks}}
+\label{SSec: 9-Ten-Ran}
+\begin{corrblock}
+Let $\cX\in\bbR^{n_1\times\cdots\times n_d}$. We call the index $i_k$ the mode $k$ and denote the number of entries by
+\begin{equation*}
+    N = n_1n_2\cdots n_d.
+\end{equation*}
+The inner product and the Frobenius norm are
+\begin{equation*}
+    \langle\cX, \cY\rangle = \sum_{i_1,\dots,i_d}x_{i_1\dots i_d}\,y_{i_1\dots i_d},\qquad\|\cX\|_F = \langle\cX, \cX\rangle^{1/2}.
+\end{equation*}
+If we fix all indices but $i_k$, we obtain a vector, which is called a mode-$k$ \emph{fiber}. Most computations with tensors reduce to matrix computations, and the first step is to arrange the fibers as the columns of a matrix.
+\begin{definition}[unfolding]
+    The mode-$k$ unfolding of $\cX$ is the matrix $X_{(k)}\in\bbR^{n_k\times(N/n_k)}$ with the entries
+    \begin{equation}
+        \left(X_{(k)}\right)_{i_kj} = x_{i_1\dots i_d},\qquad j = 1 + \sum_{l\neq k}(i_l - 1)\prod_{m < l,\, m\neq k}n_m.
+    \end{equation}
+\end{definition}
+The columns of $X_{(k)}$ are the mode-$k$ fibers, and among the remaining indices, the first one runs fastest. The unfolding only rearranges the entries, which means $\|X_{(k)}\|_F = \|\cX\|_F$. For a matrix, the mode-1 unfolding is the matrix itself and the mode-2 unfolding is its transpose.
+\begin{definition}[mode product]
+    Let $A\in\bbR^{m\times n_k}$. The mode-$k$ product $\cY = \cX\times_kA$ multiplies every mode-$k$ fiber by $A$,
+    \begin{equation}
+        y_{i_1\dots i_{k-1}\,j\,i_{k+1}\dots i_d} = \sum_{i_k=1}^{n_k}a_{ji_k}\,x_{i_1\dots i_d},\qquad Y_{(k)} = AX_{(k)}.
+    \end{equation}
+\end{definition}
+The mode product costs $2mN$ flops. Products in different modes commute and products in the same mode compose,
+\begin{equation*}
+    \cX\times_kA\times_lB = \cX\times_lB\times_kA\quad(k\neq l),\qquad\cX\times_kA\times_kC = \cX\times_k(CA),
+\end{equation*}
+and for a symmetric matrix $S$, it is easy to see from the unfoldings that
+\begin{equation*}
+    \langle\cX\times_kS, \cY\rangle = \langle\cX, \cY\times_kS\rangle.
+\end{equation*}
+
+The mode product is a special case of a contraction. Let $\cY\in\bbR^{m_1\times\cdots\times m_e}$ with $m_l = n_k$. The contraction of the two tensors along the modes $k$ and $l$ is the tensor of order $d + e - 2$ with the entries
+\begin{equation*}
+    \sum_{i=1}^{n_k}x_{i_1\dots i_{k-1}\,i\,i_{k+1}\dots i_d}\,y_{j_1\dots j_{l-1}\,i\,j_{l+1}\dots j_e}.
+\end{equation*}
+With $M = m_1\cdots m_e$, the contraction costs $2NM/n_k$ flops. The inner product $\langle\cX, \cY\rangle$ contracts all modes at once.
+
+The outer product of the vectors $a^{(k)}\in\bbR^{n_k}$ is the tensor
+\begin{equation*}
+    \left(a^{(1)}\circ a^{(2)}\circ\cdots\circ a^{(d)}\right)_{i_1\dots i_d} = a^{(1)}_{i_1}a^{(2)}_{i_2}\cdots a^{(d)}_{i_d},
+\end{equation*}
+and a nonzero tensor of this form is called a \emph{rank-one tensor}. For $d = 2$, we have $a\circ b = ab^{\top}$.
+
+We use the Kronecker product $A\otimes B = (a_{ij}B)$ of Section~\ref{SSec: 8-Spa} and its mixed product rule
+\begin{equation*}
+    (A\otimes B)(C\otimes D) = AC\otimes BD.
+\end{equation*}
+The Khatri--Rao product of two matrices with the same number of columns is the columnwise Kronecker product
+\begin{equation*}
+    A\odot B = \left(a_1\otimes b_1,\dots,a_R\otimes b_R\right)\in\bbR^{mn\times R},\qquad A\in\bbR^{m\times R},\quad B\in\bbR^{n\times R}.
+\end{equation*}
+Since the symbol $\circ$ denotes the outer product in this chapter, we write the Hadamard product as
+\begin{equation*}
+    A\ast B = (a_{ij}b_{ij}).
+\end{equation*}
+
+In the Kronecker product $u\otimes v$ of two vectors, the index of $v$ runs fastest, and the same holds for the columns of an unfolding. Therefore a rank-one tensor has the unfolding
+\begin{equation*}
+    \left(a^{(1)}\circ\cdots\circ a^{(d)}\right)_{(k)} = a^{(k)}\left(a^{(d)}\otimes\cdots\otimes a^{(k+1)}\otimes a^{(k-1)}\otimes\cdots\otimes a^{(1)}\right)^{\top}.
+\end{equation*}
+For the factor matrices $A^{(k)} = (a^{(k)}_1,\dots,a^{(k)}_R)\in\bbR^{n_k\times R}$, we write
+\begin{equation*}
+    [\![A^{(1)},\dots,A^{(d)}]\!] = \sum_{r=1}^Ra^{(1)}_r\circ\cdots\circ a^{(d)}_r,
+\end{equation*}
+and summing the unfoldings of the terms, we obtain
+\begin{equation}\label{EQ: 9-CP-Unf}
+    [\![A^{(1)},\dots,A^{(d)}]\!]_{(k)} = A^{(k)}Z_k^{\top},\qquad Z_k = A^{(d)}\odot\cdots\odot A^{(k+1)}\odot A^{(k-1)}\odot\cdots\odot A^{(1)},
+\end{equation}
+where the matrix $Z_k$ has $N/n_k$ rows.
+
+\begin{definition}[rank]
+    The rank of $\cX$ is the smallest number of rank-one tensors whose sum is $\cX$. We denote it by $R(\cX)$. The multilinear rank of $\cX$ is the tuple
+    \begin{equation*}
+        \left(\mathrm{rank}\,X_{(1)},\dots,\mathrm{rank}\,X_{(d)}\right).
+    \end{equation*}
+\end{definition}
+A decomposition into the smallest number of rank-one tensors is called a \emph{canonical polyadic} (CP) \emph{decomposition}. In the unfolding of such a decomposition, every column of $X_{(k)}$ lies in the range of $A^{(k)}$, which gives the lower bound in
+\begin{equation*}
+    \mathrm{rank}\,X_{(k)}\le R(\cX)\le\frac{N}{n_k},\qquad k = 1,\dots,d.
+\end{equation*}
+For the upper bound, we write $\cX$ as the sum of its mode-$k$ fibers, each multiplied by unit vectors in the other modes. For a matrix, all these ranks coincide with the usual rank. For $d\ge 3$, however, the rank can be larger than every $n_k$, and the rank of a typical tensor is in fact much larger (Problem~\ref{Prb: 9-Gen-Ran}).
+
+The rank depends on the field. If we allow complex vectors in the rank-one terms of a real tensor, the rank can only decrease, and the next example shows that it can decrease strictly. In computations with real data, we use the real rank.
+\begin{example}[real and complex rank]\label{Ex: 9-Rea-Com}
+    Let $e_1, e_2$ be the unit vectors in $\bbR^2$. We consider the tensor $\cX\in\bbR^{2\times 2\times 2}$ with the slices
+    \begin{equation*}
+        \cX(:, :, 1) = I = \begin{pmatrix}1 & 0\\ 0 & 1\end{pmatrix},\qquad\cX(:, :, 2) = J = \begin{pmatrix}0 & -1\\ 1 & 0\end{pmatrix}.
+    \end{equation*}
+    Let $u = e_1 - \mathrm{i}e_2$ with the imaginary unit $\mathrm{i}$, then a direct computation gives the complex decomposition
+    \begin{equation*}
+        \cX = \frac{1}{2}\left(u\circ\bar{u}\circ\bar{u} + \bar{u}\circ u\circ u\right).
+    \end{equation*}
+    Over the real numbers, we have the decomposition
+    \begin{equation*}
+        \cX = (e_1 + e_2)\circ(e_1 + e_2)\circ e_1 - e_1\circ e_2\circ(e_1 + e_2) + e_2\circ e_1\circ(e_2 - e_1),
+    \end{equation*}
+    and we show that no real decomposition with two terms exists. Suppose that $\cX = [\![A, B, C]\!]$ with $A, B, C\in\bbR^{2\times 2}$. From the definition, the slices are
+    \begin{equation*}
+        \cX(:, :, k) = \sum_{r=1}^2c_{kr}\,a_rb_r^{\top} = AD_kB^{\top},\qquad D_k = \diag(c_{k1}, c_{k2}).
+    \end{equation*}
+    Since the first slice is the identity, the matrices $A$, $B$ and $D_1$ are nonsingular. Therefore the matrix
+    \begin{equation*}
+        J = \cX(:, :, 2)\,\cX(:, :, 1)^{-1} = AD_2D_1^{-1}A^{-1}
+    \end{equation*}
+    has the real eigenvalues $c_{2r}/c_{1r}$. However, the eigenvalues of $J$ are $\pm\mathrm{i}$. Since $X_{(1)}$ has rank two, $\cX$ is not a rank-one tensor either. Therefore the real rank of $\cX$ is three, while its complex rank is two.
+\end{example}
+
+For matrices, a limit of matrices of rank at most $r$ has rank at most $r$, since all minors of order $r + 1$ vanish and depend continuously on the matrix. For tensors, this is false.
+\begin{definition}[border rank]
+    The border rank of $\cX$ is the smallest number $r$ such that $\cX$ is a limit of tensors of rank at most $r$. We denote it by $\underline{R}(\cX)$.
+\end{definition}
+Clearly $\underline{R}(\cX)\le R(\cX)$, and since the bound on the unfoldings passes to the limit, we obtain
+\begin{equation*}
+    \mathrm{rank}\,X_{(k)}\le\underline{R}(\cX)\le R(\cX).
+\end{equation*}
+\begin{theorem}\label{Thm: 9-W-Bor}
+    The tensor
+    \begin{equation}
+        \cW = e_1\circ e_1\circ e_2 + e_1\circ e_2\circ e_1 + e_2\circ e_1\circ e_1\in\bbR^{2\times 2\times 2}
+    \end{equation}
+    has the rank $R(\cW) = 3$ and the border rank $\underline{R}(\cW) = 2$, over the real and over the complex numbers.
+\end{theorem}
+\begin{proof}
+    Let $t\neq 0$. We expand the outer product of three copies of $e_1 + te_2$ and obtain
+    \begin{equation*}
+        \frac{1}{t}\left((e_1 + te_2)\circ(e_1 + te_2)\circ(e_1 + te_2) - e_1\circ e_1\circ e_1\right) = \cW + t\,\cV + t^2\,e_2\circ e_2\circ e_2,
+    \end{equation*}
+    where
+    \begin{equation*}
+        \cV = e_1\circ e_2\circ e_2 + e_2\circ e_1\circ e_2 + e_2\circ e_2\circ e_1.
+    \end{equation*}
+    The left-hand side has rank at most two and converges to $\cW$ as $t\to 0$, which means $\underline{R}(\cW)\le 2$. The unfolding $W_{(1)}$ has rank two, which gives $\underline{R}(\cW)\ge 2$.
+
+    By its definition, $\cW$ has rank at most three. Suppose that $\cW = [\![A, B, C]\!]$ with $A, B, C\in\bbC^{2\times 2}$, then the slices are $AD_kB^{\top}$ as in Example~\ref{Ex: 9-Rea-Com}. The slices of $\cW$ are
+    \begin{equation*}
+        \cW(:, :, 1) = \begin{pmatrix}0 & 1\\ 1 & 0\end{pmatrix},\qquad\cW(:, :, 2) = \begin{pmatrix}1 & 0\\ 0 & 0\end{pmatrix},
+    \end{equation*}
+    and since the first slice is nonsingular, so are $A$, $B$ and $D_1$. We obtain
+    \begin{equation*}
+        \cW(:, :, 2)\,\cW(:, :, 1)^{-1} = \begin{pmatrix}0 & 1\\ 0 & 0\end{pmatrix} = AD_2D_1^{-1}A^{-1},
+    \end{equation*}
+    where the left-hand side is a nonzero nilpotent matrix, which is not diagonalizable. This is a contradiction.
+\end{proof}
+The proof shows what goes wrong in a computation. Two rank-one terms of size $1/t$ almost cancel, and their difference approximates $\cW$ with the error
+\begin{equation*}
+    \|t\,\cV + t^2\,e_2\circ e_2\circ e_2\|_F = \cO(t).
+\end{equation*}
+Therefore
+\begin{equation*}
+    \inf\left\{\|\cW - \cY\|_F : R(\cY)\le 2\right\} = 0,
+\end{equation*}
+and the infimum is not attained, which means that a best approximation of rank two does not exist. Moreover, the larger of the norms of the two rank-one terms tends to infinity along every minimizing sequence. Otherwise, a subsequence has bounded terms, and we write each term as $\lambda\,u\circ v\circ w$ with unit vectors $u, v, w$. A further subsequence of the terms converges, and the limit $\cW$ would have rank at most two.
+\begin{remark}[ill-posedness]
+    This failure is not an exception. In fact,~\cite{9desilva2008tensor} proved that no tensor of rank three in $\bbR^{2\times 2\times 2}$ has a best approximation of rank two, which applies to $\cW$ and to the tensor with the slices $I$ and $J$. For all $n_1, n_2, n_3\ge 2$, they also showed that the tensors in $\bbR^{n_1\times n_2\times n_3}$ without a best rank-two approximation form a set of positive volume. Therefore a random tensor has no best rank-two approximation with a positive probability.
+\end{remark}
+\begin{remark}[complexity]
+    The rank itself is also hard to compute. \cite{9hastad1990tensor} proved that computing the rank of a tensor of order three with rational entries is NP-hard, and \cite{9hillar2013most} observed that the proof applies over $\bbR$ and $\bbC$ as well. They also proved that computing a best rank-one approximation is NP-hard. Therefore we cannot expect an efficient algorithm that computes the rank or a best low-rank approximation of a general tensor, as the SVD does for matrices.
+\end{remark}
+In the rest of this section, we follow three ways around these difficulties. We fix the number of terms and minimize the error locally, we identify a class of tensors whose decomposition is unique and can be computed by linear algebra, and we approximate the multilinear rank instead, which is a well-posed problem that reduces to the SVDs of the unfoldings.
+\end{corrblock}
+\subsection{\texorpdfstring{\corr{CP Decomposition}}{CP Decomposition}}
+\label{SSec: 9-CP}
+\begin{corrblock}
+The decomposition into a sum of rank-one tensors was introduced by~\cite{9hitchcock1927expression}. Given a tensor $\cX$ and a number of terms $R$, we look for the factor matrices that solve
+\begin{equation*}
+    \min\left\{\left\|\cX - [\![A^{(1)},\dots,A^{(d)}]\!]\right\|_F : A^{(k)}\in\bbR^{n_k\times R},\ k = 1,\dots,d\right\}.
+\end{equation*}
+By Theorem~\ref{Thm: 9-W-Bor}, the minimum may not be attained. However, the objective is quadratic in each factor separately, since~\eqref{EQ: 9-CP-Unf} gives
+\begin{equation*}
+    \left\|\cX - [\![A^{(1)},\dots,A^{(d)}]\!]\right\|_F = \left\|X_{(k)} - A^{(k)}Z_k^{\top}\right\|_F.
+\end{equation*}
+If all other factors are fixed, this is a linear least squares problem for $A^{(k)}$, in which each row of $A^{(k)}$ solves a least squares problem with the matrix $Z_k$. If $Z_k$ has full column rank, the solution satisfies the normal equations
+\begin{equation}\label{EQ: 9-ALS-Nor}
+    A^{(k)}\left(Z_k^{\top}Z_k\right) = X_{(k)}Z_k.
+\end{equation}
+The \emph{alternating least squares} (ALS) method of~\cite{carroll1970analysis} solves for $A^{(1)},\dots,A^{(d)}$ in turn and repeats this sweep. The matrix $Z_k$ is far too large to form, but both sides of the normal equations can be computed from the factors directly.
+\begin{lemma}\label{Lem: 9-Gra-Had}
+    Let $B_j\in\bbR^{m_j\times R}$ for $j = 1,\dots,p$, and let $Z = B_p\odot\cdots\odot B_1$. Then
+    \begin{equation}
+        Z^{\top}Z = \left(B_p^{\top}B_p\right)\ast\cdots\ast\left(B_1^{\top}B_1\right).
+    \end{equation}
+    Moreover, let
+    \begin{equation*}
+        i = 1 + \sum_{j=1}^p(i_j - 1)m_1\cdots m_{j-1}.
+    \end{equation*}
+    Then the row $i$ of $Z$ is the Hadamard product of the rows $i_1,\dots,i_p$ of the factors.
+\end{lemma}
+\begin{proof}
+    For $p = 2$, the first statement is Example~\ref{Ex: 11-Kha-Rao}. Since the Khatri--Rao product is associative, we have $Z = B_p\odot(B_{p-1}\odot\cdots\odot B_1)$, and the first statement follows by induction on $p$. The second statement follows from
+    \begin{equation*}
+        (u\otimes v)_{(i-1)m + l} = u_iv_l,\qquad v\in\bbR^m.
+    \end{equation*}
+\end{proof}
+Therefore the matrix $Z_k^{\top}Z_k$ of~\eqref{EQ: 9-ALS-Nor} costs $\cO(R^2\sum_jn_j)$ flops. The right-hand side $X_{(k)}Z_k$ is called the \emph{matricized tensor times Khatri--Rao product} (MTTKRP), and by the second statement of the lemma, its entries are
+\begin{equation*}
+    \left(X_{(k)}Z_k\right)_{i_kr} = \sum_{i_l,\ l\neq k}x_{i_1\dots i_d}\prod_{l\neq k}a^{(l)}_{i_lr}.
+\end{equation*}
+For each column, this contracts $\cX$ with one vector in every other mode. If we contract one mode after the other, the MTTKRP costs $\cO(RN)$ flops without forming the Khatri--Rao product, and $\cO(R\,\mathrm{nnz}(\cX))$ flops for a sparse tensor. Algorithm~\ref{ALG: 9-CP-ALS} summarizes the method.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{CP-ALS}
+    \label{ALG: 9-CP-ALS}
+    \KwData{tensor $\cX$, number of terms $R$, initial factors $A^{(1)},\dots,A^{(d)}$}
+    \KwResult{factors with $\cX\approx[\![A^{(1)},\dots,A^{(d)}]\!]$}
+    \For{$t = 1, 2,\dots$ until the error stagnates}{
+        \For{$k = 1,\dots,d$}{
+            $H\gets$ the Hadamard product of the matrices $A^{(j)\top}A^{(j)}$ with $j\neq k$\\
+            $M\gets X_{(k)}Z_k$ by contractions\\
+            $A^{(k)}\gets MH^{-1}$ by the Cholesky decomposition of $H$
+        }
+    }
+\end{algorithm}
+
+If we keep the Gram matrices $A^{(j)\top}A^{(j)}$ and update one of them after each step, then one sweep costs
+\begin{equation*}
+    \cO\Big(dRN + R^2\sum_{k=1}^dn_k + dR^3\Big)
+\end{equation*}
+flops. For a dense tensor, the MTTKRP dominates, and one sweep costs about $d$ passes over the data. Each step solves its least squares problem exactly, therefore the error never increases. However, the error may stagnate for many sweeps, and the factors may grow without bound when no best approximation exists.
+\begin{remark}[normalization]
+    In practice, we normalize the columns of all factors but one after each step. By Example~\ref{Ex: 11-Kha-Rao} and induction, the condition number of $Z_k$ is then at most the condition number of the remaining factor.
+\end{remark}
+
+For a large sparse tensor, even one MTTKRP may be too expensive. Each step of ALS is a least squares problem with $N/n_k$ equations, and in Proposition~\ref{Prop: 8-Ske-Sol}, we compressed such problems by a random matrix $S$ with few rows. A Gaussian matrix $S$ needs all rows of $Z_k$, therefore we sample rows instead.
+\begin{definition}[leverage score]
+    Let $Z\in\bbR^{M\times R}$ have rank $R$, and let the columns of $Q$ be an orthonormal basis of its range. The leverage score of the row $i$ is
+    \begin{equation}
+        \ell_i(Z) = \|Q(i, :)\|_2^2 = Z(i, :)\left(Z^{\top}Z\right)^{-1}Z(i, :)^{\top}.
+    \end{equation}
+\end{definition}
+It is easy to see that the scores lie in $[0, 1]$ and sum to $R$. A large score means that the row matters for the range of $Z$.
+
+Let $p_1,\dots,p_M$ be probabilities. We draw $s$ indices independently from them and keep the corresponding equations, scaled by $(sp_i)^{-1/2}$. In matrix form, each row of $S$ is $e_i^{\top}/\sqrt{sp_i}$ for a sampled index $i$, and this scaling gives
+\begin{equation*}
+    \bbE\|Sv\|_2^2 = s\sum_{i=1}^Mp_i\frac{v_i^2}{sp_i} = \|v\|_2^2,\qquad v\in\bbR^M.
+\end{equation*}
+The best choice is $p_i = \ell_i(Z)/R$, but for $Z = Z_k$, we cannot afford all $N/n_k$ scores. The structure of $Z_k$ gives computable bounds.
+\begin{lemma}\label{Lem: 9-Lev}
+    Let the matrices $B_j$ and $Z$ be as in Lemma~\ref{Lem: 9-Gra-Had}, and let each $B_j$ have rank $R$. Let $z_i^{\top}$ be the row $i$ of $Z$. Then
+    \begin{equation}
+        \ell_i(Z) = z_i^{\top}\left(\left(B_p^{\top}B_p\right)\ast\cdots\ast\left(B_1^{\top}B_1\right)\right)^{-1}z_i\le\prod_{j=1}^p\ell_{i_j}(B_j).
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    The Gram matrices are positive definite, and so is their Hadamard product by Theorem~\ref{Thm: 11-Sch-Bou}. The identity then follows from the formula for $Z^{\top}Z$.
+
+    For the bound, let $B_j = Q_jT_j$ be the thin QR decompositions, where $T_j\in\bbR^{R\times R}$ is nonsingular. Each column of $Z$ is a column of $K = B_p\otimes\cdots\otimes B_1$, and by the mixed product rule,
+    \begin{equation*}
+        K = (Q_p\otimes\cdots\otimes Q_1)(T_p\otimes\cdots\otimes T_1),
+    \end{equation*}
+    where the first factor has orthonormal columns. Therefore the orthogonal projector onto the range of $K$ is
+    \begin{equation*}
+        P_K = \left(Q_pQ_p^{\top}\right)\otimes\cdots\otimes\left(Q_1Q_1^{\top}\right).
+    \end{equation*}
+    Let $P_Z$ be the orthogonal projector onto the range of $Z$, which is contained in the range of $K$. The difference $P_K - P_Z$ is the orthogonal projector onto the orthogonal complement of the first range in the second, and in particular $P_Z\preceq P_K$. We compare the diagonal entries at $i$ and obtain
+    \begin{equation*}
+        \ell_i(Z) = (P_Z)_{ii}\le(P_K)_{ii} = \prod_{j=1}^p\left(Q_jQ_j^{\top}\right)_{i_ji_j} = \prod_{j=1}^p\ell_{i_j}(B_j).
+    \end{equation*}
+\end{proof}
+The bound has two advantages. First, the scores of all factors together cost only $\cO(R^2\sum_jm_j)$ flops. Second, the probabilities
+\begin{equation*}
+    p_i = \prod_{j=1}^p\frac{\ell_{i_j}(B_j)}{R}
+\end{equation*}
+sum to one, and we sample from them by drawing each index $i_j$ independently with the probabilities $\ell_{i_j}(B_j)/R$, without forming a vector of length $M$. By the last lemma,
+\begin{equation*}
+    p_i\ge\frac{\ell_i(Z)}{R^p},
+\end{equation*}
+which means that we lose the factor $R^{p-1}$ against the best choice. \cite{larsen2022practical} applied this sampling to the steps of CP-ALS and proved the following bound.
+\begin{theorem}
+    Let the factors other than $A^{(k)}$ have rank $R$, and let $0 < \eps, \delta < 1$. We sample
+    \begin{equation*}
+        s = R^{d-1}\max\left(c_0\log\frac{R}{\delta}, \frac{1}{\eps\delta}\right)
+    \end{equation*}
+    rows of $Z_k$ with the probabilities above, where $c_0$ is an absolute constant. Let $\widetilde{A}$ minimize the sampled residual $\|S(Z_kA^{\top} - X_{(k)}^{\top})\|_F$. Then, with probability at least $1 - \delta$,
+    \begin{equation}
+        \left\|X_{(k)} - \widetilde{A}Z_k^{\top}\right\|_F^2\le(1 + \eps)\min_A\left\|X_{(k)} - AZ_k^{\top}\right\|_F^2.
+    \end{equation}
+\end{theorem}
+The number of samples does not depend on $N$. The sampled problem needs only $s$ fibers of $\cX$ and the same number of rows of $Z_k$, and each of these rows is a Hadamard product of rows of the factors. Therefore one step costs $\cO(sR(R + n_k + d))$ flops, plus the scores of the factors.
+
+The ALS method need not find a good decomposition. However, if the factors are in general position, the decomposition is unique and linear algebra alone computes it. We consider $d = 3$ and write $\cX = [\![A, B, C]\!]\in\bbR^{n_1\times n_2\times n_3}$. For $x\in\bbR^{n_3}$, we combine the slices with the weights $x_l$ and obtain
+\begin{equation*}
+    M_x = \sum_{l=1}^{n_3}x_l\,\cX(:, :, l) = AD_xB^{\top},\qquad D_x = \diag(C^{\top}x),
+\end{equation*}
+which is the mode-3 product with $x^{\top}$, written as a matrix. As in the computation of the real rank above, two such matrices give an eigenvalue problem, which leads to \emph{Jennrich's algorithm} (Algorithm~\ref{ALG: 9-Jen}).
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Jennrich's algorithm}
+    \label{ALG: 9-Jen}
+    \KwData{tensor $\cX\in\bbR^{n_1\times n_2\times n_3}$, number of terms $R$}
+    \KwResult{$A, B, C$ with $\cX = [\![A, B, C]\!]$}
+    Compute $U\in\bbR^{n_1\times R}$ and $V\in\bbR^{n_2\times R}$ with orthonormal columns that span the ranges of $X_{(1)}$ and $X_{(2)}$\\
+    Draw independent Gaussian vectors $x, y\in\bbR^{n_3}$\\
+    $\widetilde{M}_x\gets U^{\top}M_xV$, \quad$\widetilde{M}_y\gets U^{\top}M_yV$\\
+    Compute the eigenvectors $\tilde{a}_1,\dots,\tilde{a}_R$ of $\widetilde{M}_x\widetilde{M}_y^{-1}$, and let $\widetilde{A} = (\tilde{a}_1,\dots,\tilde{a}_R)$\\
+    $A\gets U\widetilde{A}$, \quad$B\gets V\big(\widetilde{A}^{-1}\widetilde{M}_y\big)^{\top}$\\
+    Solve the least squares problem $X_{(3)} = C(B\odot A)^{\top}$ for $C$
+\end{algorithm}
+
+\cite{leurgans1993decomposition} proved that such algorithms succeed under the following conditions.
+\begin{theorem}\label{Thm: 9-Jen}
+    Let $\cX = [\![A, B, C]\!]$ with $R$ terms. Suppose that $A$ and $B$ have full column rank, and that no two columns of $C$ are parallel. Then $R(\cX) = R$, and the CP decomposition of $\cX$ is unique up to the order and the scaling of the rank-one terms. With probability one, Algorithm~\ref{ALG: 9-Jen} computes it.
+\end{theorem}
+\begin{proof}
+    Since $B$ has full column rank and $C$ has no zero column, the matrix $C\odot B$ has full column rank by Example~\ref{Ex: 11-Kha-Rao}. Therefore
+    \begin{equation*}
+        X_{(1)} = A(C\odot B)^{\top}
+    \end{equation*}
+    has the same range as $A$ and the rank $R$. By the bound on the unfoldings, $R(\cX)\ge R$, which means $R(\cX) = R$. In the same way, $X_{(2)}$ has the same range as $B$, therefore the matrices
+    \begin{equation*}
+        \widetilde{A}_0 = U^{\top}A,\qquad\widetilde{B}_0 = V^{\top}B
+    \end{equation*}
+    are nonsingular, and $A = U\widetilde{A}_0$, $B = V\widetilde{B}_0$. Provided that $D_y$ is nonsingular, we obtain
+    \begin{equation*}
+        \widetilde{M}_x = \widetilde{A}_0D_x\widetilde{B}_0^{\top},\qquad\widetilde{M}_x\widetilde{M}_y^{-1} = \widetilde{A}_0D_xD_y^{-1}\widetilde{A}_0^{-1},
+    \end{equation*}
+    with the eigenvalues
+    \begin{equation*}
+        \lambda_r = \frac{c_r^{\top}x}{c_r^{\top}y},\qquad r = 1,\dots,R.
+    \end{equation*}
+
+    For $r\neq s$, the polynomial
+    \begin{equation*}
+        (c_r^{\top}x)(c_s^{\top}y) - (c_s^{\top}x)(c_r^{\top}y)
+    \end{equation*}
+    is not identically zero, because $c_r$ and $c_s$ are linearly independent. The polynomials $c_r^{\top}x$ and $c_r^{\top}y$ are not identically zero either. Since the zero set of a nonzero polynomial has measure zero, $D_y$ is nonsingular and the eigenvalues $\lambda_r$ are nonzero and distinct with probability one. Then each eigenvector is a multiple of a column of $\widetilde{A}_0$. This means $\widetilde{A} = \widetilde{A}_0\Pi\Lambda$ with a permutation matrix $\Pi$ and a nonsingular diagonal matrix $\Lambda$, and the algorithm returns
+    \begin{equation*}
+        A = U\widetilde{A}_0\Pi\Lambda = A\Pi\Lambda,\qquad B = V\widetilde{B}_0D_y\Pi\Lambda^{-1} = BD_y\Pi\Lambda^{-1}.
+    \end{equation*}
+    These are the factors $A$ and $B$, reordered and scaled in the same way. Finally, $B\odot A$ has full column rank, and $C$ is the unique solution of the least squares problem, which absorbs the scaling of the other two factors.
+
+    Now let $\cX = [\![A', B', C']\!]$ be another decomposition with $R$ terms. By the first step of the proof, $A'$ and $B'$ have full column rank and $C'$ has no zero column. For almost all $x$ and $y$, the matrix $D'_y$ is nonsingular and the conclusions above hold for both decompositions, then
+    \begin{equation*}
+        \widetilde{M}_x\widetilde{M}_y^{-1}\,U^{\top}A' = U^{\top}A'\,D'_x{D'_y}^{-1}.
+    \end{equation*}
+    Each column of the nonsingular matrix $U^{\top}A'$ is an eigenvector of the same matrix as before, therefore it is a multiple of a column of $\widetilde{A}_0$, which means $U^{\top}A' = \widetilde{A}_0\Pi'\Lambda'$. Since $A'$ has the same range as $U$, we obtain $A' = A\Pi'\Lambda'$. As in the algorithm, the other two factors are then determined by $\widetilde{M}_y$ and $X_{(3)}$. They consist of the columns of $B$ and $C$ in the same order, up to scaling, and the rank-one terms of the two decompositions agree.
+\end{proof}
+\begin{remark}[cost and stability]
+    Jennrich's algorithm needs the ranges of two unfoldings, which cost $\cO(N(n_1 + n_2))$ flops by the SVD, and the other steps cost $\cO(RN + R^3)$ flops. In practice, we first compress $\cX$ to a core of size at most $R$ in each mode and decompose the core (Problem~\ref{Prb: 9-Kha-Rao}).
+
+    In floating point arithmetic, the eigenvalue problem is the delicate step. By Theorem~\ref{Thm: 8-Bau-Fik}, the error in the eigenvalues grows with the condition number of $\widetilde{A}$, and close eigenvalues $\lambda_r$ make the eigenvectors sensitive.
+\end{remark}
+
+Full column rank of $A$ and $B$ requires $R\le\min(n_1, n_2)$, but the decomposition is unique far beyond this range. The \emph{Kruskal rank} $k_A$ of a matrix $A$ is the largest number $k$ such that every $k$ columns of $A$ are linearly independent. The following theorem was proved by~\cite{9kruskal1977three}.
+\begin{theorem}[Kruskal]
+    Let $\cX = [\![A, B, C]\!]$ with $R$ terms, and suppose that
+    \begin{equation}
+        k_A + k_B + k_C\ge 2R + 2.
+    \end{equation}
+    Then $R(\cX) = R$, and the decomposition is unique up to the order and the scaling of the rank-one terms.
+\end{theorem}
+Under the assumptions of Theorem~\ref{Thm: 9-Jen}, we have $k_A = k_B = R$ and $k_C\ge 2$, therefore Kruskal's condition holds. For random factors of an $n\times n\times n$ tensor, all Kruskal ranks are $\min(n, R)$ with probability one, and the condition allows $R\le 3n/2 - 1$. However, Kruskal's proof does not give an algorithm.
+
+\begin{remark}[well-posedness]
+    The proof of Theorem~\ref{Thm: 9-W-Bor} found a defective matrix in the pencil of $\cW$, and this is typical. Let $\cT\in\bbR^{R\times R\times 2}$ have a nonsingular combination of its two slices. \cite{evert2022guarantees} showed that if $\underline{R}(\cT) = R < R(\cT)$, then the pencil of the two slices has an eigenvalue with fewer independent eigenvectors than its multiplicity.
+
+    They also made precise how far a tensor with distinct eigenvalues is from such tensors. Let $R(\cT) = R$ and $\cT = [\![A, B, C]\!]$, where the columns of $C\in\bbR^{2\times R}$ are unit vectors. The eigenvalues of the pencil are the ratios $c_{1r}/c_{2r}$, possibly infinite, and their separation is measured by the chordal distance
+    \begin{equation*}
+        \chi(c_i, c_j) = \left(1 - (c_i^{\top}c_j)^2\right)^{1/2},
+    \end{equation*}
+    which is the sine of the angle between $c_i$ and $c_j$. With
+    \begin{equation*}
+        \eps = \frac{1}{2}\,\sigma_{\min}(A)\,\sigma_{\min}(B)\,\min_{i\neq j}\chi(c_i, c_j),
+    \end{equation*}
+    they proved that every $\cY\in\bbR^{R\times R\times 2}$ with $\|\cY - \cT\|_F < \eps/2$ has a best approximation of rank at most $R$, and that every such best approximation has a unique CP decomposition. The radius is large when $A$ and $B$ are well conditioned and the eigenvalues of the pencil are well separated, which are the same quantities that control the eigenvalue problem in Jennrich's algorithm.
+\end{remark}
+\end{corrblock}
+\subsection{\texorpdfstring{\corr{Tucker Decomposition}}{Tucker Decomposition}}
+\label{SSec: 9-Tuc}
+\begin{corrblock}
+The second format, introduced by~\cite{tucker1966some}, multiplies a small core tensor by a matrix in each mode.
+\begin{definition}[Tucker format]
+    Let $\cG\in\bbR^{r_1\times\cdots\times r_d}$ and $U_k\in\bbR^{n_k\times r_k}$ for $k = 1,\dots,d$. The tensor
+    \begin{equation}
+        \cX = \cG\times_1U_1\times_2U_2\cdots\times_dU_d
+    \end{equation}
+    is in the Tucker format with the core $\cG$ and the factors $U_k$.
+\end{definition}
+The format needs $r_1\cdots r_d + \sum_kn_kr_k$ numbers. If we write the core as a sum of its entries times unit vectors and use the unfoldings of rank-one tensors and the mixed product rule, we obtain
+\begin{equation*}
+    X_{(k)} = U_kG_{(k)}\left(U_d\otimes\cdots\otimes U_{k+1}\otimes U_{k-1}\otimes\cdots\otimes U_1\right)^{\top},
+\end{equation*}
+therefore the multilinear rank of $\cX$ is at most $(r_1,\dots,r_d)$.
+
+Conversely, every tensor has an exact Tucker decomposition with its multilinear rank. Let the columns of $U_k$ be an orthonormal basis of the range of $X_{(k)}$, and let $P_k = U_kU_k^{\top}$. Then $P_kX_{(k)} = X_{(k)}$, which means $\cX\times_kP_k = \cX$. We apply this in all modes and obtain
+\begin{equation*}
+    \cX = \cX\times_1P_1\cdots\times_dP_d = \cG\times_1U_1\cdots\times_dU_d,\qquad\cG = \cX\times_1U_1^{\top}\cdots\times_dU_d^{\top}.
+\end{equation*}
+
+For approximation, let $U_k$ be any matrices with orthonormal columns and let $P_k = U_kU_k^{\top}$. If we vectorize the tensor with its first index running fastest, the map $\cX\mapsto\cX\times_1P_1\cdots\times_dP_d$ becomes the matrix $P_d\otimes\cdots\otimes P_1$, which is the orthogonal projector onto the set of tensors $\cG\times_1U_1\cdots\times_dU_d$. Therefore the best core for the given factors is $\cG = \cX\times_1U_1^{\top}\cdots\times_dU_d^{\top}$, and the error is
+\begin{equation}\label{EQ: 9-Tuc-Err}
+    \|\cX - \cG\times_1U_1\cdots\times_dU_d\|_F^2 = \|\cX\|_F^2 - \|\cG\|_F^2.
+\end{equation}
+It remains to choose the factors.
+
+The \emph{higher-order SVD} (HOSVD) of~\cite{9delathauwer2000multilinear} treats each mode separately. It takes the $r_k$ leading left singular vectors of $X_{(k)}$ as the columns of $U_k$. The core is then $\cG = \cX\times_1U_1^{\top}\cdots\times_dU_d^{\top}$, and the approximation is $\widehat{\cX} = \cG\times_1U_1\cdots\times_dU_d$. The \emph{sequentially truncated HOSVD} (ST-HOSVD) of~\cite{vannieuwenhoven2012new} truncates the tensor after each mode, so that the later SVDs act on smaller tensors.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{ST-HOSVD}
+    \label{ALG: 9-STH}
+    \KwData{tensor $\cX$, multilinear rank $(r_1,\dots,r_d)$}
+    \KwResult{$\widehat{\cX} = \cG\times_1U_1\cdots\times_dU_d$}
+    $\cG\gets\cX$\\
+    \For{$k = 1,\dots,d$}{
+        $U_k\gets$ the $r_k$ leading left singular vectors of $G_{(k)}$\\
+        $\cG\gets\cG\times_kU_k^{\top}$
+    }
+\end{algorithm}
+
+In each step of Algorithm~\ref{ALG: 9-STH}, we compute $U_k$ from the eigenvectors of the Gram matrix $G_{(k)}G_{(k)}^{\top}$, where the size of $\cG$ and the cost of the Gram matrix are
+\begin{equation*}
+    r_1\times\cdots\times r_{k-1}\times n_k\times\cdots\times n_d,\qquad\cO\left(n_k^2r_1\cdots r_{k-1}n_{k+1}\cdots n_d\right).
+\end{equation*}
+If all $n_k = n$ and all $r_k = r\le n/2$, the first step dominates and the total cost is $\cO(nN)$. The HOSVD needs $\cO(dnN)$ flops for its Gram matrices. Both methods are quasi-optimal.
+\begin{theorem}\label{Thm: 9-HOSVD}
+    Let $\sigma_i^{(k)}$ denote the singular values of $X_{(k)}$. Let $\widehat{\cX}$ be the HOSVD or the ST-HOSVD approximation with the multilinear rank $(r_1,\dots,r_d)$. Then
+    \begin{equation}
+        \|\cX - \widehat{\cX}\|_F^2\le\sum_{k=1}^d\sum_{i>r_k}\left(\sigma_i^{(k)}\right)^2\le d\min_{\cY}\|\cX - \cY\|_F^2,
+    \end{equation}
+    where the minimum is over all tensors $\cY$ with $\mathrm{rank}\,Y_{(k)}\le r_k$ for all $k$. In particular, $\|\cX - \widehat{\cX}\|_F$ is at most $\sqrt{d}$ times the smallest possible error.
+\end{theorem}
+\begin{proof}
+    The set of admissible tensors $\cY$ is closed, because a limit of matrices of rank at most $r_k$ has rank at most $r_k$. Therefore the minimum exists. Let $P_k = U_kU_k^{\top}$ be the projectors of the method, then we telescope
+    \begin{equation*}
+        \cX - \widehat{\cX} = \sum_{k=1}^d\cE_k,\qquad\cE_k = \cX\times_1P_1\cdots\times_{k-1}P_{k-1}\times_k(I - P_k).
+    \end{equation*}
+    For $k < l$, the tensors $\cE_k$ and $\cE_l$ have the factors $I - P_k$ and $P_k$ in the mode $k$. Since the projectors are symmetric and $P_k(I - P_k) = 0$, we have $\langle\cE_k, \cE_l\rangle = 0$, and therefore
+    \begin{equation*}
+        \|\cX - \widehat{\cX}\|_F^2 = \sum_{k=1}^d\|\cE_k\|_F^2.
+    \end{equation*}
+
+    For the HOSVD, the projections in the earlier modes do not increase the norm, which gives
+    \begin{equation*}
+        \|\cE_k\|_F\le\|\cX\times_k(I - P_k)\|_F = \|(I - P_k)X_{(k)}\|_F = \Big(\sum_{i>r_k}\big(\sigma_i^{(k)}\big)^2\Big)^{1/2}.
+    \end{equation*}
+    For the ST-HOSVD, the factors $U_j$ have orthonormal columns and multiplication by them keeps the norm, therefore $\|\cE_k\|_F = \|(I - P_k)\Gamma_k\|_F$, where
+    \begin{equation*}
+        \Gamma_k = X_{(k)}\left(I\otimes\cdots\otimes I\otimes U_{k-1}\otimes\cdots\otimes U_1\right)
+    \end{equation*}
+    is the unfolding $G_{(k)}$ in the algorithm. Since $P_k$ is the optimal projector for $\Gamma_k$, we have
+    \begin{equation*}
+        \|(I - P_k)\Gamma_k\|_F^2 = \sum_{i>r_k}\sigma_i(\Gamma_k)^2.
+    \end{equation*}
+    The matrix $W = I\otimes\cdots\otimes U_1$ has orthonormal columns, which means
+    \begin{equation*}
+        \Gamma_k\Gamma_k^{\top} = X_{(k)}WW^{\top}X_{(k)}^{\top}\preceq X_{(k)}X_{(k)}^{\top},
+    \end{equation*}
+    and Theorem~\ref{Thm: 8-Cou-Fis} gives $\sigma_i(\Gamma_k)\le\sigma_i^{(k)}$ for all $i$. This proves the first inequality for both methods.
+
+    For the second inequality, let $\cY$ be admissible. Then $Y_{(k)}$ has rank at most $r_k$, and the Eckart--Young theorem in the Frobenius norm (Problem~\ref{Prb: 8-Eck-You-F}) gives
+    \begin{equation*}
+        \sum_{i>r_k}\big(\sigma_i^{(k)}\big)^2\le\|X_{(k)} - Y_{(k)}\|_F^2 = \|\cX - \cY\|_F^2.
+    \end{equation*}
+    We sum over the modes.
+\end{proof}
+The middle term of the theorem is computable, and we use it to choose the ranks $r_k$ for a prescribed tolerance. For $d = 2$ and $r_1 = r_2$, the HOSVD is the truncated SVD, which is optimal, therefore the factor $d$ is not sharp in general.
+
+Neither method is optimal for $d\ge 3$. By~\eqref{EQ: 9-Tuc-Err}, the best approximation maximizes $\|\cX\times_1U_1^{\top}\cdots\times_dU_d^{\top}\|_F$ over all matrices $U_k$ with $r_k$ orthonormal columns. The \emph{higher-order orthogonal iteration} (HOOI) starts from the HOSVD and maximizes over one $U_k$ at a time. The maximizer consists of the leading left singular vectors of the mode-$k$ unfolding of $\cX\times_{j\neq k}U_j^{\top}$, where the product runs over all other modes. The error does not increase in this iteration (Problem~\ref{Prb: 9-HOOI}), but the limit need not be the best approximation.
+
+For large tensors, even the ST-HOSVD may be too expensive, and we replace each SVD by the randomized range finder of Algorithm~\ref{ALG: 8-RSVD}. Let $p\ge 2$ be an oversampling parameter. In each mode, we draw a Gaussian matrix
+\begin{equation*}
+    \Omega_k\in\bbR^{(N/n_k)\times(r_k + p)}
+\end{equation*}
+and compute an orthonormal basis $Q_k$ of the range of $X_{(k)}\Omega_k$. The randomized HOSVD is then
+\begin{equation*}
+    \widehat{\cX} = \cX\times_1Q_1Q_1^{\top}\cdots\times_dQ_dQ_d^{\top}.
+\end{equation*}
+The product $X_{(k)}\Omega_k$ costs $2N(r_k + p)$ flops instead of the $\cO(n_kN)$ flops of a Gram matrix. The randomized ST-HOSVD applies the same step to the unfoldings $G_{(k)}$ of the ST-HOSVD, and \cite{minster2020randomized} proved the following bound for both methods.
+\begin{theorem}
+    Let $p\ge 2$ and $r_k + p\le\min(n_k, N/n_k)$ for all $k$. Let $\widehat{\cX}$ be the randomized HOSVD or the randomized ST-HOSVD approximation. Then
+    \begin{equation}
+        \begin{aligned}
+            \bbE\|\cX - \widehat{\cX}\|_F &\le\left(\sum_{k=1}^d\left(1 + \frac{r_k}{p - 1}\right)\sum_{i>r_k}\big(\sigma_i^{(k)}\big)^2\right)^{1/2}\\
+            &\le\left(d + \frac{r_1 + \cdots + r_d}{p - 1}\right)^{1/2}\min_{\cY}\|\cX - \cY\|_F,
+        \end{aligned}
+    \end{equation}
+    where the minimum is as in Theorem~\ref{Thm: 9-HOSVD}.
+\end{theorem}
+\begin{proof}
+    We prove the bound for the randomized HOSVD, and the proof for the randomized ST-HOSVD is Problem~\ref{Prb: 9-R-STH}. The telescoping in the proof of Theorem~\ref{Thm: 9-HOSVD} only used that the $P_k$ are orthogonal projectors, and with $P_k = Q_kQ_k^{\top}$, it gives
+    \begin{equation*}
+        \|\cX - \widehat{\cX}\|_F^2\le\sum_{k=1}^d\left\|(I - Q_kQ_k^{\top})X_{(k)}\right\|_F^2.
+    \end{equation*}
+    Each term depends only on its own $\Omega_k$. We use the notation of the discussion after Theorem~\ref{Thm: 8-RSVD} with $A = X_{(k)}$ and the target rank $r_k$. There we saw that
+    \begin{equation*}
+        \|A - QQ^{\top}A\|_F^2\le\|\Sigma_2\|_F^2 + \|\Sigma_2\Omega_2\Omega_1^{\dagger}\|_F^2,
+    \end{equation*}
+    where $\Omega_1$ and $\Omega_2$ are independent standard Gaussian matrices. Let $G$ be a standard Gaussian matrix and let $S$, $T$ be fixed. Since the entries of $G$ are independent with mean zero and variance one, every entry of $SGT$ satisfies
+    \begin{equation*}
+        \bbE\Big(\sum_{a,b}s_{ia}g_{ab}t_{bj}\Big)^2 = \sum_{a,b}s_{ia}^2t_{bj}^2,
+    \end{equation*}
+    and summing over all entries, we obtain
+    \begin{equation*}
+        \bbE\|SGT\|_F^2 = \|S\|_F^2\|T\|_F^2.
+    \end{equation*}
+    We first take the expectation over $\Omega_2$ and then over $\Omega_1$, and with $\bbE\|\Omega_1^{\dagger}\|_F^2 = r_k/(p - 1)$, this gives
+    \begin{equation*}
+        \bbE\left\|(I - Q_kQ_k^{\top})X_{(k)}\right\|_F^2\le\left(1 + \frac{r_k}{p - 1}\right)\sum_{i>r_k}\big(\sigma_i^{(k)}\big)^2.
+    \end{equation*}
+    We sum over the modes, and the first inequality follows from $(\bbE Y)^2\le\bbE Y^2$. The second one follows as in the deterministic case.
+\end{proof}
+\begin{example}[oversampling]
+    Let $p = 1 + \max_kr_k$, then $r_k\le p - 1$ for all $k$, and the factor in front of the optimal error in the last theorem satisfies
+    \begin{equation*}
+        \left(d + \frac{r_1 + \cdots + r_d}{p - 1}\right)^{1/2}\le\sqrt{2d}.
+    \end{equation*}
+    Compared with the factor $\sqrt{d}$ of the deterministic bound, randomization costs at most the factor $\sqrt{2}$.
+\end{example}
+
+The randomized methods still read the tensor more than once. In some applications, the tensor arrives as a stream of updates $\cX\gets\cX + \cH$, for example one slice at a time, and it cannot be stored. In this case, we may only keep linear functions of $\cX$, and \cite{sun2020low} proposed the following sketch. Let $\ell_k < s_k$, and let
+\begin{equation*}
+    \Omega_k\in\bbR^{(N/n_k)\times\ell_k},\qquad\Phi_k\in\bbR^{n_k\times s_k}
+\end{equation*}
+be Gaussian matrices. We keep the range sketches and the core sketch
+\begin{equation*}
+    V_k = X_{(k)}\Omega_k,\qquad\cS = \cX\times_1\Phi_1^{\top}\cdots\times_d\Phi_d^{\top}\in\bbR^{s_1\times\cdots\times s_d},
+\end{equation*}
+which are linear in $\cX$, therefore an update only adds its own sketches. The storage is $\sum_kn_k\ell_k + s_1\cdots s_d$ numbers.
+
+After the stream, we compute orthonormal bases $Q_k$ of the ranges of $V_k$. If $\cX\approx\cX\times_kQ_kQ_k^{\top}$ in all modes, then
+\begin{equation*}
+    \cS\approx\left(\cX\times_1Q_1^{\top}\cdots\times_dQ_d^{\top}\right)\times_1\Phi_1^{\top}Q_1\cdots\times_d\Phi_d^{\top}Q_d.
+\end{equation*}
+The matrices $\Phi_k^{\top}Q_k\in\bbR^{s_k\times\ell_k}$ have full column rank with probability one, and solving for the core in parentheses, we obtain the approximation
+\begin{equation*}
+    \widehat{\cX} = \cC\times_1Q_1\cdots\times_dQ_d,\qquad\cC = \cS\times_1\left(\Phi_1^{\top}Q_1\right)^{\dagger}\cdots\times_d\left(\Phi_d^{\top}Q_d\right)^{\dagger}.
+\end{equation*}
+If $\cX$ has the multilinear rank at most $(\ell_1,\dots,\ell_d)$, the recovery is exact with probability one. In general, they proved the following bound.
+\begin{theorem}
+    Let $1\le r_k < \ell_k - 1$ and $s_k\ge 2\ell_k$ for all $k$, and let
+    \begin{equation*}
+        \Delta = \max_k\frac{\ell_k}{s_k - \ell_k - 1}.
+    \end{equation*}
+    Then the one-pass approximation satisfies
+    \begin{equation}
+        \bbE\|\cX - \widehat{\cX}\|_F^2\le(1 + \Delta)\sum_{k=1}^d\left(1 + \frac{r_k}{\ell_k - r_k - 1}\right)\sum_{i>r_k}\big(\sigma_i^{(k)}\big)^2.
+    \end{equation}
+\end{theorem}
+The sum is the bound for the randomized HOSVD with the oversampling $p = \ell_k - r_k$, and the factor $1 + \Delta$ is the price of the core recovery from $\cS$.
+\begin{example}[sketch sizes]
+    Let $\ell_k = 2r_k + 1$ and $s_k = 2\ell_k + 1$, then
+    \begin{equation*}
+        \frac{r_k}{\ell_k - r_k - 1} = 1,\qquad\Delta = \max_k\frac{\ell_k}{s_k - \ell_k - 1} = 1,
+    \end{equation*}
+    and both factors in the last theorem equal two. Therefore the expected squared error is at most four times the tail sum in the deterministic bound, and at most $4d$ times the squared optimal error.
+\end{example}
+\end{corrblock}
+\section{\texorpdfstring{\corr{Tensor Trains}}{Tensor Trains}}
+\label{Sec: 9-TT}
+\begin{corrblock}
+The formats of the previous section have two drawbacks in high dimensions. The core of a Tucker decomposition with the multilinear ranks $r$ has $r^d$ entries, which means that the curse of dimensionality comes back through the core. The CP format needs only $dnr$ numbers, but a best approximation with a given CP rank may not exist, and computing the CP rank is NP-hard.
+
+The tensor train format avoids both problems. It writes every entry as a product of $d$ small matrices, and its storage grows linearly in $d$. It is computed and recompressed with the SVD, and best approximations in the format exist. In quantum physics, the same format is known as a matrix product state.
+
+In this section, we first show how to compute a tensor train and how to compute with it. Then we apply the format to samples of functions, to the discrete Fourier transform and to Laplace-like equations, and finally we look at all formats of this chapter as networks of small tensors.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The Tensor Train Format}}{The Tensor Train Format}}
+\begin{corrblock}
+\begin{definition}[tensor train]
+    Let $\cX\in\bbR^{n_1\times\cdots\times n_d}$. A \emph{tensor train} (TT) representation of $\cX$ consists of $d$ cores
+    \begin{equation*}
+        \cG_k\in\bbR^{r_{k-1}\times n_k\times r_k},\quad k = 1,\dots,d,\qquad r_0 = r_d = 1,
+    \end{equation*}
+    such that
+    \begin{equation}\label{EQ: 9-TT}
+        x_{i_1i_2\cdots i_d} = G_1(i_1)G_2(i_2)\cdots G_d(i_d),\qquad G_k(i) = \cG_k(:, i, :)\in\bbR^{r_{k-1}\times r_k}.
+    \end{equation}
+    The numbers $r_1,\dots,r_{d-1}$ are the ranks of the representation, and the matrices $G_k(i)$ are the slices of the core $\cG_k$.
+\end{definition}
+Since $r_0 = r_d = 1$, the first factor of this product is a row vector and the last factor is a column vector, therefore the product is a number. With indices, it reads
+\begin{equation*}
+    x_{i_1\cdots i_d} = \sum_{\alpha_1 = 1}^{r_1}\cdots\sum_{\alpha_{d-1} = 1}^{r_{d-1}}\cG_1(1, i_1, \alpha_1)\,\cG_2(\alpha_1, i_2, \alpha_2)\cdots\cG_d(\alpha_{d-1}, i_d, 1).
+\end{equation*}
+Let
+\begin{equation*}
+    n = \max_kn_k,\qquad r = \max_kr_k,
+\end{equation*}
+then the cores contain at most $dnr^2$ numbers instead of $n^d$, and if we multiply the slices from the left to the right, one entry costs $\cO(dr^2)$ flops.
+
+\begin{example}[simple tensor trains]
+    \begin{enumerate}
+        \item A rank-one tensor $a^{(1)}\circ\cdots\circ a^{(d)}$ has the slices $G_k(i) = a^{(k)}_i$, and all its ranks are one.
+        \item A CP decomposition with $R$ terms gives a TT with the ranks $R$, whose slices are diagonal,
+        \begin{equation*}
+            G_k(i) = \diag\left(a^{(k)}_{i1},\dots,a^{(k)}_{iR}\right),\quad 1 < k < d.
+        \end{equation*}
+        The first slices are the rows of $A^{(1)}$, and the last slices are the rows of $A^{(d)}$, written as columns.
+        \item Let $a^{(k)}$ and $b^{(k)}$ be vectors of the length $n_k$. We replace one factor of the rank-one tensor $a^{(1)}\circ\cdots\circ a^{(d)}$ at a time and sum,
+        \begin{equation*}
+            \cX = \sum_{k=1}^da^{(1)}\circ\cdots\circ a^{(k-1)}\circ b^{(k)}\circ a^{(k+1)}\circ\cdots\circ a^{(d)}.
+        \end{equation*}
+        This tensor is represented with the ranks two by the slices
+        \begin{equation*}
+            G_1(i) = \begin{pmatrix} b^{(1)}_i & a^{(1)}_i\end{pmatrix},\qquad G_k(i) = \begin{pmatrix} a^{(k)}_i & 0\\ b^{(k)}_i & a^{(k)}_i\end{pmatrix},\qquad G_d(i) = \begin{pmatrix} a^{(d)}_i\\ b^{(d)}_i\end{pmatrix}.
+        \end{equation*}
+        To see this, we multiply from the left and use
+        \begin{equation*}
+            \begin{pmatrix} s & p\end{pmatrix}\begin{pmatrix} a & 0\\ b & a\end{pmatrix} = \begin{pmatrix} sa + pb & pa\end{pmatrix},
+        \end{equation*}
+        where the first component collects the terms with one factor $b$, and the second one is the product of the factors $a$. The W tensor of Theorem~\ref{Thm: 9-W-Bor} is of this form, therefore it has a TT representation with the ranks two, while its rank is three. The choice $a^{(k)} = \mathbf{1}$ gives the tensor
+        \begin{equation*}
+            x_{i_1\cdots i_d} = b^{(1)}_{i_1} + \cdots + b^{(d)}_{i_d}.
+        \end{equation*}
+    \end{enumerate}
+\end{example}
+
+Next we relate the ranks to matrices.
+\begin{definition}[unfolding]
+    For $1\le k < d$, the \emph{$k$-th unfolding} of $\cX$ is the matrix
+    \begin{equation*}
+        X^{\langle k\rangle}\in\bbR^{(n_1\cdots n_k)\times(n_{k+1}\cdots n_d)},\qquad X^{\langle k\rangle}\big((i_1,\dots,i_k), (i_{k+1},\dots,i_d)\big) = x_{i_1\cdots i_d}.
+    \end{equation*}
+\end{definition}
+We order the multi-indices with the first index running fastest, as for the mode-$k$ unfolding. The first unfolding is the mode-$1$ unfolding $X_{(1)}$, while for $k\ge 2$ the two unfoldings are different matrices.
+
+A TT representation splits at every bond. We collect the partial products in the matrices $X^{\le k}$ and $X^{>k}$, whose rows and columns are
+\begin{equation*}
+    \begin{aligned}
+        X^{\le k}\big((i_1,\dots,i_k), :\big) &= G_1(i_1)\cdots G_k(i_k)\in\bbR^{1\times r_k},\\
+        X^{>k}\big(:, (i_{k+1},\dots,i_d)\big) &= G_{k+1}(i_{k+1})\cdots G_d(i_d)\in\bbR^{r_k\times 1},
+    \end{aligned}
+\end{equation*}
+and the product~\eqref{EQ: 9-TT} becomes
+\begin{equation}\label{EQ: 9-TT-Spl}
+    X^{\langle k\rangle} = X^{\le k}X^{>k},\qquad\mathrm{rank}\,X^{\langle k\rangle}\le r_k.
+\end{equation}
+Therefore the ranks of every TT representation are bounded below by the ranks of the unfoldings. The converse is the basic structural fact of the format.
+\begin{theorem}\label{Thm: 9-TT-Ran}
+    Let $\rho_k$ be the rank of the unfolding $X^{\langle k\rangle}$. Then the tensor has a TT representation with the ranks $\rho_k$, and no TT representation has smaller ranks.
+\end{theorem}
+\begin{proof}
+    The lower bound is~\eqref{EQ: 9-TT-Spl}, and we prove the existence by induction on $d$. For $d = 2$, the tensor is a matrix of rank $\rho_1$, and every factorization of this matrix with $\rho_1$ inner columns gives the cores.
+
+    Let $d > 2$. We choose a matrix $U$ with $\rho_1$ orthonormal columns that span the range of $X^{\langle 1\rangle}$, for example from the SVD, then
+    \begin{equation*}
+        X^{\langle 1\rangle} = UW,\qquad W = U^{\top}X^{\langle 1\rangle}\in\bbR^{\rho_1\times(n_2\cdots n_d)}.
+    \end{equation*}
+    We merge the row index $\alpha$ of this matrix with the next index, and it becomes a tensor $\cW$ of one order less, with the entries
+    \begin{equation*}
+        w_{(\alpha, i_2)i_3\cdots i_d} = \sum_{i_1 = 1}^{n_1}u_{i_1\alpha}\,x_{i_1i_2\cdots i_d}.
+    \end{equation*}
+    This formula maps each column of $X^{\langle k\rangle}$ by the same linear map to the corresponding column of $W^{\langle k-1\rangle}$, therefore
+    \begin{equation*}
+        \mathrm{rank}\,W^{\langle k-1\rangle}\le\rho_k,\quad k = 2,\dots,d-1.
+    \end{equation*}
+    By the induction hypothesis, $\cW$ has a TT representation with the ranks at most $\rho_2,\dots,\rho_{d-1}$, and we denote its slices by
+    \begin{equation*}
+        H_1(\alpha, i_2),\ H_2(i_3),\ \dots,\ H_{d-1}(i_d).
+    \end{equation*}
+    Since $UU^{\top}X^{\langle 1\rangle} = X^{\langle 1\rangle}$, we obtain
+    \begin{equation*}
+        x_{i_1\cdots i_d} = \sum_{\alpha = 1}^{\rho_1}u_{i_1\alpha}\,w_{(\alpha, i_2)i_3\cdots i_d} = G_1(i_1)G_2(i_2)H_2(i_3)\cdots H_{d-1}(i_d),
+    \end{equation*}
+    where the slices of the first core are the rows of $U$, and the rows of the slice $G_2(i_2)$ are the row vectors $H_1(\alpha, i_2)$. The ranks of this representation are at most $\rho_k$, and by the lower bound they are equal.
+\end{proof}
+The numbers $\rho_k$ are called the \emph{TT ranks} of $\cX$. Unlike the CP rank, they are ranks of matrices, and the SVD computes them.
+
+\begin{remark}[closedness]
+    The set of tensors with the TT ranks at most $r_k$ is closed. Indeed, let tensors $\cX_j$ of this set converge to $\cX$. All minors of order $r_k + 1$ of $X_j^{\langle k\rangle}$ vanish, and since the minors are continuous, the minors of $X^{\langle k\rangle}$ vanish as well. Therefore a best approximation with bounded TT ranks exists, in contrast to the CP format.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{TT-SVD and Rounding}}{TT-SVD and Rounding}}
+\begin{corrblock}
+The proof of the last theorem is an algorithm. We compute $U$ by the SVD and drop the small singular values, which gives Algorithm~\ref{ALG: 9-TT-SVD}, the analogue of the sequentially truncated HOSVD. In the step $k$, the rows of the matrix $C$ are indexed by $(\alpha_{k-1}, i_k)$, and its columns by $(i_{k+1},\dots,i_d)$.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{TT-SVD}
+    \label{ALG: 9-TT-SVD}
+    \KwData{tensor $\cX\in\bbR^{n_1\times\cdots\times n_d}$, tolerance $\eps$}
+    \KwResult{cores $\cG_1,\dots,\cG_d$ of a TT approximation $\cY$}
+    $\delta\gets\eps\|\cX\|_F/\sqrt{d-1}$, $r_0\gets 1$, $C\gets X^{\langle 1\rangle}$\\
+    \For{$k = 1,\dots,d-1$}{
+        reshape $C$ into a matrix of size $r_{k-1}n_k\times(n_{k+1}\cdots n_d)$\\
+        compute the SVD $C = U\Sigma V^{\top}$\\
+        choose the smallest $r_k$ with $\big(\sum_{j>r_k}\sigma_j^2\big)^{1/2}\le\delta$\\
+        $\cG_k\gets$ the first $r_k$ columns of $U$, reshaped into $r_{k-1}\times n_k\times r_k$\\
+        $C\gets$ the first $r_k$ rows of $\Sigma V^{\top}$
+    }
+    $\cG_d\gets C$, reshaped into $r_{d-1}\times n_d\times 1$
+\end{algorithm}
+
+The format and this algorithm were introduced by~\cite{9oseledets2011tensor}, together with the following error analysis.
+\begin{theorem}\label{Thm: 9-TT-SVD}
+    Let $\cY$ be computed by Algorithm~\ref{ALG: 9-TT-SVD} with the ranks $r_k$. Let $\eps_k$ be the Frobenius norm of the singular values discarded in the step $k$. Then
+    \begin{equation}
+        \|\cX - \cY\|_F^2 = \sum_{k=1}^{d-1}\eps_k^2,\qquad\eps_k^2\le\sum_{j>r_k}\sigma_j\big(X^{\langle k\rangle}\big)^2.
+    \end{equation}
+    In particular,
+    \begin{equation*}
+        \|\cX - \cY\|_F\le\sqrt{d-1}\,\max_k\eps_k.
+    \end{equation*}
+    Moreover,
+    \begin{equation*}
+        \|\cX - \cY\|_F\le\sqrt{d-1}\,\min\left\{\|\cX - \cZ\|_F : \cZ\text{ has the TT ranks at most } r_k\right\}.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    We prove the identity by induction on $d$. For two indices, it is the truncated SVD of a matrix. For more indices, let $U_1$ contain the columns of $U$ that the first step keeps, then
+    \begin{equation*}
+        X^{\langle 1\rangle} = U_1W + E_1,\qquad W = U_1^{\top}X^{\langle 1\rangle},\qquad U_1^{\top}E_1 = 0,\qquad\|E_1\|_F = \eps_1.
+    \end{equation*}
+    The remaining steps apply the algorithm to $W$, viewed as a tensor $\cW$ of one order less as in the proof of Theorem~\ref{Thm: 9-TT-Ran}. They return a tensor $\widetilde{\cW}$ and discard the norms $\eps_2,\dots,\eps_{d-1}$. By the induction hypothesis,
+    \begin{equation*}
+        \|\cW - \widetilde{\cW}\|_F^2 = \sum_{k=2}^{d-1}\eps_k^2.
+    \end{equation*}
+    We write $\widetilde{\cW}$ as a matrix $\widetilde{W}$ of the same shape as $W$, then
+    \begin{equation*}
+        Y^{\langle 1\rangle} = U_1\widetilde{W},\qquad X^{\langle 1\rangle} - Y^{\langle 1\rangle} = E_1 + U_1\big(W - \widetilde{W}\big).
+    \end{equation*}
+    The two terms are orthogonal since $U_1^{\top}E_1 = 0$, and the columns of $U_1$ are orthonormal, therefore Pythagoras' theorem gives the identity.
+
+    For the second claim, let $Q$ be the matrix $Y^{\le k-1}$ of the computed cores, whose columns are orthonormal by induction. The matrix $C$ in the step $k$ has the entries
+    \begin{equation*}
+        C\big((\alpha, i_k), (i_{k+1},\dots,i_d)\big) = \sum_{i_1,\dots,i_{k-1}}q_{(i_1,\dots,i_{k-1}),\alpha}\,x_{i_1\cdots i_d},
+    \end{equation*}
+    which means $C = PX^{\langle k\rangle}$ with the matrix
+    \begin{equation*}
+        P\big((\alpha, i_k), (i_1,\dots,i_{k-1}, i_k')\big) = q_{(i_1,\dots,i_{k-1}),\alpha}\,\delta_{i_ki_k'}.
+    \end{equation*}
+    The rows of $P$ are orthonormal, which means $P^{\top}P\preceq I$, and Theorem~\ref{Thm: 8-Cou-Fis}, applied to the Gram matrices, gives
+    \begin{equation*}
+        \sigma_j(C)^2 = \lambda_j\big((X^{\langle k\rangle})^{\top}P^{\top}PX^{\langle k\rangle}\big)\le\lambda_j\big((X^{\langle k\rangle})^{\top}X^{\langle k\rangle}\big) = \sigma_j\big(X^{\langle k\rangle}\big)^2.
+    \end{equation*}
+    We sum over $j > r_k$ and obtain the bound for $\eps_k$.
+
+    Finally, let $\cZ$ have the TT ranks at most $r_k$. By~\eqref{EQ: 9-TT-Spl}, its $k$-th unfolding has rank at most $r_k$, and the Eckart--Young theorem in the Frobenius norm (Problem~\ref{Prb: 8-Eck-You-F}) gives
+    \begin{equation*}
+        \sum_{j>r_k}\sigma_j\big(X^{\langle k\rangle}\big)^2\le\|X^{\langle k\rangle} - Z^{\langle k\rangle}\|_F^2 = \|\cX - \cZ\|_F^2.
+    \end{equation*}
+    We sum over $k$ and use the identity.
+\end{proof}
+With the tolerance of the algorithm, every $\eps_k$ is at most $\delta$, therefore the relative error is at most $\eps$. Moreover, each rank $r_k$ is at most the smallest rank of a matrix within the distance $\delta$ of the unfolding, and since the set of tensors with bounded TT ranks is closed, the minimum in the theorem is attained.
+
+\begin{remark}[cost of TT-SVD]
+    The first step computes the SVD of the first unfolding, which costs $\cO(n^{d+1})$ flops, and the step $k$ costs $\cO(r^2n^{d-k+2})$ flops. In total, TT-SVD needs
+    \begin{equation*}
+        \cO\left(n^{d+1} + r^2n^d\right)\ \text{flops},
+    \end{equation*}
+    and it needs the full tensor. Therefore TT-SVD compresses only tensors that fit into memory.
+\end{remark}
+In computations, the main use of TT-SVD is the rounding of tensors that are already in the TT format. Rounding relies on orthogonality, and we stack the slices of a core in two ways,
+\begin{equation*}
+    G_k^{\mathrm{L}} = \begin{pmatrix} G_k(1)\\ \vdots\\ G_k(n_k)\end{pmatrix},\qquad G_k^{\mathrm{R}} = \begin{pmatrix} G_k(1) & \cdots & G_k(n_k)\end{pmatrix}.
+\end{equation*}
+\begin{definition}[orthogonal cores]
+    The core $\cG_k$ is called \emph{left-orthogonal} if $G_k^{\mathrm{L}}$ has orthonormal columns, and \emph{right-orthogonal} if $G_k^{\mathrm{R}}$ has orthonormal rows. These conditions read
+    \begin{equation*}
+        \sum_{i = 1}^{n_k}G_k(i)^{\top}G_k(i) = I,\qquad\sum_{i = 1}^{n_k}G_k(i)G_k(i)^{\top} = I.
+    \end{equation*}
+\end{definition}
+The cores computed by TT-SVD are left-orthogonal (why?). If the first $k$ cores are left-orthogonal, then
+\begin{equation*}
+    (X^{\le k})^{\top}X^{\le k} = \sum_{i_1,\dots,i_k}G_k(i_k)^{\top}\cdots G_1(i_1)^{\top}G_1(i_1)\cdots G_k(i_k) = I,
+\end{equation*}
+where we sum over $i_1$ first, then over $i_2$, and so on. Similarly, if the last $d - k$ cores are right-orthogonal, then $X^{>k}$ has orthonormal rows.
+
+Every TT can be made right-orthogonal without changing the tensor. With the QR decomposition
+\begin{equation*}
+    \big(G_k^{\mathrm{R}}\big)^{\top} = QR,\qquad G_k^{\mathrm{R}} = R^{\top}Q^{\top},
+\end{equation*}
+we replace $G_k^{\mathrm{R}}$ by $Q^{\top}$ and multiply the slices of the previous core by $R^{\top}$ from the right. We do this for $k = d, d-1,\dots,2$, and afterwards we truncate from the left to the right, which gives Algorithm~\ref{ALG: 9-TT-Rou}.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{TT rounding}
+    \label{ALG: 9-TT-Rou}
+    \KwData{cores $\cG_1,\dots,\cG_d$ of $\cY$ with the ranks $\hat{r}_1,\dots,\hat{r}_{d-1}$, tolerance $\eps$}
+    \KwResult{cores of an approximation of $\cY$ with smaller ranks}
+    \For{$k = d, d-1,\dots,2$}{
+        compute the QR decomposition $(G_k^{\mathrm{R}})^{\top} = QR$\\
+        $G_k^{\mathrm{R}}\gets Q^{\top}$ and $G_{k-1}(i)\gets G_{k-1}(i)R^{\top}$ for all $i$
+    }
+    $\delta\gets\eps\|\cG_1\|_F/\sqrt{d-1}$\\
+    \For{$k = 1,\dots,d-1$}{
+        compute the SVD $G_k^{\mathrm{L}} = U\Sigma V^{\top}$ and the smallest $r_k$ as in Algorithm~\ref{ALG: 9-TT-SVD}\\
+        $G_k^{\mathrm{L}}\gets$ the first $r_k$ columns of $U$\\
+        $M\gets$ the first $r_k$ rows of $\Sigma V^{\top}$\\
+        $G_{k+1}(i)\gets MG_{k+1}(i)$ for all $i$
+    }
+\end{algorithm}
+\begin{proposition}
+    Algorithm~\ref{ALG: 9-TT-Rou} returns the tensor that TT-SVD computes from $\cY$, with the same ranks and the same discarded norms, therefore Theorem~\ref{Thm: 9-TT-SVD} holds for it. The algorithm costs $\cO(dn\hat{r}^3)$ flops, where $\hat{r}$ is the largest rank of $\cY$.
+\end{proposition}
+\begin{proof}
+    The first loop does not change the tensor, since
+    \begin{equation*}
+        G_{k-1}(i)G_k(j) = \big(G_{k-1}(i)R^{\top}\big)\widetilde{G}_k(j),
+    \end{equation*}
+    where $\widetilde{G}_k(j)$ are the blocks of $Q^{\top}$. Afterwards, all cores except the first one are right-orthogonal, which means that $Y^{>1}$ has orthonormal rows and $\|\cY\|_F = \|\cG_1\|_F$. By~\eqref{EQ: 9-TT-Spl},
+    \begin{equation*}
+        Y^{\langle 1\rangle} = G_1^{\mathrm{L}}Y^{>1} = U\Sigma\big(V^{\top}Y^{>1}\big),
+    \end{equation*}
+    and since the matrix $V^{\top}Y^{>1}$ has orthonormal rows, this is an SVD of $Y^{\langle 1\rangle}$. Therefore the first steps of both algorithms keep the same singular vectors and discard the same singular values.
+
+    What remains is the matrix $MY^{>1}$ with the matrix $M$ of the algorithm. It is a tensor of one order less, whose first slices are $MG_2(i)$ and whose other cores are right-orthogonal. This is the situation of the first step for a tensor of one order less, and induction proves the claim.
+
+    For each core, the QR decomposition and the SVD of a matrix with $\hat{r}$ columns and $n\hat{r}$ rows cost $\cO(n\hat{r}^3)$ flops, and so do the products of the slices.
+\end{proof}
+The cost of rounding does not depend on $n^d$, and rounding is the workhorse of all computations in the TT format.
+
+\begin{remark}[randomized rounding]
+    The orthogonalization sweep dominates the cost of rounding, and \cite{aldaas2023randomized} replaced it by a random sketch, as in the randomized SVD. Let $\cS$ be a TT with the target ranks $\ell_k$ and independent Gaussian entries in its cores. A sweep from the right to the left computes the sketches
+    \begin{equation*}
+        W_k = Y^{>k}\big(S^{>k}\big)^{\top}\in\bbR^{\hat{r}_k\times\ell_k},
+    \end{equation*}
+    and a sweep from the left to the right replaces $G_k^{\mathrm{L}}$ by an orthonormal basis of the range of $G_k^{\mathrm{L}}W_k$ and passes the coefficients to the next core. Let $\ell$ be the largest target rank, then this randomize-then-orthogonalize method costs $\cO(dn\hat{r}^2\ell)$ flops instead of $\cO(dn\hat{r}^3)$.
+
+    The savings are largest for sums of many trains, which are the bottleneck of the GMRES method in the TT format. For a sum of $s$ trains, the cost of the randomized method grows linearly in $s$, while the deterministic rounding of the sum costs $\cO(dns^3\hat{r}^3)$ flops.
+\end{remark}
+\begin{remark}[streaming]
+    TT-SVD needs the whole tensor, and rounding needs its TT. The algorithm of~\cite{kressner2023streaming} touches the tensor only through random sketches of its unfoldings. For a matrix $A$, it is the generalized Nystr\"om approximation
+    \begin{equation*}
+        A\approx A\Omega\left(\Psi^{\top}A\Omega\right)^{\dagger}\Psi^{\top}A
+    \end{equation*}
+    with two Gaussian matrices, where $\Psi$ has a few more columns than $\Omega$. For a tensor, the algorithm sketches every unfolding from both sides and obtains the cores from the sketches by least squares problems. All sketches are linear in the tensor, therefore they are computed in one pass over the data, and they are cheap to update when the tensor is a sum of sparse or low-rank terms.
+
+    For Gaussian sketches, they proved that the expected error is at most a constant times the error of the best TT approximation with slightly smaller ranks. The constant grows with $d$ in general, but each of its factors approaches one when the left sketches are much larger than the right ones.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Arithmetic and Quadrature}}{Arithmetic and Quadrature}}
+\begin{corrblock}
+Let $\cX$ and $\cY$ be two TTs with the slices and the ranks
+\begin{equation*}
+    G_k(i),\ r_k\qquad\text{and}\qquad H_k(i),\ s_k.
+\end{equation*}
+We start with the sum. It is easy to check that the slices
+\begin{equation*}
+    \begin{pmatrix} G_1(i) & H_1(i)\end{pmatrix},\qquad\begin{pmatrix} G_k(i) & 0\\ 0 & H_k(i)\end{pmatrix},\qquad\begin{pmatrix} G_d(i)\\ H_d(i)\end{pmatrix}
+\end{equation*}
+represent $\cX + \cY$ with the ranks $r_k + s_k$, since products of block diagonal matrices are block diagonal, and the first and the last slices add the two blocks. The sum costs no flops.
+
+Next, the Hadamard product $\cX\ast\cY$ has the entries $x_{i_1\cdots i_d}y_{i_1\cdots i_d}$, and the mixed product rule of the Kronecker product gives
+\begin{equation*}
+    \begin{aligned}
+        &\big(G_1(i_1)\otimes H_1(i_1)\big)\cdots\big(G_d(i_d)\otimes H_d(i_d)\big)\\
+        &\qquad = \big(G_1(i_1)\cdots G_d(i_d)\big)\otimes\big(H_1(i_1)\cdots H_d(i_d)\big) = x_{i_1\cdots i_d}y_{i_1\cdots i_d}.
+    \end{aligned}
+\end{equation*}
+Therefore the slices $G_k(i)\otimes H_k(i)$ represent $\cX\ast\cY$ with the ranks $r_ks_k$. They cost $\cO(dnr^2s^2)$ flops, and for two indices, we obtain the bound on the rank of the Hadamard product of two matrices by the product of their ranks.
+
+The inner product is computed along the train. Let
+\begin{equation*}
+    \Phi_0 = 1,\qquad\Phi_k = \sum_{i = 1}^{n_k}G_k(i)^{\top}\Phi_{k-1}H_k(i)\in\bbR^{r_k\times s_k},\quad k = 1,\dots,d,
+\end{equation*}
+then $\Phi_k = (X^{\le k})^{\top}Y^{\le k}$ by induction, and therefore
+\begin{equation*}
+    \langle\cX, \cY\rangle = \sum_{i_1,\dots,i_d}x_{i_1\cdots i_d}y_{i_1\cdots i_d} = \Phi_d.
+\end{equation*}
+If all ranks are at most $r$, this costs $\cO(dnr^3)$ flops, and the norm $\|\cX\|_F$ is a special case.
+
+Finally, we turn to matrices.
+\begin{definition}[TT matrix]
+    A matrix $A$, whose rows and columns are indexed like the entries of $\cX$, is called a \emph{TT matrix} with the ranks $t_k$ if
+    \begin{equation*}
+        a_{(i_1,\dots,i_d), (j_1,\dots,j_d)} = A_1(i_1, j_1)A_2(i_2, j_2)\cdots A_d(i_d, j_d),\qquad A_k(i, j)\in\bbR^{t_{k-1}\times t_k}.
+    \end{equation*}
+\end{definition}
+A Kronecker product of $d$ matrices is a TT matrix with the ranks one. We multiply $A$ with the vector of the entries of $\cX$. The sum over $(j_1,\dots,j_d)$ then factorizes into $d$ sums, and the mixed product rule shows that the slices
+\begin{equation*}
+    \sum_{j = 1}^{n_k}A_k(i, j)\otimes G_k(j),\quad i = 1,\dots,n_k,
+\end{equation*}
+represent the product with the ranks $t_kr_k$. If all ranks of $A$ are at most $t$, it costs $\cO(dn^2t^2r^2)$ flops.
+
+Every operation adds or multiplies the ranks, therefore an iterative method in the TT format, such as the Richardson iteration or GMRES, rounds the iterates after every step.
+
+Now we turn to quadrature. We want to compute the integral $I(f)$ of a function $f$ over $[0, 1]^d$. Let $t_i$ and $w_i$ be the $n$ nodes and weights of a rule in one variable, for example the Gauss rule, or the trapezoid rule for periodic functions, then the product rule is
+\begin{equation}\label{EQ: 9-TT-Qua}
+    Q_d(f) = \sum_{i_1 = 1}^n\cdots\sum_{i_d = 1}^nw_{i_1}\cdots w_{i_d}\,f(t_{i_1},\dots,t_{i_d}).
+\end{equation}
+Its error grows only linearly in $d$. Let $I_k$ and $Q_k$ be the integral and the rule in the variable $k$, then
+\begin{equation*}
+    Q_1\cdots Q_d - I_1\cdots I_d = \sum_{k=1}^dQ_1\cdots Q_{k-1}(Q_k - I_k)I_{k+1}\cdots I_d.
+\end{equation*}
+If the weights are positive with the sum one, as for the Gauss rule (Theorem~\ref{Thm: 3-GAU-WEI-POS}), each $Q_j$ and each $I_j$ is an average and does not increase the maximum norm, and we obtain
+\begin{equation*}
+    |Q_d(f) - I(f)|\le e_1 + \cdots + e_d,
+\end{equation*}
+where $e_k$ is the largest error of the rule in the variable $k$, over all values of the other variables.
+
+However, the product rule needs $n^d$ values of $f$. Let $\cX$ be the tensor of these values,
+\begin{equation*}
+    x_{i_1\cdots i_d} = f(t_{i_1},\dots,t_{i_d}).
+\end{equation*}
+If $\cX$ is a TT, then the sum in the product rule factorizes,
+\begin{equation*}
+    Q_d(f) = \Big(\sum_{i = 1}^nw_iG_1(i)\Big)\Big(\sum_{i = 1}^nw_iG_2(i)\Big)\cdots\Big(\sum_{i = 1}^nw_iG_d(i)\Big).
+\end{equation*}
+The $d$ sums cost $\cO(dnr^2)$ flops, and the products of the resulting small matrices are cheaper. Therefore the product rule costs $\cO(dnr^2)$ flops instead of $n^d$ function values. If a TT $\cY$ only approximates $\cX$, the Cauchy--Schwarz inequality gives
+\begin{equation*}
+    \left|Q_d(\cX) - Q_d(\cY)\right|\le\|w\|_2^d\,\|\cX - \cY\|_F,
+\end{equation*}
+where $Q_d(\cX)$ denotes the weighted sum of the entries. For the trapezoid rule, all weights are $1/n$, and the right-hand side is the root mean square of the entries of $\cX - \cY$.
+
+Many integrands have small TT ranks by the following lemma, which we use again for the quantized format.
+\begin{lemma}\label{Lem: 9-TT-Add}
+    Let $g$ be a function of one variable that satisfies
+    \begin{equation*}
+        g(y + z) = \sum_{m=1}^Ru_m(y)v_m(z)\quad\text{for all } y, z.
+    \end{equation*}
+    Let $\theta_k(i)$ be real numbers. Then the tensor
+    \begin{equation*}
+        x_{i_1\cdots i_d} = g\big(\theta_1(i_1) + \cdots + \theta_d(i_d)\big)
+    \end{equation*}
+    has TT ranks at most $R$.
+\end{lemma}
+\begin{proof}
+    In the unfolding $X^{\langle k\rangle}$, we set
+    \begin{equation*}
+        y = \theta_1(i_1) + \cdots + \theta_k(i_k),\qquad z = \theta_{k+1}(i_{k+1}) + \cdots + \theta_d(i_d).
+    \end{equation*}
+    The number $y$ depends only on the row and $z$ only on the column, and the entries are $g(y + z) = \sum_mu_m(y)v_m(z)$. Therefore $X^{\langle k\rangle}$ is a sum of $R$ matrices of rank one, and Theorem~\ref{Thm: 9-TT-Ran} gives the claim.
+\end{proof}
+\begin{example}[exponentials, sines and polynomials]
+    The identities
+    \begin{equation*}
+        \begin{aligned}
+            e^{\lambda(y + z)} &= e^{\lambda y}e^{\lambda z},\\
+            \sin(y + z) &= \sin y\cos z + \cos y\sin z,\\
+            q(y + z) &= \sum_{m=0}^p\frac{q^{(m)}(y)}{m!}z^m
+        \end{aligned}
+    \end{equation*}
+    show that $R$ is one for exponentials and two for sines. For polynomials of degree $p$, it is $p + 1$. For example, the integrand $\sin(x_1 + \cdots + x_d)$ has the TT ranks at most two on every product grid, and its product rule costs $\cO(dn)$ flops.
+\end{example}
+Products of such functions give Hadamard products of their tensors, whose ranks multiply, and a function that is close to a sum of $R$ exponentials gives the TT ranks at most $R$, up to that error.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Quantized Tensor Trains}}{Quantized Tensor Trains}}
+\label{SSec: 9-QTT}
+\begin{corrblock}
+The TT format also compresses long vectors. Let $f$ be a function on $[0, 1]$. We consider its samples at the $2^L$ points $j2^{-L}$, and we write the integer $j$ in binary digits,
+\begin{equation*}
+    j = \sum_{l=1}^Li_l2^{L-l},\qquad i_l\in\{0, 1\},
+\end{equation*}
+where $i_1$ is the most significant digit. Then the vector of the samples becomes a tensor of order $L$ with the entries
+\begin{equation}\label{EQ: 9-QTT}
+    x_{i_1\cdots i_L} = f\Big(\sum_{l=1}^Li_l2^{-l}\Big),
+\end{equation}
+where the indices start from zero, and every mode has the size two.
+\begin{definition}[quantized tensor train]
+    A TT representation of the tensor~\eqref{EQ: 9-QTT} is called a \emph{quantized tensor train} (QTT), and its TT ranks are called the QTT ranks.
+\end{definition}
+With the ranks at most $r$, a QTT stores at most $2Lr^2$ numbers instead of $2^L$. The quantized format was introduced by~\cite{oseledets2010approximation} and~\cite{khoromskij2011dlog}.
+
+\begin{example}[QTT ranks of elementary functions]
+    The tensor~\eqref{EQ: 9-QTT} has the form of Lemma~\ref{Lem: 9-TT-Add} with $\theta_l(i) = i2^{-l}$, and the identities of the last example give the following ranks.
+    \begin{enumerate}
+        \item The exponential $e^{\lambda x}$ with a complex $\lambda$ has the QTT ranks one. In fact, the tensor is the outer product of the vectors $(1, e^{\lambda2^{-l}})$.
+        \item The function $\sin(\omega x + \phi)$ has the QTT ranks at most two.
+        \item A polynomial of degree $p$ has the QTT ranks at most $p + 1$.
+    \end{enumerate}
+    None of these bounds depends on $L$.
+\end{example}
+For a smooth function, interpolation by polynomials gives approximate ranks.
+\begin{theorem}
+    Let $f\in C^{p+1}[0, 1]$ with $|f^{(p+1)}|\le M$. Then every unfolding $X^{\langle k\rangle}$ of~\eqref{EQ: 9-QTT} has an approximation $B_k$ of rank at most $p + 1$ whose entries satisfy
+    \begin{equation}
+        \max\left|X^{\langle k\rangle} - B_k\right|\le\frac{2M}{(p+1)!}\left(\frac{2^{-k}}{4}\right)^{p+1}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    Let $h = 2^{-k}$. The row of $X^{\langle k\rangle}$ determines the coarse part $y$ of the point, and the column determines the fine part $z$,
+    \begin{equation*}
+        y = \sum_{l=1}^ki_l2^{-l},\qquad z = \sum_{l=k+1}^Li_l2^{-l}\in[0, h).
+    \end{equation*}
+    The entry is $f(y + z)$ with $y + h\le 1$. Let $s_0,\dots,s_p$ be the Chebyshev nodes on $[0, h]$ with the Lagrange polynomials $\ell_m$. For each fixed $y$, we interpolate $z\mapsto f(y + z)$,
+    \begin{equation*}
+        f(y + z)\approx\sum_{m=0}^pf(y + s_m)\,\ell_m(z).
+    \end{equation*}
+    Since the nodes do not depend on the coarse part, the right-hand side, as a matrix with the rows $y$ and the columns $z$, is a sum of $p + 1$ matrices of rank one. By Theorem~\ref{Thm: 2-Int-err} and Corollary~\ref{Cor: 2-Che-err-any}, the error is at most
+    \begin{equation*}
+        \frac{M}{(p+1)!}\max_{z\in[0, h]}\prod_{m=0}^p|z - s_m| = \frac{M}{(p+1)!}\cdot\frac{h^{p+1}}{2\cdot4^p},
+    \end{equation*}
+    which is the bound of the theorem.
+\end{proof}
+This bound decreases geometrically in $k$. Let $\cY$ be computed by TT-SVD with all ranks equal to $p + 1$. Each unfolding has $2^L$ entries, and Theorem~\ref{Thm: 9-TT-SVD} together with Problem~\ref{Prb: 8-Eck-You-F} gives
+\begin{equation*}
+    \|\cX - \cY\|_F^2\le\sum_{k=1}^{L-1}\|X^{\langle k\rangle} - B_k\|_F^2\le 2^L\left(\frac{2M}{(p+1)!}\right)^2\sum_{k\ge 1}\left(\frac{2^{-k}}{4}\right)^{2p+2}.
+\end{equation*}
+We sum the geometric series and obtain
+\begin{equation*}
+    2^{-L/2}\|\cX - \cY\|_F\le\frac{4M}{\sqrt{3}\,(p+1)!\,8^{p+1}}.
+\end{equation*}
+The left-hand side is the root mean square error of the samples. It is bounded independently of $L$, while the storage $2L(p+1)^2$ grows only linearly in $L$. In this sense, the QTT resolves a smooth function on $2^L$ points with $\cO(L)$ numbers. TT-SVD applied to the samples costs $\cO(r^22^L)$ flops, and afterwards all operations of the previous subsection cost $\cO(Lr^3)$ flops.
+
+A matrix of order $2^L$ becomes a TT matrix in the same way. We write the row index and the column index in binary digits, and the pair of the $k$-th digits forms the index of the $k$-th core. Such a TT matrix is called a QTT operator.
+
+An important example is the discrete Fourier transform (DFT). Let $N = 2^L$ and
+\begin{equation*}
+    F_{st} = e^{-2\pi ist/N},\quad s, t = 0,\dots,N-1.
+\end{equation*}
+We write the indices in binary digits, but in opposite orders,
+\begin{equation*}
+    s = \sum_{k=1}^L2^{L-k}\sigma_k,\qquad t = \sum_{k=1}^L2^{k-1}\tau_k,\qquad\sigma_k, \tau_k\in\{0, 1\},
+\end{equation*}
+so that $\sigma_1$ is the most significant digit of $s$, and $\tau_1$ is the least significant digit of $t$. We have
+\begin{equation*}
+    \frac{2\pi st}{N} = \pi\sum_{k,l=1}^L2^{l-k}\sigma_k\tau_l,\qquad F(\sigma, \tau) := F_{st} = \exp\Big(-\pi i\sum_{k,l=1}^L2^{l-k}\sigma_k\tau_l\Big),
+\end{equation*}
+and we view $F$ as a QTT operator with the pair $(\sigma_k, \tau_k)$ at the core $k$. The rows and the columns of its unfolding $F^{\langle m\rangle}$ are indexed by
+\begin{equation*}
+    (\sigma_1,\dots,\sigma_m, \tau_1,\dots,\tau_m)\quad\text{and}\quad(\sigma_{m+1},\dots,\sigma_L, \tau_{m+1},\dots,\tau_L).
+\end{equation*}
+\begin{proposition}
+    Let $1\le m < L$ and $K\ge 1$. Then the unfolding $F^{\langle m\rangle}$ has an approximation of rank at most $K + 1$, and the error of every entry is at most
+    \begin{equation*}
+        \frac{2\sqrt{2}}{(K+1)!}\left(\frac{\pi}{2}\right)^{K+1}.
+    \end{equation*}
+\end{proposition}
+\begin{proof}
+    We split the double sum in the exponent into four parts, according to the positions of $k$ and $l$ relative to $m$. If $k\le m < l$, then $2^{l-k}\sigma_k\tau_l$ is an even integer, and this part contributes the factor one. If $l\le m < k$, then
+    \begin{equation*}
+        \sum_{k>m}\sum_{l\le m}2^{l-k}\sigma_k\tau_l = 2xy,
+    \end{equation*}
+    where
+    \begin{equation*}
+        x = \sum_{k=m+1}^L2^{m-k}\sigma_k,\qquad y = \sum_{l=1}^m2^{l-m-1}\tau_l.
+    \end{equation*}
+    Both numbers lie in $[0, 1)$, and $y$ depends only on the row, while $x$ depends only on the column. The other two parts depend only on the row or only on the column, therefore
+    \begin{equation*}
+        F^{\langle m\rangle} = D_1ED_2,\qquad E = \left(e^{-2\pi ixy}\right),
+    \end{equation*}
+    where the diagonal matrices $D_1$ and $D_2$ have entries of modulus one.
+
+    We interpolate in $x$ at the $K + 1$ Chebyshev nodes $c_{\alpha}$ on the unit interval, with the Lagrange polynomials $\ell_{\alpha}$,
+    \begin{equation*}
+        e^{-2\pi ixy}\approx\sum_{\alpha=0}^Ke^{-2\pi ic_{\alpha}y}\,\ell_{\alpha}(x),
+    \end{equation*}
+    which is a matrix of rank at most $K + 1$. The real and the imaginary parts have the $(K+1)$-th derivatives in $x$ bounded by $(2\pi)^{K+1}$, and as in the proof of the last theorem, the error of each part is at most
+    \begin{equation*}
+        \frac{(2\pi)^{K+1}}{(K+1)!}\cdot\frac{1}{2\cdot4^K} = \frac{2}{(K+1)!}\left(\frac{\pi}{2}\right)^{K+1}.
+    \end{equation*}
+    The modulus of the complex error is at most $\sqrt{2}$ times larger, and the factors $D_1$ and $D_2$ do not change the moduli.
+\end{proof}
+All entries of $F$ have the modulus one, which means $\|F^{\langle m\rangle}\|_F = 2^L$, and the relative error in the Frobenius norm satisfies the same bound. By Theorem~\ref{Thm: 9-TT-SVD}, the DFT has a QTT approximation with the ranks $K + 1$ whose relative error is at most $\sqrt{L-1}$ times this bound. The bound of the proposition decays faster than any exponential in $K$, and it does not depend on $L$.
+\begin{remark}[order of the digits]
+    The exponential decay of the singular values of these unfoldings, uniformly in $L$, was proved by~\cite{chen2023quantum}, who also showed that the opposite orders of the digits are essential.
+\end{remark}
+
+Explicit cores with an error bound were given by~\cite{chen2026direct}. Let
+\begin{equation*}
+    c_{\beta} = \frac{1 - \cos(\pi\beta/K)}{2},\quad\beta = 0,\dots,K,
+\end{equation*}
+be the Chebyshev--Lobatto points on $[0, 1]$, and let $P_{\alpha}$ be their Lagrange polynomials. The interior slices $A(\sigma, \tau)$ are matrices of order $K + 1$ with the entries
+\begin{equation*}
+    A(\sigma, \tau)_{\alpha\beta} = P_{\alpha}\Big(\frac{\sigma + c_{\beta}}{2}\Big)e^{-\pi i(\sigma + c_{\beta})\tau},\quad\alpha, \beta = 0,\dots,K,
+\end{equation*}
+the first slices are the sums of all rows of $A(\sigma, \tau)$, and the last slices are its columns with $\beta = 0$.
+\begin{theorem}
+    Let $K\ge 2$, and let $F_K$ be the QTT operator with these cores. Then
+    \begin{equation}
+        \max_{\sigma, \tau}\left|F_K(\sigma, \tau) - F(\sigma, \tau)\right|\le\frac{\Lambda_K^{L-1} - 1}{\Lambda_K - 1}E_K,
+    \end{equation}
+    where $\Lambda_K\le 1 + \frac{2}{\pi}\log(K + 1)$ is the Lebesgue constant of the Chebyshev--Lobatto points. The number
+    \begin{equation*}
+        E_K\le\frac{4}{K - \pi/2}\left(\frac{\pi}{2}\right)^{K+1}\left(\frac{e}{K}\right)^K
+    \end{equation*}
+    is the largest error of the interpolation of the functions $x\mapsto e^{-2\pi ixy}$ at these points, over $y\in[0, 1]$.
+\end{theorem}
+The Lebesgue constant controls how the errors of the $L$ interpolation steps accumulate.
+
+Now let $u$ be a vector given as a QTT with the ranks $r$, where the digits of its index are ordered like those of $t$. A QTT in the usual order, with the most significant digit first, is reversed for free by the slices $G_{L+1-k}(i)^{\top}$. The product $F_Ku$ is a QTT with the ranks $(K+1)r$ in the usual order of the digits. It costs $\cO(LK^2r^2)$ flops, and its rounding costs $\cO(LK^3r^3)$ flops. The FFT costs $\cO(N\log N)$ flops, which is exponential in $L$, therefore the QTT format makes the DFT much cheaper when the input has small QTT ranks.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Laplace-Like Equations}}{Laplace-Like Equations}}
+\begin{corrblock}
+Many tensors in computations are solutions of linear equations, and we consider the equation
+\begin{equation}\label{EQ: 9-Lap}
+    \cX\times_1A_1 + \cX\times_2A_2 + \cdots + \cX\times_dA_d = \cB,\qquad A_k\in\bbR^{n_k\times n_k}.
+\end{equation}
+For $d = 2$, it is the Sylvester equation $A_1X + XA_2^{\top} = B$. For the finite difference matrices $A_k = A_0$, it is the discrete Poisson equation in $d$ dimensions, whose matrix is the Kronecker sum~\eqref{EQ: 8-Poi-2D} with $d$ terms. The operator of this equation is a TT matrix with the ranks two (Problem~\ref{Prb: 9-TT-Lap}), therefore the methods of this section apply if the solution has small TT ranks.
+
+Each unfolding of the solution satisfies a matrix equation of the same kind. Let $S_k$ be the matrix of the first $k$ terms of the equation, acting on tensors of order $k$. With the matrix $-T_k$ of the remaining terms, we obtain
+\begin{equation*}
+    S_kX^{\langle k\rangle} - X^{\langle k\rangle}T_k^{\top} = B^{\langle k\rangle}.
+\end{equation*}
+Let the matrices $A_j$ be normal with the eigenvalues in an interval $[a, b]$ with $a > 0$. Then the eigenvalues of $S_k$ and $T_k$ lie in the intervals
+\begin{equation*}
+    E_k = [ka, kb],\qquad F_k = [-(d-k)b, -(d-k)a],
+\end{equation*}
+which are separated by zero.
+
+The singular values of the solution of such an equation decay fast, at a rate that is given by the following number.
+\begin{definition}[Zolotarev number]
+    The Zolotarev number of two sets $E$ and $F$ is
+    \begin{equation*}
+        Z_s(E, F) = \inf_r\frac{\sup_{z\in E}|r(z)|}{\inf_{z\in F}|r(z)|},
+    \end{equation*}
+    where the infimum is over all rational functions $r$ whose numerator and denominator have degree at most $s$.
+\end{definition}
+It is the rational analogue of the polynomial minimax problem of the Chebyshev iteration. A rational function can be small on $E$ and large on $F$ at the same time. Therefore $Z_s(E, F)$ decays geometrically in $s$ when the two sets are separated.
+
+Let $A$ and $B$ be normal matrices whose eigenvalues lie in $E$ and in $F$, respectively. If $X$ solves the Sylvester equation
+\begin{equation*}
+    AX - XB = C,
+\end{equation*}
+then Problem~\ref{Prb: 9-ADI} shows
+\begin{equation*}
+    \sigma_{s\nu+1}(X)\le Z_s(E, F)\|X\|_2,\qquad\nu = \mathrm{rank}\,C.
+\end{equation*}
+For the TT ranks,~\cite{shi2021compressibility} proved the following result, which we state in a simplified form with the relative Frobenius error $\delta$.
+\begin{theorem}
+    Let the matrices $A_j$ be normal with the eigenvalues in $[a, b]$, where $a > 0$. Let $\cX$ solve~\eqref{EQ: 9-Lap}, and let $\nu_k$ be the rank of $B^{\langle k\rangle}$. Then for every $\delta\in(0, 1)$, each unfolding has an approximation $\widetilde{X}$ with
+    \begin{equation}
+        \|X^{\langle k\rangle} - \widetilde{X}\|_F\le\delta\|\cX\|_F,\qquad\mathrm{rank}\,\widetilde{X}\le\nu_k\left\lceil\frac{1}{\pi^2}\log\frac{16b}{a}\,\log\frac{4}{\delta}\right\rceil.
+    \end{equation}
+\end{theorem}
+With $\delta = \eps/\sqrt{d-1}$, Theorem~\ref{Thm: 9-TT-SVD} turns this into a TT approximation with the relative error $\eps$. For the discrete Laplacian, the ratio $b/a$ grows like $n^2$, therefore the TT ranks grow only like $\log n\log(1/\eps)$ times the ranks of the right-hand side.
+\begin{example}[Poisson equation in three dimensions]
+    Consider the discrete Poisson equation on $n\times n\times n$ grid points with a constant right-hand side. All unfoldings of the right-hand side have rank one, therefore the TT ranks of the solution grow like $\log n\log(1/\eps)$, and the solution has a TT approximation with
+    \begin{equation*}
+        \cO\left(n(\log n)^2(\log(1/\eps))^2\right)
+    \end{equation*}
+    parameters. The mode-$k$ unfolding satisfies a Sylvester equation as well, and the same argument bounds the multilinear ranks of the Tucker format.
+\end{example}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Tensor Networks}}{Tensor Networks}}
+\label{SSec: 9-Net}
+\begin{corrblock}
+All formats of this chapter are built from small tensors that are summed over shared indices, and a graph describes this structure.
+\begin{definition}[tensor network]
+    Let $(V, E)$ be a graph. Each edge $e$ carries a \emph{bond index} $\beta_e$, whose number of values $r_e$ is called the bond dimension. Each index of $\cX$ is called a physical index and is attached to one vertex. Each vertex $v$ carries a core $\cC_v$, whose indices are the bond indices of the edges at this vertex and the physical indices attached to it. The tensor network represents
+    \begin{equation*}
+        x_{i_1\cdots i_d} = \sum_{\beta}\prod_{v\in V}\cC_v\big(\beta_{E(v)}, i_{P(v)}\big),
+    \end{equation*}
+    where $E(v)$ and $P(v)$ are the edges and the physical indices at $v$, and the sum is over all bond indices.
+\end{definition}
+\begin{example}[formats as networks]
+    A TT is a network on a path, with one physical index at each vertex. A Tucker decomposition is a network on a star, whose center carries the core tensor without physical indices, and whose $k$-th leaf carries the factor $U_k$ with the index $i_k$. Its bond dimensions are the multilinear ranks. The hierarchical Tucker format of~\cite{9hackbusch2009new} uses a binary tree. A TT on a cycle is called a tensor ring, and its entries are
+    \begin{equation*}
+        x_{i_1\cdots i_d} = \tr{G_1(i_1)G_2(i_2)\cdots G_d(i_d)}.
+    \end{equation*}
+\end{example}
+For a set $S$ of physical indices, let $X^{\langle S\rangle}$ be the unfolding with the rows $i_S$ and the columns $i_{S^c}$. The next theorem bounds its rank by the bonds that separate $S$ from the rest.
+\begin{theorem}\label{Thm: 9-Cut}
+    Let the vertices be split into two sets $V_1$ and $V_2$, such that the physical indices in $S$ are attached to $V_1$ and the others to $V_2$. Let $C$ be the set of edges between the two sets. Then
+    \begin{equation}
+        \mathrm{rank}\,X^{\langle S\rangle}\le\prod_{e\in C}r_e.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    Every edge lies inside one of the two sets or in $C$. We first sum over the bond indices inside each set and obtain
+    \begin{equation*}
+        x_{i_1\cdots i_d} = \sum_{\beta_C}a(i_S, \beta_C)\,b(\beta_C, i_{S^c}),
+    \end{equation*}
+    where $a$ is the contraction of the cores in the first set, and $b$ is the contraction of the cores in the second set. The multi-index $\beta_C$ of the bonds in $C$ takes $\prod_{e\in C}r_e$ values. Therefore $X^{\langle S\rangle}$ is the product of two matrices with this inner dimension.
+\end{proof}
+For a TT and $S = \{1,\dots,k\}$, the cut consists of the bond $k$, and we recover~\eqref{EQ: 9-TT-Spl}. For a block of indices in the middle of the train, the cut has two bonds,
+\begin{equation*}
+    \mathrm{rank}\,X^{\langle\{j+1,\dots,k\}\rangle}\le r_jr_k,
+\end{equation*}
+which means that a TT is efficient only if strongly coupled indices are neighbors in the train (Problem~\ref{Prb: 9-TT-Ord}).
+
+For a tree, each edge splits the physical indices into two sets, and the rank of the corresponding unfolding bounds the bond dimension of this edge from below. A construction as in the proof of Theorem~\ref{Thm: 9-TT-Ran} shows that these lower bounds are attained. For a cycle, every set $S = \{1,\dots,k\}$ is separated by two bonds.
+\begin{remark}[contraction order]
+    A network is evaluated by contracting two cores at a time. Contracting two cores costs the product of the dimensions of all their indices, where each index is counted once, and the total cost depends on the order. For the inner product of two trains, we contract along the train as for $\Phi_k$ above, and each step costs $\cO(nr^3)$ flops. If we first contract all cores of one train instead, we form the full tensor with $n^d$ entries.
+
+    Consider a network on an $m\times m$ grid with the bond dimension $r$. The contraction row by row produces tensors with $m$ open bonds and $r^m$ entries. For general graphs, the cheapest order is difficult to find, and heuristic orders are used.
+\end{remark}
+\end{corrblock}
+
+\section{\texorpdfstring{\corr{Matrix Multiplication}}{Matrix Multiplication}}
+\label{Sec: 9-MM}
+\begin{corrblock}
+The product of two $n\times n$ matrices, computed from the definition
+\begin{equation*}
+    c_{ik} = \sum_{j=1}^na_{ij}b_{jk},\quad i, k = 1, \dots, n,
+\end{equation*}
+costs $n^3$ multiplications and $n^3 - n^2$ additions. The dense algorithms of Chapter~\ref{Ch: 8-Mat-Com} can be arranged in blocks so that most of their work is spent in matrix products, therefore a faster matrix product makes all of them faster. In this section, we ask how fast two matrices can be multiplied, and it turns out that the answer is determined by the rank of a single tensor.
+
+Throughout the section, the entries lie in a field $F$. For computations, $F = \bbR$ or $F = \bbC$, and we assume this unless we say otherwise.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Bilinear Algorithms}}{Bilinear Algorithms}}
+\begin{corrblock}
+We denote by $e_{ij}$ the matrix with the entry one at the position $(i, j)$ and zeros elsewhere, and we regard the matrices of a fixed size as vectors, so that $e_{ij}$ is a standard basis vector.
+\begin{definition}[matrix multiplication tensor]
+    For positive integers $a, b, c$, the matrix multiplication tensor is
+    \begin{equation}
+        \langle a, b, c\rangle = \sum_{i=1}^a\sum_{j=1}^b\sum_{k=1}^ce_{ij}\circ e_{jk}\circ e_{ki}\in F^{ab\times bc\times ca}.
+    \end{equation}
+    We write $T_n = \langle n, n, n\rangle$.
+\end{definition}
+The tensor describes the product $AB$ of two matrices $A\in F^{a\times b}$ and $B\in F^{b\times c}$. Its trilinear form is
+\begin{equation*}
+    \sum_{i=1}^a\sum_{j=1}^b\sum_{k=1}^ca_{ij}b_{jk}c_{ki} = \tr{ABC},\quad C\in F^{c\times a},
+\end{equation*}
+and the coefficient of $c_{ki}$ is the entry $(AB)_{ik}$. We index the third factor by $(k, i)$ instead of $(i, k)$. With this choice, a cyclic permutation of the three factors maps $\langle a, b, c\rangle$ to $\langle b, c, a\rangle$ (Problem~\ref{Prb: 9-Sym}).
+
+\begin{definition}[bilinear algorithm]
+    A bilinear algorithm with $r$ multiplications for $\langle a, b, c\rangle$ computes the products
+    \begin{equation*}
+        m_t = \Big(\sum_{i,j}\alpha^{(t)}_{ij}a_{ij}\Big)\Big(\sum_{j,k}\beta^{(t)}_{jk}b_{jk}\Big),\quad t = 1, \dots, r,
+    \end{equation*}
+    and returns the linear combinations
+    \begin{equation*}
+        (AB)_{ik} = \sum_{t=1}^r\gamma^{(t)}_{ik}m_t.
+    \end{equation*}
+    All coefficients in these formulas are fixed numbers.
+\end{definition}
+\begin{theorem}\label{Thm: 9-Bil}
+    A bilinear algorithm is correct for all $A$ and $B$ if and only if
+    \begin{equation}
+        \langle a, b, c\rangle = \sum_{t=1}^r\alpha^{(t)}\circ\beta^{(t)}\circ\tilde{\gamma}^{(t)},\qquad\tilde{\gamma}^{(t)}_{ki} = \gamma^{(t)}_{ik}.
+    \end{equation}
+    In particular, the least number of multiplications in a bilinear algorithm is the rank $R(\langle a, b, c\rangle)$.
+\end{theorem}
+\begin{proof}
+    Both sides of the formula for $(AB)_{i'k'}$ are bilinear in $A$ and $B$. Therefore the algorithm is correct if and only if the coefficients of $a_{ij}b_{j'k}$ agree on the two sides, which means
+    \begin{equation*}
+        \delta_{ii'}\delta_{jj'}\delta_{kk'} = \sum_{t=1}^r\alpha^{(t)}_{ij}\beta^{(t)}_{j'k}\gamma^{(t)}_{i'k'}
+    \end{equation*}
+    for all indices. On the other hand, the definition of the tensor gives
+    \begin{equation*}
+        \langle a, b, c\rangle_{(i,j),(j',k),(k',i')} = \sum_{I, J, K}(e_{IJ})_{ij}(e_{JK})_{j'k}(e_{KI})_{k'i'} = \delta_{jj'}\delta_{kk'}\delta_{ii'},
+    \end{equation*}
+    which is the left-hand side, and the right-hand side is the same entry of the sum of the rank-one tensors.
+\end{proof}
+A bilinear algorithm never multiplies two entries of $A$, or two entries of $B$, and in each product the factor from $A$ stands on the left. Therefore the algorithm does not use the commutativity of the entries, and it remains correct when the entries are matrix blocks. This is why bilinear algorithms can be applied recursively.
+
+The Kronecker product of Section~\ref{SSec: 8-Spa} extends to tensors of order three. For two such tensors $\cS$ and $\cT$, the tensor $\cS\otimes\cT$ has the entries
+\begin{equation*}
+    (\cS\otimes\cT)_{(i,i'),(j,j'),(k,k')} = s_{ijk}t_{i'j'k'},
+\end{equation*}
+where each index pair is one index of the product. It is not difficult to check that the Kronecker product of two rank-one tensors is a rank-one tensor,
+\begin{equation*}
+    (u\circ v\circ w)\otimes(u'\circ v'\circ w') = (u\otimes u')\circ(v\otimes v')\circ(w\otimes w'),
+\end{equation*}
+therefore the rank is submultiplicative,
+\begin{equation*}
+    R(\cS\otimes\cT)\le R(\cS)R(\cT).
+\end{equation*}
+For two matrix multiplication tensors, each term of the product is
+\begin{equation*}
+    (e_{ij}\circ e_{jk}\circ e_{ki})\otimes(e_{i'j'}\circ e_{j'k'}\circ e_{k'i'}) = e_{(i,i')(j,j')}\circ e_{(j,j')(k,k')}\circ e_{(k,k')(i,i')},
+\end{equation*}
+and after renumbering the index pairs, we obtain
+\begin{equation}
+    \langle a, b, c\rangle\otimes\langle a', b', c'\rangle\cong\langle aa', bb', cc'\rangle,\qquad T_n\otimes T_m\cong T_{nm},
+\end{equation}
+where $\cong$ means equality after a permutation of the indices in each mode. This is block matrix multiplication, in which an $aa'\times bb'$ matrix is an $a\times b$ block matrix with blocks of size $a'\times b'$.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Strassen's Algorithm}}{Strassen's Algorithm}}
+\begin{corrblock}
+The product of two $2\times 2$ matrices takes eight multiplications by the definition, and~\cite{9strassen1969gaussian} discovered that seven multiplications suffice. For $2\times 2$ block matrices $A$ and $B$, we compute the seven products
+\begin{equation}
+    \begin{aligned}
+        M_1 &= (A_{11} + A_{22})(B_{11} + B_{22}), & M_2 &= (A_{21} + A_{22})B_{11},\\
+        M_3 &= A_{11}(B_{12} - B_{22}), & M_4 &= A_{22}(B_{21} - B_{11}),\\
+        M_5 &= (A_{11} + A_{12})B_{22}, & M_6 &= (A_{21} - A_{11})(B_{11} + B_{12}),\\
+        M_7 &= (A_{12} - A_{22})(B_{21} + B_{22}),
+    \end{aligned}
+\end{equation}
+and combine them into
+\begin{equation*}
+    \begin{aligned}
+        C_{11} &= M_1 + M_4 - M_5 + M_7, & C_{12} &= M_3 + M_5,\\
+        C_{21} &= M_2 + M_4, & C_{22} &= M_1 - M_2 + M_3 + M_6.
+    \end{aligned}
+\end{equation*}
+\begin{theorem}\label{Thm: 9-Str}
+    These formulas give $C = AB$ for $2\times 2$ block matrices with square blocks of any size. Therefore $R(T_2)\le 7$. If $n = 2^k$, the recursive algorithm multiplies two $n\times n$ matrices with
+    \begin{equation}
+        S(n) = 7n^{\log_27} - 6n^2
+    \end{equation}
+    arithmetic operations. For every $n$, the cost is $\cO(n^{\log_27}) = \cO(n^{2.81})$.
+\end{theorem}
+\begin{proof}
+    We check $C_{22}$, and the other blocks are similar. Expanding the products and keeping the order of the factors, we obtain
+    \begin{equation*}
+        \begin{aligned}
+            M_1 - M_2 + M_3 + M_6 &= A_{11}B_{11} + A_{11}B_{22} + A_{22}B_{11} + A_{22}B_{22}\\
+            &\quad - A_{21}B_{11} - A_{22}B_{11} + A_{11}B_{12} - A_{11}B_{22}\\
+            &\quad + A_{21}B_{11} + A_{21}B_{12} - A_{11}B_{11} - A_{11}B_{12}\\
+            &= A_{21}B_{12} + A_{22}B_{22}.
+        \end{aligned}
+    \end{equation*}
+    The formulas form a bilinear algorithm with seven multiplications, and Theorem~\ref{Thm: 9-Bil} gives $R(T_2)\le 7$.
+
+    The seven products need ten additions of blocks, and the four outputs need eight more. If we compute the products of the blocks of size $n/2$ recursively, the cost satisfies
+    \begin{equation*}
+        S(n) = 7S(n/2) + 18(n/2)^2,\qquad S(1) = 1.
+    \end{equation*}
+    It is easy to check that $7n^{\log_27} - 6n^2$ satisfies this recursion, since $7(n/2)^{\log_27} = n^{\log_27}$. For other $n$, we pad the matrices with zeros to the next power of two, which is less than $2n$.
+\end{proof}
+\begin{remark}[cutoff]
+    In practice, the recursion stops at a size $n_0$, and the blocks of this size are multiplied by the definition. For a matrix of even size $m$, one step of the recursion on top of the classical product of the blocks costs
+    \begin{equation*}
+        7\Big(2\Big(\frac{m}{2}\Big)^3 - \Big(\frac{m}{2}\Big)^2\Big) + 18\Big(\frac{m}{2}\Big)^2 = \frac{7}{4}m^3 + \frac{11}{4}m^2
+    \end{equation*}
+    operations, while the classical product costs $2m^3 - m^2$ operations. Therefore the step pays off for $m\ge 16$. On a computer, the best cutoff also depends on the cost of memory access.
+\end{remark}
+\begin{remark}[number of additions]
+    The leading coefficient of $S(n)$ comes from the number of additions. With $\ell$ additions of blocks in each step, the same recursion gives
+    \begin{equation*}
+        S(n) = \Big(1 + \frac{\ell}{3}\Big)n^{\log_27} - \frac{\ell}{3}n^2.
+    \end{equation*}
+    Winograd's variant of the algorithm needs 15 additions, which gives the leading coefficient 6. By transforming the matrices to an alternative basis,~\cite{karstadt2020matrix} reduced the leading coefficient to 5, and they proved that 5 is optimal for the algorithms with a $2\times 2$ base case.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The Exponent of Matrix Multiplication}}{The Exponent of Matrix Multiplication}}
+\begin{corrblock}
+\begin{definition}[exponent of matrix multiplication]
+    The exponent of matrix multiplication is
+    \begin{equation}
+        \omega = \inf\left\{\tau : \text{two } n\times n \text{ matrices can be multiplied with } \cO(n^{\tau}) \text{ arithmetic operations}\right\}.
+    \end{equation}
+\end{definition}
+Here the arithmetic operations are additions, subtractions, multiplications and divisions in $F$, and the constant in $\cO(n^{\tau})$ may depend on $\tau$.
+\begin{theorem}\label{Thm: 9-Exp}
+    \begin{enumerate}
+        \item For all $n, m\ge 1$,
+        \begin{equation*}
+            n^2\le R(T_n)\le n^3,\qquad R(T_{nm})\le R(T_n)R(T_m).
+        \end{equation*}
+        \item If $R(T_n)\le r$ for some $n\ge 2$, then
+        \begin{equation*}
+            \omega\le\log_nr.
+        \end{equation*}
+        \item The exponent is determined by the ranks,
+        \begin{equation}
+            \omega = \inf_{n\ge 2}\log_nR(T_n),
+        \end{equation}
+        and $2\le\omega\le\log_27$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    1. The definition of $T_n$ has $n^3$ terms, and the submultiplicativity follows from $T_{nm}\cong T_n\otimes T_m$. For the lower bound, we recall from Section~\ref{SSec: 9-Ten-Ran} that the rank, and even the border rank, of a tensor is at least the rank of each of its unfoldings. In the mode-1 unfolding of $T_n$, the row $(i, j)$ has the entry one in the columns
+    \begin{equation*}
+        \left((j, k), (k, i)\right),\quad k = 1, \dots, n,
+    \end{equation*}
+    and zeros elsewhere. Different rows have disjoint supports, therefore the unfolding has rank $n^2$, and $R(T_n)\ge\underline{R}(T_n)\ge n^2$.
+
+    2. By part 1, $r\ge n^2$, and we first let $r > n^2$. By Theorem~\ref{Thm: 9-Bil}, there is a bilinear algorithm for $T_n$ with $r$ multiplications. Let $N = n^k$. We regard two $N\times N$ matrices as $n\times n$ block matrices and compute the $r$ products of blocks recursively. The linear combinations cost at most $C(N/n)^2$ operations, where $C$ depends only on the algorithm, which means that the cost $S(N)$ satisfies
+    \begin{equation*}
+        S(N)\le rS(N/n) + C(N/n)^2,\qquad S(1) = 1.
+    \end{equation*}
+    By induction, we obtain
+    \begin{equation*}
+        S(n^k)\le r^k + C\sum_{l=0}^{k-1}r^ln^{2(k-1-l)} = r^k + C\,\frac{r^k - n^{2k}}{r - n^2}\le\Big(1 + \frac{C}{r - n^2}\Big)N^{\log_nr}.
+    \end{equation*}
+    For other sizes, we pad the matrices with zeros to the next power of $n$, which is less than $nN$. If $r = n^2$, the same induction gives $S(n^k)\le(1 + Ck)N^2$. In both cases, $\omega\le\log_nr$.
+
+    3. Part 2 gives $\omega\le\inf_n\log_nR(T_n)$. Conversely, let an algorithm multiply $n\times n$ matrices with at most $Cn^{\tau}$ operations, and let $q$ be the number of its multiplications. If the algorithm uses no divisions, Problem~\ref{Prb: 9-Bil-Par} shows that
+    \begin{equation*}
+        R(T_n)\le 2q\le 2Cn^{\tau},
+    \end{equation*}
+    and Lemma~2.4 of~\cite{9openai2026nine} proves the same bound for algorithms with divisions, which goes back to the removal of divisions by~\cite{9strassen1973vermeidung}. Therefore $\log_nR(T_n)\le\tau + \log_n(2C)$, which tends to $\tau$. The bounds $2\le\omega\le\log_27$ follow from part 1 and Strassen's algorithm.
+\end{proof}
+In particular, $R(T_n)\ge n^{\omega}$ for every $n\ge 2$. An improvement at one fixed size $n$ gives a faster algorithm for all sizes, because $T_n^{\otimes k}\cong T_{n^k}$.
+\begin{remark}[inversion]
+    Other dense matrix computations have the same exponent. For example, let $A$ be symmetric positive definite, then the leading block $A_{11}$ is symmetric positive definite, and so is the Schur complement
+    \begin{equation*}
+        S = A_{22} - A_{21}A_{11}^{-1}A_{12}
+    \end{equation*}
+    as in~\eqref{EQ: 8-Sch-Com}. The inverse is
+    \begin{equation*}
+        A^{-1} = \begin{pmatrix} A_{11}^{-1} + A_{11}^{-1}A_{12}S^{-1}A_{21}A_{11}^{-1} & -A_{11}^{-1}A_{12}S^{-1}\\ -S^{-1}A_{21}A_{11}^{-1} & S^{-1}\end{pmatrix}.
+    \end{equation*}
+    We invert $A_{11}$ and $S$ recursively, and the rest needs six products of blocks. Let $I(n)$ and $M(n)$ be the costs of the inversion and the multiplication, then
+    \begin{equation*}
+        I(n)\le 2I(n/2) + 6M(n/2) + \cO(n^2).
+    \end{equation*}
+    If $M(n)\le Cn^{\tau}$ with $\tau > 2$, unrolling the recursion gives
+    \begin{equation*}
+        I(n)\le 6C\sum_{l\ge 0}2^l\Big(\frac{n}{2^{l+1}}\Big)^{\tau} + \cO(n^2) = \cO(n^{\tau}),
+    \end{equation*}
+    since $2^{1-\tau} < 1$. Therefore the inversion is not more expensive than the multiplication, up to a constant factor.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Approximate Algorithms}}{Approximate Algorithms}}
+\begin{corrblock}
+By Theorem~\ref{Thm: 9-W-Bor}, a limit of tensors of rank two can have rank three. In its proof, the approximating tensors are polynomials in a parameter divided by a power of the parameter, and an approximate algorithm makes use of the same idea.
+\begin{definition}[approximate bilinear algorithm]
+    An approximate bilinear algorithm with $r$ multiplications for $\langle a, b, c\rangle$ is a decomposition
+    \begin{equation}
+        \sum_{t=1}^r\alpha^{(t)}(\eps)\circ\beta^{(t)}(\eps)\circ\tilde{\gamma}^{(t)}(\eps) = \eps^h\langle a, b, c\rangle + \eps^{h+1}\cE(\eps),
+    \end{equation}
+    where all vectors on the left and the tensor $\cE(\eps)$ have entries that are polynomials in a parameter $\eps$, and $h\ge 0$ is an integer.
+\end{definition}
+We divide by $\eps^h$ and let $\eps\to 0$. Then we see that $\langle a, b, c\rangle$ is a limit of tensors of rank at most $r$, which means that its border rank is at most $r$. As an algorithm, the decomposition computes $AB + \cO(\eps)$ with $r$ multiplications.
+\begin{example}[Bini, Capovani, Romani and Lotti]\label{Exa: 9-Bin}
+    For the product of two $2\times 2$ matrices with $a_{22} = 0$, the definition uses six multiplications, and~\cite{bini1979n} found an approximate algorithm with five multiplications. One version of the algorithm computes
+    \begin{equation*}
+        \begin{aligned}
+            m_1 &= (a_{12} + \eps a_{11})(b_{12} + \eps b_{22}), & m_2 &= (a_{21} + \eps a_{11})b_{11},\\
+            m_3 &= a_{12}b_{12}, & m_4 &= a_{21}(b_{11} + b_{12} + \eps b_{21}),\\
+            m_5 &= (a_{12} + a_{21})(b_{12} + \eps b_{21}),
+        \end{aligned}
+    \end{equation*}
+    and expanding the products, we obtain
+    \begin{equation*}
+        \begin{aligned}
+            c_{11} &= \frac{1}{\eps}(m_2 - m_3 - m_4 + m_5), & c_{12} &= \frac{1}{\eps}(m_1 - m_3) - \eps a_{11}b_{22},\\
+            c_{21} &= m_2 - \eps a_{11}b_{11}, & c_{22} &= m_5 - m_3 - \eps(a_{12} + a_{21})b_{21}.
+        \end{aligned}
+    \end{equation*}
+    We drop the terms with the factor $\eps$ and compute the four entries with the error $\cO(\eps)$.
+\end{example}
+In floating-point arithmetic, the division by $\eps$ amplifies the rounding errors by the factor $1/\eps$, therefore approximate algorithms are not used directly. Their value is that they lead to exact algorithms with a small exponent. The following theorem was proved by~\cite{bini1980relations}, and we give a proof by interpolation.
+\begin{theorem}\label{Thm: 9-Bin}
+    If $T_n$ has an approximate bilinear algorithm with $r$ multiplications, then $\omega\le\log_nr$.
+\end{theorem}
+\begin{proof}
+    Let $P(\eps)$ be the left-hand side of the approximate algorithm, and let $D$ be its degree in $\eps$. For an integer $s\ge 1$, the Kronecker power satisfies
+    \begin{equation*}
+        P(\eps)^{\otimes s} = \eps^{sh}T_n^{\otimes s} + \cO(\eps^{sh+1}),
+    \end{equation*}
+    which is a polynomial of degree at most $sD$ in $\eps$. For each fixed $\eps$, it is a sum of $r^s$ rank-one tensors. We choose distinct numbers $\eps_0, \dots, \eps_{sD}$. Since the Vandermonde matrix is invertible (Theorem~\ref{Thm: 2-Uni-Exi}), there are numbers $\lambda_l$ with
+    \begin{equation*}
+        \sum_{l=0}^{sD}\lambda_l\eps_l^{\,m} = \delta_{m,sh},\quad m = 0, \dots, sD,
+    \end{equation*}
+    and these combinations extract the coefficient of $\eps^{sh}$,
+    \begin{equation*}
+        T_{n^s}\cong T_n^{\otimes s} = \sum_{l=0}^{sD}\lambda_lP(\eps_l)^{\otimes s}.
+    \end{equation*}
+    The right-hand side is a sum of $(sD + 1)r^s$ rank-one tensors, therefore Theorem~\ref{Thm: 9-Exp} gives
+    \begin{equation*}
+        \omega\le\log_{n^s}\left((sD + 1)r^s\right) = \log_nr + \frac{\log(sD + 1)}{s\log n},
+    \end{equation*}
+    and we let $s\to\infty$.
+\end{proof}
+Two copies of the algorithm of Bini, Capovani, Romani and Lotti give an approximate algorithm with ten multiplications for $\langle 3, 2, 2\rangle$, and in Problem~\ref{Prb: 9-Sym}, we turn it into the bound
+\begin{equation*}
+    \omega\le\frac{3\log 10}{\log 12} < 2.78.
+\end{equation*}
+
+Approximate algorithms are most useful for several independent products at once. The \emph{direct sum} $\cS\oplus\cT$ of two tensors has $\cS$ and $\cT$ as diagonal blocks and zeros elsewhere, and it describes two independent computations. The following asymptotic sum inequality was proved by~\cite{schonhage1981partial}.
+\begin{theorem}[Sch\"onhage]
+    Let $n_1, \dots, n_p$ be positive integers. If $T_{n_1}\oplus\cdots\oplus T_{n_p}$ has an approximate bilinear algorithm with $r$ multiplications, then
+    \begin{equation}
+        n_1^{\omega} + \cdots + n_p^{\omega}\le r.
+    \end{equation}
+\end{theorem}
+For $p$ copies of $T_n$, the theorem gives
+\begin{equation*}
+    \omega\le\log_n\frac{r}{p},
+\end{equation*}
+which means that $p$ products computed together can be cheaper than one product computed $p$ times. The laser method of~\cite{9strassen1987relative} and its refinements extract such direct sums from high tensor powers of a fixed tensor.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Polynomial Multiplication}}{Polynomial Multiplication}}
+\begin{corrblock}
+The product of two polynomials is a bilinear map with a much smaller rank than the matrix product, and it is the starting point of the bound $9/4$. We say that a polynomial has length $a$ if its degree is less than $a$. The product $h = fg$ of
+\begin{equation*}
+    f(z) = \sum_{i=0}^{a-1}f_iz^i,\qquad g(z) = \sum_{j=0}^{b-1}g_jz^j
+\end{equation*}
+has the length $a + b - 1$ and the coefficients
+\begin{equation*}
+    h_k = \sum_{i+j=k}f_ig_j,\quad k = 0, \dots, a + b - 2.
+\end{equation*}
+We index the coordinates from zero, then the polynomial multiplication tensor is
+\begin{equation}
+    P_{a,b} = \sum_{i=0}^{a-1}\sum_{j=0}^{b-1}e_i\circ e_j\circ e_{i+j}\in F^{a\times b\times(a+b-1)}.
+\end{equation}
+\begin{theorem}\label{Thm: 9-Pol}
+    The rank and the border rank of $P_{a,b}$ are equal to $a + b - 1$.
+\end{theorem}
+\begin{proof}
+    Let $s = a + b - 1$, and let $x_0, \dots, x_{s-1}$ be distinct nodes with the Lagrange polynomials $L_l$. We denote by $\lambda_l$ the vector of the coefficients of $L_l$, and we let
+    \begin{equation*}
+        v_a(x) = (1, x, \dots, x^{a-1})^{\top}.
+    \end{equation*}
+    The entry $(i, j, k)$ of the tensor $\sum_lv_a(x_l)\circ v_b(x_l)\circ\lambda_l$ is the coefficient of $z^k$ in
+    \begin{equation*}
+        \sum_{l=0}^{s-1}x_l^{i+j}L_l(z) = z^{i+j}.
+    \end{equation*}
+    Here the interpolation reproduces the monomial $z^{i+j}$, whose degree is less than $s$ (Theorem~\ref{Thm: 2-Uni-Exi-Lag}). Therefore
+    \begin{equation*}
+        P_{a,b} = \sum_{l=0}^{s-1}v_a(x_l)\circ v_b(x_l)\circ\lambda_l,
+    \end{equation*}
+    and $R(P_{a,b})\le s$. As an algorithm, this decomposition evaluates $f$ and $g$ at the nodes, multiplies the values and interpolates.
+
+    For the lower bound, the row $k$ of the mode-3 unfolding has nonzero entries in the columns $(i, j)$ with $i + j = k$. The rows have disjoint supports, so the unfolding has rank $s$, and the border rank is at least the rank of each unfolding.
+\end{proof}
+The theorem gives fast algorithms for long polynomials, and in the same way for long integers.
+\begin{example}[Toom--Cook method]
+    Let $f$ and $g$ have the length $N = a^k$. We cut them into $a$ pieces of length $N/a$,
+    \begin{equation*}
+        f(z) = \sum_{i=0}^{a-1}f^{(i)}(z)\,y^i,\qquad y = z^{N/a},
+    \end{equation*}
+    and the same for $g$. Then $fg$ is the product of two polynomials of length $a$ in the variable $y$. Their coefficients are polynomials in $z$. The evaluation and the interpolation are linear, so they apply to the pieces, and we need only $2a - 1$ products of pieces, which we compute recursively. For a fixed $a$, the linear maps cost $\cO(N)$ operations, therefore the cost $M(N)$ satisfies
+    \begin{equation*}
+        M(N)\le(2a - 1)M(N/a) + \cO(N),\qquad M(N) = \cO(N^{\log_a(2a-1)}).
+    \end{equation*}
+    For $a = 2$, this is Karatsuba's algorithm with the exponent $\log_23\approx 1.585$.
+\end{example}
+A large $a$ gives an exponent close to one. However, the interpolation at real equispaced nodes is unstable for a large $a$ (Lemma~\ref{Lem: 2-Leb-Con}). The FFT of Section~\ref{SSec: 2-Fas-Fou-Tra} evaluates at the roots of unity instead and multiplies two polynomials of length $N$ with $\cO(N\log N)$ operations.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The Exponent Is 9/4}}{The Exponent Is 9/4}}
+\begin{corrblock}
+Before 2026, the exponent was lowered from $\log_27\approx 2.807$ by approximate algorithms, the asymptotic sum inequality and the laser method. The last of these bounds was $\omega < 2.371339$ by~\cite{9alman2025more}, and in 2026, the exponent was determined. The following theorem combines several preprints from 2026, and we attribute each of its two directions after the statement.
+\begin{theorem}\label{Thm: 9-Ome}
+    Over every field, the exponent of matrix multiplication is
+    \begin{equation}
+        \omega = \frac{9}{4}.
+    \end{equation}
+    More precisely, the following holds.
+    \begin{enumerate}
+        \item For every $\delta > 0$, two $n\times n$ matrices can be multiplied with $\cO(n^{9/4 + \delta})$ arithmetic operations.
+        \item For every $n\ge 2$, the geometric border rank of $T_n$ is at least $n^{9/4}$. Every formal arithmetic circuit that multiplies two $n\times n$ matrices has at least $\lceil n^{9/4}/2\rceil$ multiplications of two nonconstant quantities or divisions by nonconstant quantities.
+    \end{enumerate}
+\end{theorem}
+The upper bound was proved over $\bbC$ by~\cite{9openai2026upper}, and~\cite{amanov2026multiplying} proved it over every field, following the extension of the separation step to arbitrary characteristic by~\cite{lu2026polynomial}. \cite{pass2026matrix} gave a constructive proof, which yields an explicit recursive algorithm in integer arithmetic, and~\cite{dogan2026tensor} gave a proof that uses a tensor value in place of Strassen's spectral points.
+
+The lower bound is due to~\cite{9openai2026nine}, and part 2 is its Corollary~1.2. There, the geometric border rank is defined with the Zariski closure of the tensors of rank at most $r$, and a formal arithmetic circuit may also divide. The proof shows that a smaller exponent would compress tensor networks enough to violate a lower bound for testing whether the entries in each of several independent lists are distinct. It is long, and we do not discuss it. Since $R(T_n)\ge n^{\omega}$, the lower bound also gives $R(T_n)\ge n^{9/4}$ for every $n\ge 2$.
+
+All of these papers are 2026 preprints. The equality $\omega = 9/4$ over every field is verified in Lean by~\cite{9openai2026lean}. The formalization counts the additions, subtractions and multiplications of programs without divisions, which compute the product as an identity of polynomials. It states the value of the exponent, while the explicit bounds of part 2 are proved in the manuscript. The upper bound also has other Lean proofs, for example by~\cite{dogan2026tensor}.
+\begin{remark}[practical algorithms]
+    For computation, the theorem gives algorithms with the exponent $9/4 + \delta$ for every $\delta > 0$, and the exponent $9/4$ is approached but not attained. For each $\delta$, there is a bilinear algorithm for some $T_v$ with
+    \begin{equation*}
+        r < v^{9/4 + \delta}
+    \end{equation*}
+    multiplications, and we apply it recursively. The constants hidden in $\cO(n^{9/4 + \delta})$ are enormous, as~\cite{pass2026matrix} points out, and for matrices of a practical size, the classical product and Strassen's algorithm remain in use.
+\end{remark}
+
+We now describe the constructive proof. It reduces many polynomial multiplications to fewer ones by linear operations, and such a reduction is called a \emph{polynomial packing}. We allow matrices as coefficients, where the left input $A$ has coefficients in $F^{p\times q}$ and the right input has coefficients in $F^{q\times r}$. We write $[z^m]W$ for the coefficient of $z^m$ in a polynomial $W$, and in the rest of this subsection, we let $s = a + b - 1$.
+\begin{definition}[full and middle products]
+    Let $A$ have length $a$. The full product of $A$ with a right input of length $b$ is their product, which has length $s$. The middle product of $A$ with a right input $Q$ of length $s$ consists of the coefficients
+    \begin{equation*}
+        [z^{a-1+k}](AQ),\quad k = 0, \dots, b - 1.
+    \end{equation*}
+\end{definition}
+For $a = b = 1$, both are the product of two matrices. For a fixed $A$, the full product is the multiplication by a banded block Toeplitz matrix, and the middle product is the multiplication by the transpose of such a matrix, with the coefficients of $A$ in the reverse order. As a tensor, the middle product is $P_{a,b}$ with the second and third factors exchanged and the first index reversed, therefore both products have the rank $s$ by Theorem~\ref{Thm: 9-Pol}. The following lemma is Theorem~3.1 of~\cite{pass2026matrix}.
+\begin{lemma}\label{Lem: 9-Pac}
+    Let $a, b, c, t\ge 1$ with
+    \begin{equation*}
+        ct\ge a + 2b - 1,
+    \end{equation*}
+    let $A$ have length $a$, and let $Q$ have length $s$. Let the right inputs $P_1, \dots, P_{c+1}$ have length $b$. We cut $Q$ into pieces of length $t$, padded with zeros,
+    \begin{equation*}
+        Q(z) = \sum_{j=1}^cz^{t(j-1)}Q^{(j)}(z),
+    \end{equation*}
+    and we set
+    \begin{equation}
+        E_j = P_j - z^tP_{j+1} + \eps z^bQ^{(j)},\quad j = 1, \dots, c.
+    \end{equation}
+    Consider the full products
+    \begin{equation*}
+        W_j = AE_j,\quad j = 1, \dots, c,
+    \end{equation*}
+    whose right inputs have length $b + t$. By linear operations, they determine the middle product of $A$ and $Q$ exactly. They also determine the full products $AP_1, \dots, AP_{c+1}$ up to terms with the factor $\eps$.
+\end{lemma}
+\begin{proof}
+    Each of the three terms of $E_j$ has degree less than $b + t$, and the weighted sum of the products telescopes,
+    \begin{equation*}
+        \begin{aligned}
+            W &= \sum_{j=1}^cz^{t(j-1)}W_j = \sum_{j=1}^cz^{t(j-1)}AP_j - \sum_{j=1}^cz^{tj}AP_{j+1} + \eps z^bA\sum_{j=1}^cz^{t(j-1)}Q^{(j)}\\
+            &= AP_1 - z^{ct}AP_{c+1} + \eps z^bAQ.
+        \end{aligned}
+    \end{equation*}
+    The product $AP_1$ has degree less than $s$, while the shifted product $z^{ct}AP_{c+1}$ has no coefficients below $ct\ge s + b$. Therefore, for $k = 0, \dots, b - 1$,
+    \begin{equation*}
+        \frac{1}{\eps}[z^{s+k}]W = [z^{s+k-b}](AQ) = [z^{a-1+k}](AQ),
+    \end{equation*}
+    which is the middle product.
+
+    For the full products, let $Z_1$ be the polynomial formed by the first $s$ coefficients of $W$. By the telescoping formula, $Z_1 = AP_1 + \cO(\eps)$, where $\cO(\eps)$ denotes terms with the factor $\eps$, and we proceed recursively. For $j = 1, \dots, c$, let
+    \begin{equation*}
+        Z_{j+1}(z) = \sum_{m=0}^{s-1}\left([z^{m+t}](Z_j - W_j)\right)z^m.
+    \end{equation*}
+    If $Z_j = AP_j + \cO(\eps)$, then
+    \begin{equation*}
+        Z_j - W_j = z^tAP_{j+1} - \eps z^bAQ^{(j)} + \cO(\eps) = z^tAP_{j+1} + \cO(\eps),
+    \end{equation*}
+    and $Z_{j+1} = AP_{j+1} + \cO(\eps)$. By induction, we obtain all $c + 1$ full products.
+\end{proof}
+Without $Q$, the telescoping sum computes $c + 1$ full products from $c$ products. This gives no saving, since the right inputs are longer by $t$. The saving comes from the middle product, which fills the gap of $b$ zero coefficients between the two ends of the sum.
+\begin{example}[three for one]
+    Let $c = 1$ and $t = a + 2b - 1$. Then the right input $E_1$ of the single full product has length $a + 3b - 1$. From this one full product, the lemma computes two full products with right inputs of length $b$ and the middle product of $A$ and $Q$. This is the three-for-one degeneration in Lemma~4.2 of~\cite{9openai2026upper}.
+\end{example}
+For full and middle products in several variables, we measure the cost by the number of multiplications of the evaluation and interpolation in each variable, which is the product of the numbers $a + b - 1$ over the variables. The lemma gives the gain $(c + 2)/c$ in the number of products at the price of longer inputs, and the rest of the proof amplifies this gain. We only sketch the steps.
+\begin{enumerate}
+    \item \textit{Transposition.} Exchanging the roles of the right input and the output turns full products into middle products and vice versa. Therefore the lemma also packs $c + 1$ middle products and one full product into $c$ middle products.
+    \item \textit{Several variables.} For polynomials in $2d$ variables, we apply the lemma in the first $d$ variables and its transposed version in the last $d$ variables. This gives $(c + 2)^{2d}$ products from $c^{2d}$. We keep the products that are full in exactly $d$ variables, since they have the same shape as the sources, and by the Cauchy--Schwarz inequality, at least $(c + 2)^{2d}/(d + 1)$ of them remain.
+    \item \textit{Independent left inputs.} Up to this step, all products share the left input $A$. Interpolation in an auxiliary variable at the points $i + \eps j$ makes the left inputs independent, and it costs less than a factor of two in the number of products.
+    \item \textit{All three dimensions.} In the resulting packing, $w\ge(c + 2)^{2d}/(d + 1)$ products are computed from fewer than $2c^{2d}$ products, whose coefficient matrices have fewer columns by the factor $w/c^{2d}$. Tensoring with two copies with exchanged roles reduces all three matrix dimensions at once.
+    \item \textit{Rounds.} Each packing increases the length of the right inputs. A round applies the packing twice and exchanges the roles of the two lengths in between, which increases both lengths from $L$ to at most $\rho L + 1$, where
+    \begin{equation*}
+        \rho = 1 + \frac{3}{c - 1}.
+    \end{equation*}
+    We start from $L = 1$, where the polynomial products are plain matrix products.
+\end{enumerate}
+After $k$ rounds, we obtain an approximate bilinear algorithm for $T_v$ with $r$ multiplications, where
+\begin{equation*}
+    v = w^2\Lambda^k,\qquad\Lambda = \Big\lfloor\frac{w}{c^{2d}}\Big\rfloor^2,\qquad r\le C(64\rho^{6d})^k.
+\end{equation*}
+Here the constant $C$ does not depend on the number of rounds, and the factor $\rho^{6d}$ comes from the growth of the lengths in $6d$ variables. As $k\to\infty$ and then $d\to\infty$, we obtain
+\begin{equation*}
+    \log_vr\to\frac{\log(64\rho^{6d})}{\log\Lambda}\to\frac{3}{2}\,\frac{\log(1 + 3/(c - 1))}{\log(1 + 2/c)},
+\end{equation*}
+and the right-hand side tends to $9/4$ as $c\to\infty$. The interpolation of Theorem~\ref{Thm: 9-Bin} removes $\eps$, and the recursion gives the algorithm. Since all coefficients are rational, the algorithm runs in integer arithmetic.
+\begin{remark}[the number $9/4$]
+    The number $9/4$ can be read off from the two growth rates. For a large $c$, one round multiplies the cost by about
+    \begin{equation*}
+        \rho^{6d}\approx e^{18d/c},
+    \end{equation*}
+    while the matrix size grows by about
+    \begin{equation*}
+        \Lambda\approx\Big(1 + \frac{2}{c}\Big)^{4d}\approx e^{8d/c},
+    \end{equation*}
+    and the ratio of the logarithms is $18/8 = 9/4$.
+\end{remark}
+\begin{remark}[rectangular products]
+    For rectangular products,~\cite{9openai2026nine} shows in its Corollary~1.3 that the geometric border rank and the asymptotic rank of $\langle a, b, c\rangle$, which we define in the next section, are at least
+    \begin{equation*}
+        \max\left\{ab, bc, ca, (abc)^{3/4}\right\}.
+    \end{equation*}
+    The first three numbers are the ranks of the unfoldings, and the last one follows from Theorem~\ref{Thm: 9-Ome}, since $\langle a, b, c\rangle\otimes\langle b, c, a\rangle\otimes\langle c, a, b\rangle\cong T_{abc}$.
+
+    Let $\alpha$ be the supremum of the numbers $\beta\ge 0$ such that
+    \begin{equation*}
+        \text{an } n\times\lfloor n^{\beta}\rfloor \text{ matrix times an } \lfloor n^{\beta}\rfloor\times n \text{ matrix costs } \cO(n^{2+\delta}) \text{ operations for every } \delta > 0.
+    \end{equation*}
+    The same corollary gives $1/2\le\alpha\le 2/3$ over every field, where the lower bound comes from the algorithm of~\cite{amanov2026multiplying}. In particular, an $n\times\lfloor\sqrt{n}\rfloor$ matrix times an $\lfloor\sqrt{n}\rfloor\times n$ matrix costs $n^{2+o(1)}$ operations, which is close to the size of the result.
+\end{remark}
+\end{corrblock}
+
+\section{\texorpdfstring{\corr{The Asymptotic Spectrum}}{The Asymptotic Spectrum}}
+\label{Sec: 9-Asy-Spe}
+\begin{corrblock}
+In the last section, we compared bilinear maps by linear substitutions, by limits and by tensor powers. In this section, we organize these comparisons by Strassen's asymptotic spectrum, which describes $\omega$ by monotone functions of tensors and is the framework of the first proof of the bound $9/4$.
+\begin{definition}[restriction and degeneration]
+    A tensor $\cS$ is a restriction of a tensor $\cT$, written $\cS\le\cT$, if there are matrices with
+    \begin{equation}
+        \cS = \cT\times_1A\times_2B\times_3C.
+    \end{equation}
+    It is a degeneration of $\cT$, written $\cS\trianglelefteq\cT$, if there are matrices with polynomial entries in $\eps$ and an integer $h\ge 0$ with
+    \begin{equation*}
+        \cT\times_1A(\eps)\times_2B(\eps)\times_3C(\eps) = \eps^h\cS + \eps^{h+1}\cE(\eps),
+    \end{equation*}
+    where $\cE(\eps)$ also has polynomial entries.
+\end{definition}
+If $\cS\le\cT$, every bilinear algorithm for $\cT$ gives one for $\cS$ with the same number of multiplications. Indeed, a decomposition $\cT = \sum_tu_t\circ v_t\circ w_t$ gives
+\begin{equation*}
+    \cS = \sum_t(Au_t)\circ(Bv_t)\circ(Cw_t).
+\end{equation*}
+Therefore a restriction is a reduction from one computational problem to another. We call
+\begin{equation*}
+    \cI_r = \sum_{i=1}^re_i\circ e_i\circ e_i
+\end{equation*}
+the \emph{unit tensor}, which describes $r$ independent scalar multiplications. A CP decomposition with $r$ terms is the statement $\cT = \cI_r\times_1A\times_2B\times_3C$, therefore
+\begin{equation*}
+    R(\cT) = \min\{r : \cT\le\cI_r\},
+\end{equation*}
+and the least $r$ with $\cT\trianglelefteq\cI_r$ is the least number of multiplications of an approximate bilinear algorithm. Similarly, a Tucker decomposition shows that a tensor is a restriction of its core.
+
+Since the rank is submultiplicative under the Kronecker product, the limit
+\begin{equation}
+    \widetilde{R}(\cT) = \lim_{N\to\infty}R(\cT^{\otimes N})^{1/N} = \inf_{N\ge 1}R(\cT^{\otimes N})^{1/N}
+\end{equation}
+exists by Fekete's lemma, and it is called the \emph{asymptotic rank}. For matrix multiplication, we have
+\begin{equation*}
+    \widetilde{R}(T_n) = n^{\omega},\qquad\omega = \log_2\widetilde{R}(T_2).
+\end{equation*}
+Indeed, Theorem~\ref{Thm: 9-Exp} gives $R(T_{n^N})\ge n^{N\omega}$. For $\delta > 0$, it also gives an $m$ with $R(T_m)\le m^{\omega+\delta}$. Padding $n^N$ up to a power of $m$, which is less than $mn^N$, we obtain
+\begin{equation*}
+    R(T_{n^N})\le(mn^N)^{\omega+\delta}.
+\end{equation*}
+The $N$-th root of the right-hand side tends to $n^{\omega+\delta}$. The interpolation in the proof of Theorem~\ref{Thm: 9-Bin} also shows that the asymptotic rank is not larger than the least number of multiplications of an approximate bilinear algorithm.
+
+We write $\cS\lesssim\cT$ if there are integers $c_N$ with $c_N^{1/N}\to 1$ and
+\begin{equation*}
+    \cS^{\otimes N}\le\cT^{\otimes N}\otimes\cI_{c_N},\quad N\ge 1.
+\end{equation*}
+This relation is called \emph{asymptotic restriction}, and it ignores factors that grow slower than every exponential.
+\begin{definition}[spectral point]
+    A spectral point is a function $\varphi\ge 0$ on the tensors over $F$ with the following properties for all tensors:
+    \begin{equation*}
+        \begin{aligned}
+            &\varphi(\cI_1) = 1, &\qquad&\varphi(\cS\oplus\cT) = \varphi(\cS) + \varphi(\cT),\\
+            &\varphi(\cS\otimes\cT) = \varphi(\cS)\varphi(\cT), &&\cS\le\cT\ \Rightarrow\ \varphi(\cS)\le\varphi(\cT).
+        \end{aligned}
+    \end{equation*}
+    The set $\Delta$ of all spectral points is the asymptotic spectrum.
+\end{definition}
+Let $\varphi$ be a spectral point, then $\varphi(\cI_r) = r$ by additivity. Every nonzero tensor $\cT$ satisfies
+\begin{equation*}
+    \cI_1\le\cT\le\cI_{R(\cT)},
+\end{equation*}
+where the left relation holds since the trilinear form of $\cT$ is nonzero at some triple of vectors, and we can scale it to one. Therefore $1\le\varphi(\cT)\le R(\cT)$, and by multiplicativity,
+\begin{equation*}
+    \varphi(\cT) = \varphi(\cT^{\otimes N})^{1/N}\le R(\cT^{\otimes N})^{1/N}\to\widetilde{R}(\cT),
+\end{equation*}
+which means that every spectral point gives a lower bound for the asymptotic rank.
+\begin{proposition}\label{Prop: 9-Fla}
+    For $k = 1, 2, 3$, the rank of the mode-$k$ unfolding,
+    \begin{equation*}
+        \varphi_k(\cT) = \mathrm{rank}\,\cT_{(k)},
+    \end{equation*}
+    is a spectral point.
+\end{proposition}
+\begin{proof}
+    We consider $k = 1$, and the other modes are similar. Clearly $\varphi_1(\cI_1) = 1$. Up to a permutation of the columns, the unfolding of $\cS\oplus\cT$ is
+    \begin{equation*}
+        \begin{pmatrix}\cS_{(1)} & 0 & 0\\ 0 & \cT_{(1)} & 0\end{pmatrix},
+    \end{equation*}
+    so the ranks add. The unfolding of $\cS\otimes\cT$ is $\cS_{(1)}\otimes\cT_{(1)}$, again up to a permutation of the columns. We write the SVDs $\cS_{(1)} = U_1\Sigma_1V_1^{\ast}$ and $\cT_{(1)} = U_2\Sigma_2V_2^{\ast}$ of Theorem~\ref{Thm: 8-SVD}, then
+    \begin{equation*}
+        \cS_{(1)}\otimes\cT_{(1)} = (U_1\otimes U_2)(\Sigma_1\otimes\Sigma_2)(V_1\otimes V_2)^{\ast}
+    \end{equation*}
+    is an SVD, and the number of its nonzero singular values is the product of the ranks. Finally,
+    \begin{equation*}
+        (\cT\times_1A\times_2B\times_3C)_{(1)} = A\cT_{(1)}(C\otimes B)^{\top},
+    \end{equation*}
+    whose rank is at most the rank of $\cT_{(1)}$.
+\end{proof}
+All three unfoldings of $T_n$ have rank $n^2$, therefore these spectral points give only $\omega\ge 2$. However, all spectral points together determine every asymptotic question, which is the following theorem of~\cite{9strassen1988asymptotic}.
+\begin{theorem}[Strassen]\label{Thm: 9-Dua}
+    For all tensors $\cS$ and $\cT$ over a field $F$,
+    \begin{equation*}
+        \cS\lesssim\cT\quad\Longleftrightarrow\quad\varphi(\cS)\le\varphi(\cT)\ \text{ for all } \varphi\in\Delta.
+    \end{equation*}
+    Moreover,
+    \begin{equation}
+        \widetilde{R}(\cT) = \max_{\varphi\in\Delta}\varphi(\cT),\qquad\omega = \max_{\varphi\in\Delta}\log_2\varphi(T_2).
+    \end{equation}
+\end{theorem}
+The theorem is not constructive. To prove $\omega\le\tau$, it suffices to show $\varphi(T_2)\le 2^{\tau}$ for every spectral point, although only some spectral points are known explicitly, and no algorithm is constructed on the way.
+\begin{remark}[the proof over $\bbC$]
+    This is how~\cite{9openai2026upper} proved $\omega\le 9/4$ over $\bbC$. Let $\varphi\in\Delta$, then there are numbers $p_1, p_2, p_3\in[0, 1]$ with
+    \begin{equation*}
+        \varphi(\langle n, 1, 1\rangle) = n^{p_1},\qquad\varphi(\langle 1, n, 1\rangle) = n^{p_2},\qquad\varphi(\langle 1, 1, n\rangle) = n^{p_3}.
+    \end{equation*}
+    Since $T_n\cong\langle n, 1, 1\rangle\otimes\langle 1, n, 1\rangle\otimes\langle 1, 1, n\rangle$, we have
+    \begin{equation*}
+        \varphi(T_n) = n^{3\theta},\qquad\theta = \frac{p_1 + p_2 + p_3}{3}.
+    \end{equation*}
+    The manuscript combines the values of $\varphi$ at the six permutations of the factors of $P_{a,b}$ into a profile $g(a, b)$ with
+    \begin{equation*}
+        g(a, b) = g(b, a),\qquad g(1, b) = b,\qquad g(a, b)\le(a + b - 1)^{1/\theta},
+    \end{equation*}
+    where the last bound follows from the rank $a + b - 1$ of $P_{a,b}$. Two degenerations of polynomial products, one of them the case $c = 1$ of Lemma~\ref{Lem: 9-Pac}, and a separation inequality for blocks that share one factor give
+    \begin{equation*}
+        2g(a, b)\ge g(a, b + 1) + g(a, b - 1),\qquad g(a, 3h + a - 1)\ge 3g(a, h).
+    \end{equation*}
+    These properties force $g(a, a)\ge a^{4/3}$ (Problem~\ref{Prb: 9-Dia}), therefore
+    \begin{equation*}
+        a^{4/3}\le(2a - 1)^{1/\theta}
+    \end{equation*}
+    for all $a$. Letting $a\to\infty$, we obtain $\theta\le 3/4$, which means $\varphi(T_2)\le 2^{9/4}$. Strassen's theorem then gives $\omega\le 9/4$.
+\end{remark}
+The opposite question asks how many independent scalar multiplications a tensor contains. The \emph{subrank} and the \emph{border subrank} are
+\begin{equation*}
+    Q(\cT) = \max\{s : \cI_s\le\cT\},\qquad\underline{Q}(\cT) = \max\{s : \cI_s\trianglelefteq\cT\}.
+\end{equation*}
+If $\cI_s\le\cT$, then an algorithm for $\cT$ also computes $s$ independent scalar products. For matrix multiplication,~\cite{9strassen1987relative} proved the lower bound and~\cite{kopparty2023geometric} proved the upper bound in
+\begin{equation}
+    \underline{Q}(T_n) = \Big\lceil\frac{3n^2}{4}\Big\rceil.
+\end{equation}
+Therefore $T_n$ contains at most $\lceil 3n^2/4\rceil$ independent scalar multiplications, even approximately, although each of its unfoldings has rank $n^2$. In particular, $Q(T_n)\le\lceil 3n^2/4\rceil$. The upper bound uses the geometric rank, the codimension of the set of pairs $(x, y)$ at which the trilinear form $\cT(x, y, z)$ vanishes for all $z$, which is easy to compute for $T_n$.
+\begin{example}[geometric rank of $T_n$]
+    The geometric rank of $T_n$ equals
+    \begin{equation*}
+        2n^2 - \dim\left\{(X, Y)\in F^{n\times n}\times F^{n\times n} : XY = 0\right\}.
+    \end{equation*}
+    Let $\mathrm{rank}\,X = r$, then $X$ has $r(2n - r)$ degrees of freedom. The columns of $Y$ lie in the kernel of $X$, which gives $n(n - r)$ more. The maximum of the sum over $r$ is $n^2 + \lfloor n^2/4\rfloor$, and
+    \begin{equation*}
+        2n^2 - n^2 - \Big\lfloor\frac{n^2}{4}\Big\rfloor = \Big\lceil\frac{3n^2}{4}\Big\rceil.
+    \end{equation*}
+\end{example}
+\begin{remark}[Strassen's conjecture]
+    The asymptotic rank of $T_n$ is $n^{\omega} = n^{9/4}$ over every field, which is Corollary~1.2 of~\cite{9openai2026nine}. The unfoldings give only $n^2$, therefore the maximum in Strassen's theorem is attained at a spectral point other than the three unfolding ranks.
+
+    In its Section~2.4, the manuscript draws a consequence for a conjecture of Strassen. A tensor is called \emph{tight} if each mode admits distinct integer weights of its basis vectors such that the three weights sum to zero at every nonzero entry. The tensor $T_n$ is tight, since for an integer $B > n$, the weights
+    \begin{equation*}
+        e_{ij}\mapsto i - Bj,\qquad e_{jk}\mapsto Bj - B^2k,\qquad e_{ki}\mapsto B^2k - i
+    \end{equation*}
+    have these properties. Strassen's conjecture for tight tensors predicts the asymptotic rank $n^2$ for $T_n$, which is the common rank of its unfoldings, while the manuscript states that its Corollary~1.2 gives $n^{9/4}$ instead.
+\end{remark}
+\end{corrblock}
+\section{\texorpdfstring{\corr{Exercises}}{Exercises}}
+\begin{corrblock}
+\subsection{\texorpdfstring{\corr{Theoretical Part}}{Theoretical Part}}
+\begin{problem}[compression before CP]
+\label{Prb: 9-Kha-Rao}
+    Let $C$ and $D$ have the same number of columns, and let the products below be defined.
+    \begin{enumerate}
+        \item Show the mixed product rule for the Khatri--Rao product,
+        \begin{equation*}
+            (A\otimes B)(C\odot D) = (AC)\odot(BD).
+        \end{equation*}
+        \item Let $\cX = [\![A^{(1)}, A^{(2)}, A^{(3)}]\!]$, and let $U_k\in\bbR^{n_k\times r_k}$ have orthonormal columns. Show that
+        \begin{equation*}
+            \cX\times_1U_1^{\top}\times_2U_2^{\top}\times_3U_3^{\top} = [\![U_1^{\top}A^{(1)}, U_2^{\top}A^{(2)}, U_3^{\top}A^{(3)}]\!].
+        \end{equation*}
+        \item Suppose that the range of each $U_k$ contains the range of $A^{(k)}$. Show that a CP decomposition of the core in 2 gives a CP decomposition of $\cX$ with the same number of terms. Compare the cost of CP-ALS for $\cX$ and for the core.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[typical rank]
+\label{Prb: 9-Gen-Ran}
+    We use the fact that the image of a continuously differentiable map from $\bbR^m$ to $\bbR^M$ with $m < M$ has measure zero.
+    \begin{enumerate}
+        \item Show that the tensors in $\bbR^{n\times n\times n}$ of rank at most $R$ form a set of measure zero if $3nR < n^3$.
+        \item Every rank-one tensor can be written as $a\circ b\circ c$, where the first nonzero entries of $a$ and $b$ are equal to one. Use this to replace $3nR$ by $(3n - 2)R$ in 1.
+        \item Conclude that, with probability one, a random tensor in $\bbR^{n\times n\times n}$ with independent Gaussian entries has the rank
+        \begin{equation*}
+            R(\cX)\ge\frac{n^3}{3n - 2}.
+        \end{equation*}
+        Compare with $\mathrm{rank}\,X_{(k)}\le n$. What does this mean for the CP format as a compression of general data?
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[randomized ST-HOSVD]
+\label{Prb: 9-R-STH}
+    Consider the randomized ST-HOSVD, where each step of Algorithm~\ref{ALG: 9-STH} uses the randomized range finder with a Gaussian matrix $\Omega_k$ instead of the SVD.
+    \begin{enumerate}
+        \item Let $\Gamma_k$ be the unfolding $G_{(k)}$ in the step $k$. Show that for every choice of the earlier random matrices,
+        \begin{equation*}
+            \sigma_i(\Gamma_k)\le\sigma_i(X_{(k)}),\qquad i = 1, 2,\dots.
+        \end{equation*}
+        \item Show that the squared error is the sum of the squared errors of the steps, as in the proof of Theorem~\ref{Thm: 9-HOSVD}. Take the expectation of the step $k$ over $\Omega_k$ with the earlier random matrices fixed, and prove the bound of the randomized HOSVD for the randomized ST-HOSVD.
+        \item For $n_k = n$ and $r_k + p = \ell$, compare the costs of the randomized HOSVD and of the randomized ST-HOSVD.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[higher-order orthogonal iteration]
+\label{Prb: 9-HOOI}
+    Let $\cX\in\bbR^{n_1\times\cdots\times n_d}$ and $r_k\le n_k$.
+    \begin{enumerate}
+        \item Let $U\in\bbR^{n\times r}$ have orthonormal columns, and let $Y\in\bbR^{n\times m}$. Show that $\|U^{\top}Y\|_F$ is maximal when $U$ consists of $r$ leading left singular vectors of $Y$. Hint:
+        \begin{equation*}
+            \|U^{\top}Y\|_F^2 = \|Y\|_F^2 - \|(I - UU^{\top})Y\|_F^2.
+        \end{equation*}
+        \item Fix all factors but $U_k$, and let
+        \begin{equation*}
+            \cY_k = \cX\times_{j\neq k}U_j^{\top}
+        \end{equation*}
+        be the product in all other modes. Show that the norm of the core $\cX\times_1U_1^{\top}\cdots\times_dU_d^{\top}$ is maximal over $U_k$ when $U_k$ consists of $r_k$ leading left singular vectors of the unfolding $(Y_k)_{(k)}$.
+        \item Conclude with~\eqref{EQ: 9-Tuc-Err} that the HOOI does not increase the error. Show that the error after the first sweep is at most the error of the HOSVD.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[order of the indices]
+\label{Prb: 9-TT-Ord}
+    Let $n\ge 2$ and $m\ge 1$. We consider the tensor of order $2m$ with the entries
+    \begin{equation*}
+        x_{i_1\cdots i_{2m}} = \prod_{l=1}^m\delta_{i_li_{m+l}},\quad i_1,\dots,i_{2m}\in\{1,\dots,n\}.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that the unfolding $X^{\langle m\rangle}$ is the identity matrix of order $n^m$, and that the TT ranks of $\cX$ are
+        \begin{equation*}
+            \rho_k = n^{\min(k, 2m-k)},\quad k = 1,\dots,2m-1.
+        \end{equation*}
+        \item We reorder the indices as $(i_1, i_{m+1}, i_2, i_{m+2},\dots,i_m, i_{2m})$. Show that the TT ranks of the reordered tensor are $n, 1, n, 1,\dots,n$.
+        \item Compare the storage of the two trains. Explain the difference with Theorem~\ref{Thm: 9-Cut}.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[Laplace-like operators]
+\label{Prb: 9-TT-Lap}
+    Let $A_1,\dots,A_d\in\bbR^{n\times n}$, and let $\cL$ be the operator of~\eqref{EQ: 9-Lap},
+    \begin{equation*}
+        \cL\cX = \cX\times_1A_1 + \cdots + \cX\times_dA_d.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that $\cL$ is a TT matrix with the ranks two and the slices
+        \begin{equation*}
+            \begin{pmatrix}(A_1)_{ij} & \delta_{ij}\end{pmatrix},\qquad\begin{pmatrix}\delta_{ij} & 0\\ (A_k)_{ij} & \delta_{ij}\end{pmatrix},\qquad\begin{pmatrix}\delta_{ij}\\ (A_d)_{ij}\end{pmatrix}.
+        \end{equation*}
+        Hint: compare with the third example in Section~\ref{Sec: 9-TT}.
+        \item Let $\cX$ be a TT with the ranks $r_k\le r$. Show that $\cL\cX$ is a TT with the ranks $2r_k$. Show that its cores cost $\cO(dn^2r^2)$ flops.
+        \item Estimate the cost of one step $\cX\gets\cX + \tau(\cB - \cL\cX)$ of the Richardson iteration in the TT format, including the rounding by Algorithm~\ref{ALG: 9-TT-Rou}.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[ADI and Zolotarev numbers]
+\label{Prb: 9-ADI}
+    Let $A\in\bbC^{m\times m}$ and $B\in\bbC^{n\times n}$ be normal, with the eigenvalues in the disjoint sets $E$ and $F$, respectively. Let $X$ solve
+    \begin{equation*}
+        AX - XB = MN^{\ast},\qquad M\in\bbC^{m\times\nu},\quad N\in\bbC^{n\times\nu}.
+    \end{equation*}
+    \begin{enumerate}
+        \item Let $p$ and $q$ be numbers such that $A - pI$ and $B - qI$ are nonsingular. Show that
+        \begin{equation*}
+            \begin{aligned}
+                &X - (A - pI)^{-1}(A - qI)\,X\,(B - pI)(B - qI)^{-1}\\
+                &\qquad = (p - q)(A - pI)^{-1}MN^{\ast}(B - qI)^{-1}.
+            \end{aligned}
+        \end{equation*}
+        \item Let $r(z) = \prod_{j=1}^s\frac{z - q_j}{z - p_j}$, with $p_j$ and $q_j$ as in 1. Show that
+        \begin{equation*}
+            \mathrm{rank}\left(X - r(A)\,X\,r(B)^{-1}\right)\le s\nu.
+        \end{equation*}
+        Hint: the matrix $(A - pI)^{-1}(A - qI)X(B - pI)(B - qI)^{-1}$ solves an equation of the same form.
+        \item Show that
+        \begin{equation*}
+            \sigma_{s\nu+1}(X)\le\frac{\sup_{z\in E}|r(z)|}{\inf_{z\in F}|r(z)|}\,\|X\|_2.
+        \end{equation*}
+        Hint: use Theorem~\ref{Thm: 8-Eck-You} and the eigenvalues of $r(A)$ and $r(B)$. Conclude that $\sigma_{s\nu+1}(X)\le Z_s(E, F)\|X\|_2$. Rational functions with fewer zeros or poles are treated in the same way.
+    \end{enumerate}
+    This bound is due to~\cite{beckermann2017singular}. The alternating direction implicit (ADI) method computes the low-rank approximation $X - r(A)Xr(B)^{-1}$ of part 2, with shifts $p_j$ and $q_j$ chosen from the Zolotarev problem.
+\end{problem}
+
+\begin{problem}[symmetry and Bini's bound]
+\label{Prb: 9-Sym}
+    \begin{enumerate}
+        \item Show that the cyclic permutation of the three factors maps $\langle a, b, c\rangle$ to $\langle b, c, a\rangle$. Use $(AB)^{\top} = B^{\top}A^{\top}$ to show that $\langle a, b, c\rangle$ and $\langle c, b, a\rangle$ have the same rank. Conclude that the rank of $\langle a, b, c\rangle$, and the least number of multiplications of an approximate algorithm, do not change under permutations of $(a, b, c)$.
+        \item Show that
+        \begin{equation*}
+            \langle a, b, c\rangle\otimes\langle b, c, a\rangle\otimes\langle c, a, b\rangle\cong T_{abc}.
+        \end{equation*}
+        If $\langle a, b, c\rangle$ has an approximate bilinear algorithm with $r$ multiplications, prove with Theorem~\ref{Thm: 9-Bin} that
+        \begin{equation*}
+            \omega\le\frac{3\log r}{\log(abc)}.
+        \end{equation*}
+        \item Write $\langle 3, 2, 2\rangle$ as the sum of two tensors, each of which becomes the tensor of Example~\ref{Exa: 9-Bin} after a renumbering of the indices. Hint: the first one uses the entries $a_{11}, a_{12}, a_{21}$ of the $3\times 2$ matrix, and the second one uses $a_{22}, a_{31}, a_{32}$. Conclude that
+        \begin{equation*}
+            \omega\le\frac{3\log 10}{\log 12} < 2.78.
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[the bilinear part of an algorithm]
+\label{Prb: 9-Bil-Par}
+    Let $A, B\in F^{n\times n}$. An algorithm computes $AB$ from the entries by additions, subtractions, multiplications by constants, and $q$ multiplications of two computed quantities. Every computed quantity $f$ is a polynomial in the entries, and we write
+    \begin{equation*}
+        f = f_{00} + f_{10} + f_{01} + f_{11} + f_{\mathrm{rest}}.
+    \end{equation*}
+    Here the four parts are
+    \begin{equation*}
+        f_{00}\ \text{constant},\quad f_{10}\ \text{linear in } A,\quad f_{01}\ \text{linear in } B,\quad f_{11}\ \text{bilinear in } A \text{ and } B.
+    \end{equation*}
+    The remainder $f_{\mathrm{rest}}$ contains the monomials of degree at least two in the entries of $A$ or in those of $B$.
+    \begin{enumerate}
+        \item Show that a product $f = gh$ has
+        \begin{equation*}
+            f_{11} = g_{00}h_{11} + g_{11}h_{00} + g_{10}h_{01} + g_{01}h_{10}.
+        \end{equation*}
+        \item Show by induction over the steps of the algorithm that the parts $f_{11}$ lie in the span of at most $2q$ products $\ell(A)m(B)$ of linear forms. Conclude that $R(T_n)\le 2q$.
+        \item Complete the proof of Theorem~\ref{Thm: 9-Exp} for algorithms without divisions.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[diagonal growth]
+\label{Prb: 9-Dia}
+    Let $g$ be a positive function on the pairs of positive integers with
+    \begin{equation*}
+        g(a, b) = g(b, a),\qquad g(1, b) = b,
+    \end{equation*}
+    and, for all $a, h\ge 1$ and $b\ge 2$,
+    \begin{equation*}
+        2g(a, b)\ge g(a, b + 1) + g(a, b - 1),\qquad g(a, 3h + a - 1)\ge 3g(a, h).
+    \end{equation*}
+    We prove $g(a, a)\ge a^{4/3}$, which is the key estimate in the proof of $\omega\le 9/4$. Let
+    \begin{equation*}
+        \Delta_{a,h} = g(a, h + 1) - g(a, h),\qquad D_a = g(a, a),\qquad H_a = \frac{2D_a}{3a - 1}.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that $\Delta_{a,h}$ does not increase in $h$. Use the second inequality with $h = a$ to show $\Delta_{a,a}\ge H_a$.
+        \item For $a\ge 2$, show that
+        \begin{equation*}
+            D_a - D_{a-1} = \Delta_{a,a-1} + \Delta_{a-1,a-1}\ge H_a + H_{a-1},
+        \end{equation*}
+        and deduce
+        \begin{equation*}
+            H_a\ge\Big(1 + \frac{1}{3(a - 1)}\Big)H_{a-1}.
+        \end{equation*}
+        \item Use $(1 + 1/(3m))^3\ge 1 + 1/m$ to prove $H_a^3\ge a$, and conclude $D_a\ge a^{4/3}$.
+    \end{enumerate}
+\end{problem}
+\subsection{\texorpdfstring{\corr{Computational Part}}{Computational Part}}
+\samplecodes
+\begin{problem}
+    Implement TT-SVD (Algorithm~\ref{ALG: 9-TT-SVD}) and TT rounding (Algorithm~\ref{ALG: 9-TT-Rou}). Use them to compress the samples of a function in the QTT format~\eqref{EQ: 9-QTT}, and to evaluate the product quadrature~\eqref{EQ: 9-TT-Qua} in high dimensions.
+\end{problem}
+
+\begin{problem}
+    Implement Algorithm~\ref{ALG: 9-CP-ALS} for tensors of order three, with the normal equations from Lemma~\ref{Lem: 9-Gra-Had} and the MTTKRP computed by contractions without forming $Z_k$.
+\end{problem}
+
+\begin{problem}
+    Implement Strassen's algorithm (Theorem~\ref{Thm: 9-Str}) recursively, with a cutoff size below which the classical product is used, and with zero padding for odd sizes.
+\end{problem}
+\end{corrblock}
+\bibliographystyle{apalike}
+\bibliography{chap9}

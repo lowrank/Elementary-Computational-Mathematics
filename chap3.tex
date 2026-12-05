@@ -4,11 +4,11 @@ A vast number of applications such as the calculation of tangent vectors or area
 \begin{equation}
     \cD(f) := \frac{d}{dx} f(x),\quad \cI(f) := \int_a^b f(x) dx, 
 \end{equation}
-for certain function $f(x)\in C^k([a, b])$. Accurate evaluations would sometimes be difficult if an analytic expression is absent. Especially when the function values of $f$ are only accessible at a finite number of nodes. Therefore, it is important to find simple yet effective methods to approximate the derivatives and integrals. 
+for a certain function $f(x)\in C^k([a, b])$. Accurate evaluations would sometimes be difficult if an analytic expression is absent. Especially when the function values of $f$ are only accessible at a finite number of nodes. Therefore, it is important to find simple yet effective methods to approximate the derivatives and integrals. 
 
 \section{Extrapolation}
 \label{Sec: 3-Ext}
-From the previous discussion, we already know that interpolation provides an estimate \emph{within} the original observation range. The extrapolation is similar but aims to produce estimates outside the observation range. However, extrapolation may be subject to a greater uncertainty (Fig~\ref{FIG: EXTRAPO}), one should use it only when an overestimate is hardly occurring.
+From the previous discussion, we already know that interpolation provides an estimate \emph{within} the original observation range. The extrapolation is similar but aims to produce estimates outside the observation range. However, extrapolation may be subject to a greater uncertainty (Fig~\ref{FIG: EXTRAPO}), one should use it only when \corr{the behavior outside the observation range is known, for example, through an asymptotic expansion of the error as in the rest of this section}.
 \begin{figure}[!htb]
     \centering
     \includegraphics[scale=0.7]{extrapolate}
@@ -30,23 +30,23 @@ $f_n(h_j^{\gamma}) = A(h_j)$. We will approximate $A(0)\approx f_n(0)$. The comp
 \label{Lem: 3-Ric-Ext-Exp}
     Suppose $h_j$ can be represented as 
     $$h_j = \frac{\hbar}{t_j}$$
-    for some adjustable parameter $\hbar$ and scaling constants $ 1 < t_0 < t_1<\dots < t_{n}$. Then 
+    for some adjustable parameter $\hbar$ and scaling constants $ 1 \le t_0 < t_1<\dots < t_{n}$. Then 
     $$f_n(0) = A^{\ast} + (-1)^n \frac{a_{n+1}}{\prod_{j=0}^n t_j^{\gamma}} \hbar^{(n+1)\gamma} + \cO(\hbar^{(n+2)\gamma}),\quad \text{as }\hbar\to 0.$$
 \end{lemma} 
 \begin{proof}
-    We view $A(h)$ as a polynomial with respect to $h^{\gamma}$ of degree $(n+1)$ with an addition perturbation $\cO(h^{(n+2)\gamma})$. Then we have the following. 
+    We view $A(h)$ as a polynomial with respect to $h^{\gamma}$ of degree $(n+1)$ with an additional perturbation $\cO(h^{(n+2)\gamma})$. Then we have the following. 
     \begin{equation}
         A(h) = p_{n+1}(h^{\gamma}) + \cO(h^{(n+2)\gamma}).
     \end{equation}
     Let $\tilde{f}_n$ be the interpolation polynomial of degree $n$ to $p_{n+1}$, 
     \begin{equation}
-        p_{n+1}(x) \equiv \tilde{f}_n(x) + p[x, x_0, x_1, \dots, x_n] \prod_{j=0}(x - h_j^{\gamma}). 
+        p_{n+1}(x) \equiv \tilde{f}_n(x) + p[x, x_0, x_1, \dots, x_n] \prod_{j=0}^n(x - h_j^{\gamma}). 
     \end{equation}
     where $p[x, x_0, x_1, \dots, x_n]$ is the coefficient of the leading power in $p_{n+1}$, $a_{n+1}$. Thus, 
     \begin{equation}
-        A^{\ast} = p_{n+1}(0) = \tilde{f}_n(0) +a_{n+1} \prod_{j=0}(0 - h_j^{\gamma}). 
+        A^{\ast} = p_{n+1}(0) = \tilde{f}_n(0) +a_{n+1} \prod_{j=0}^n(0 - h_j^{\gamma}). 
     \end{equation} 
-    Use the result we have discussed in the stability of polynomial interpolation, see Chapter~\ref{SSec: 2-Sta-Pol-Int}. Therefore, 
+    Use the result we have discussed in the stability of polynomial interpolation, see Section~\ref{SSec: 2-Sta-Pol-Int}. Therefore, 
     \begin{equation}
         |\tilde{f}_n(0) - f_n(0)|\le \lambda_n(0) \cdot \cO(\hbar^{(n+2)\gamma})
     \end{equation}
@@ -62,7 +62,7 @@ The Richardson extrapolation considers the special choice of $t_j = t^j$ for som
 \end{equation}
 There are easier ways to calculate the Richardson extrapolation using the following expansion.
 \begin{equation}
-    A(h) - t^{\gamma} A\left(\frac{h}{t}\right) = (1 - t^{\gamma}) A^{\ast} + \cancel{a_1 \left(h^{\gamma} - t^{\gamma} \left(\frac{h}{t}\right)^{\gamma}\right)} + a_2\left(h^{2\gamma} - t^{\gamma}\left(\frac{h}{t}\right)^{2\gamma}\right) +\dots
+    \begin{aligned}A(h) - t^{\gamma} A\left(\frac{h}{t}\right) &= (1 - t^{\gamma}) A^{\ast} + \cancel{a_1 \left(h^{\gamma} - t^{\gamma} \left(\frac{h}{t}\right)^{\gamma}\right)} \\&\quad + a_2\left(h^{2\gamma} - t^{\gamma}\left(\frac{h}{t}\right)^{2\gamma}\right) +\dots\end{aligned}
 \end{equation}
 Let $A_1(h) = \frac{A(h) - t^{\gamma} A(\frac{h}{t}) }{1 - t^{\gamma}} $, we obtain the first iteration result as 
 \begin{equation}
@@ -70,13 +70,13 @@ Let $A_1(h) = \frac{A(h) - t^{\gamma} A(\frac{h}{t}) }{1 - t^{\gamma}} $, we obt
 \end{equation}
 then follow the same idea, we cancel the $\cO(h^{2\gamma})$ term by
 \begin{equation}
-    A_1(h) - t^{2\gamma} A_1\left(\frac{h}{t^2}\right) = (1 - t^{2\gamma}) A^{\ast} + \cO(h^{3\gamma}).
+    A_1(h) - t^{2\gamma} A_1\left(\frac{h}{t}\right) = (1 - t^{2\gamma}) A^{\ast} + \cO(h^{3\gamma}).
 \end{equation}
-Therefore by taking $A_2(h) = \frac{A_1(h)- t^{2\gamma} A_1(\frac{h}{t^{2\gamma}})}{1 - t^{2\gamma}}$, the second iteration satisfies 
+Therefore by taking $A_2(h) = \frac{A_1(h)- t^{2\gamma} A_1(\frac{h}{t})}{1 - t^{2\gamma}}$, the second iteration satisfies 
 \begin{equation}
     A^{\ast}\approx A_2(h) + \cO(h^{3\gamma}).
 \end{equation}
-However, such a process can constantly refine the approximation due to the potentially fast-growing constant in the $\cO$ notation.
+However, such a process cannot constantly refine the approximation due to the potentially fast-growing constant in the $\cO$ notation.
 \subsection{Aitken Extrapolation}
 \label{SSec: 3-Ait-Ext}
 Aitken extrapolation~\cite{aitken1927xxv} was rediscovered by Alexander Aitken and has been used for accelerating the rate of convergence of a sequence. Its history can be found in~\cite{brezinski2013extrapolation}.
@@ -91,7 +91,7 @@ where $\Delta$ is the forward difference operator that $\Delta s_n = s_{n+1} - s
 \begin{theorem}
     Assume that the sequence $S = \{s_n\}_{n\ge 0}$ satisfies 
     \begin{equation}
-        \lim_{n\to\infty} \frac{|x_{n+1} - \mu|}{|x_n - \mu|} = \rho \in (0, 1).
+        \lim_{n\to\infty} \frac{|s_{n+1} - \mu|}{|s_n - \mu|} = \rho \in (0, 1).
     \end{equation}
     Then the accelerated sequence $AS$ converges faster than $S$.
 \end{theorem}
@@ -144,39 +144,39 @@ If $f$ is twice differentiable, then clearly the function $g(x)\approx f'(x)$, w
 \end{proof}
 
 \begin{remark}
-    It should be noticed that Steffensen's method evaluates $f$ twice during each iteration, the same as Newton's method (one for $f$ and one for $f'$, although the evaluation of $f'$ is more expensive in practice). Each evaluation brings an order of $1$ of convergence on average. From the viewpoint of efficiency, the secant method is preferred, since it only evaluates $f$ once each iteration with an order of $\frac{1+\sqrt{5}}{2}$ of convergence. 
+    It should be noticed that Steffensen's method evaluates $f$ twice during each iteration, the same as Newton's method (one for $f$ and one for $f'$, although the evaluation of $f'$ is more expensive in practice). \corr{One step of order $2$ costs two evaluations, so the order per function evaluation, which is called the efficiency index, is $2^{1/2}\approx 1.41$. This is the same as Newton's method when $f'$ costs as much as $f$.} From the viewpoint of efficiency, the secant method is preferred, since it only evaluates $f$ once each iteration with an order of $\frac{1+\sqrt{5}}{2}$ of convergence. 
 \end{remark}
 It is natural to generalize Aitken extrapolation to improve the convergence further. Such an idea has been proposed by~\cite{schmidt1941xxxii} and~\cite{shanks1955non}. In~\cite{shanks1955non}, the sequence $S = \{s_n\}_{n\ge 0}$ is specified by the partial sum form,
 \begin{equation}
     s_n = \sum_{k=0}^n a_k. 
 \end{equation}
-The core idea of the acceleration is based on the assumption that the limit $s^{\ast}$ stays in the kernel space among consecutive sequence elements. $$ \sum_{n=i}^{n+k} a_{i - n + 1} ( s_n -  s^{\ast} ) = 0.$$ Then there exists a set of parameters $\{ \mu_i \}_{i=1}^k $ that 
+The core idea of the acceleration is based on the assumption that the limit $s^{\ast}$ stays in the kernel space among consecutive sequence elements. $$ \sum_{i=n}^{n+k} \corr{\lambda_{i - n + 1}} ( s_i -  s^{\ast} ) = 0\corr{,\qquad \sum_{i=1}^{k+1}\lambda_i\neq 0}.$$ Then there exists a set of parameters $\{ \mu_i \}_{i=1}^k $ that 
 \begin{equation}
-    s_{n+j} = s^{\ast} + \sum_{i=1}^k \mu_i \Delta s_{n+k+j-1}
+    s_{n+j} = s^{\ast} + \sum_{i=1}^k \mu_i \Delta s_{n+i+j-1}
 \end{equation}
 and the limit can be derived by Cramer's rule.
 \begin{equation}
     e_k(s_n) = \frac{\left|\begin{matrix}
         s_n & s_{n+1} & \cdots & s_{n+k} \\
-        \Delta s_{n} & \Delta s_{n+1} & \cdots & s_{n+k} \\
+        \Delta s_{n} & \Delta s_{n+1} & \cdots & \Delta s_{n+k} \\
         \vdots & \vdots & \ddots & \vdots \\
         \Delta s_{n+k-1} & \Delta s_{n+k} & \cdots & \Delta s_{n+2k-1}
     \end{matrix} \right|}{\left|     
     \begin{matrix}
       1 & 1 & \cdots & 1 \\
-        \Delta s_{n} & \Delta s_{n+1} & \cdots & s_{n+k} \\
+        \Delta s_{n} & \Delta s_{n+1} & \cdots & \Delta s_{n+k} \\
         \vdots & \vdots & \ddots & \vdots \\
         \Delta s_{n+k-1} & \Delta s_{n+k} & \cdots & \Delta s_{n+2k-1}      
     \end{matrix}
 \right|}.
 \end{equation}
-Under this case, the $ e_k(s_n) $ is also called the Shanks transformation. When $k=1$, it corresponds to the standard Aitken extrapolation. The explicit form of $ e_k(s_n) $ will be given in the next section.
+In this case, the $ e_k(s_n) $ is also called the Shanks transformation. When $k=1$, it corresponds to the standard Aitken extrapolation. The explicit form of $ e_k(s_n) $ will be given in the next section.
 \begin{remark}
     It is quite straightforward to consider iterated Aitken extrapolation as another approach to accelerate the convergence further. See the exercise~\ref{Exer: 4-It-Aitken}. 
 \end{remark}
 \subsection{Wynn's Epsilon Method}
 \label{SSec: 3-Wynn-Eps-Met}
-Wynn's $\eps$ method~\cite{wynn1956device,wynn1966convergence} is an iterative algorithm for the Shanks transformation (Aitken's extrapolation). It is recommended as the best all-purpose acceleration method. It has a strong connection with Pad\'e approximation and continued fractions. We will not cover the detailed derivation of the theory in this section. However, Wynn's $\eps$ method still has its limitations if the sequence converges to the desired value too slowly. 
+Wynn's $\eps$ method~\cite{wynn1956device,wynn1966convergence} is an iterative algorithm for the Shanks transformation (Aitken's extrapolation). \corr{It works well for linearly convergent and alternating sequences. A numerical comparison with other acceleration methods can be found in~\cite{smith1979acceleration,smith1982numerical}.} It has a strong connection with Pad\'e approximation and continued fractions. We will not cover the detailed derivation of the theory in this section. However, Wynn's $\eps$ method still has its limitations if the sequence converges to the desired value too slowly\corr{, for example, for the partial sums of $\sum_{k\ge1}k^{-2}$, which converge logarithmically. For such sequences, Levin's transforms and Brezinski's $\theta$-algorithm work better}.
 
 The algorithm is quite simple, see Algorithm~\ref{ALG: WYNN}. Let $s_0, s_1, \dots, s_n,\dots$ be a sequence converging to the desired quantity,  the extrapolated results are stored at the columns $\eps_{2k}^{(j)}$, $j, k=0,1, \dots$.
 \begin{algorithm}[!htb]
@@ -187,19 +187,19 @@ The algorithm is quite simple, see Algorithm~\ref{ALG: WYNN}. Let $s_0, s_1, \do
     \For{$j = 0, 1, 2,\dots$}{set 
     $\eps_{-1}^{(j)} = 0, \quad \eps_{0}^{(j)} = s_j.$ //    initialization; }
     \For{$j,k= 0, 1, 2,\dots$}{
-      $$\eps_{k+1}^{(j)} = \eps_{k-1}^{(j+1)} + \frac{1}{\eps_{k}^{(j+1)} - \eps_{k}^{j}}.$$
+      $$\eps_{k+1}^{(j)} = \eps_{k-1}^{(j+1)} + \frac{1}{\eps_{k}^{(j+1)} - \eps_{k}^{(j)}}.$$
     }
     \label{ALG: WYNN}
 \end{algorithm}
 
 \begin{example}
-    It is known that $\sfrac{\pi}{4}$ can be calculated by the asymptotic expansion:
+    It is known that $\sfrac{\pi}{4}$ can be calculated by the \corr{Gregory--Leibniz series}:
     \begin{equation}
         \arctan z = z - \frac{z^3}{3} + \frac{z^5}{5} - \dots 
     \end{equation}
     at $z = 1$. Define the function $A(h)$ such that 
     \begin{equation}
-        A(h)= \sum_{j=0}^{1/h} \frac{(-1)^j}{2 j + 1} = \frac{\pi}{4} + a_1 h + a_3 h^3 + \dots
+        A(h)= \sum_{j=0}^{1/h-1} \frac{(-1)^j}{2 j + 1} = \frac{\pi}{4} + a_1 h + a_3 h^3 + \dots
     \end{equation}
     Then the approximation error is $\cO(h)$, which is very slow. Taking $h=10^{-3}$ has around $2\times 10^{-4}$ error.  We test with two extrapolation algorithms.
     \begin{enumerate}
@@ -212,28 +212,31 @@ The algorithm is quite simple, see Algorithm~\ref{ALG: WYNN}. Let $s_0, s_1, \do
 
 Before we provide a connection between the table $\{ \eps_{2k}^{(n)} \}_{k\ge 0, n\ge 0}$ and Shanks transformation, let us first define the Hankel determinants for $k \ge 1$, 
 \begin{equation}
-    \cH_k(s_n) = \left|\begin{matrix}
+    \begin{aligned}
+    \cH_k(s_n) &= \left|\begin{matrix}
         s_n & s_{n+1} & \cdots & s_{n+k- 1} \\
         s_{n+1} & s_{n+2} & \cdots & s_{n + k} \\
         \vdots & \vdots & \ddots & \vdots \\
         s_{n+k-1} & s_{n+k} & \cdots & s_{n+2k-2} 
-    \end{matrix}\right| = \left|\begin{matrix}
+    \end{matrix}\right| \\&= \left|\begin{matrix}
         s_n & s_{n+1} & \cdots & s_{n+k- 1} \\
         \Delta s_{n} & \Delta s_{n+1} & \cdots &\Delta s_{n + k - 1} \\
         \vdots & \vdots & \ddots & \vdots \\
         \Delta s_{n+k-2} & \Delta s_{n+k - 1} & \cdots & \Delta s_{n+2k-3} 
     \end{matrix}\right| ,
+    \end{aligned}
 \end{equation}
 and we set $\cH_0(s_n) = 1$. We will need the following lemmas.
 \begin{lemma}[Sylvester determinantal identity]
 \label{Lem: 4-SYL-DET-ID}
 Let $A\in \bbR^{n\times n}$ and $\alpha, \beta,\gamma, \delta\in\bbR$, $\ba, \bb,\bc,\bd\in\bbR^{n}$. Then
 \begin{equation}
-     \left| \begin{pmatrix}
+    \begin{aligned}
+     &\left| \begin{pmatrix}
       \alpha & \ba^{T} & \beta  \\
         \bb & A & \bc \\
         \gamma & \bd^T & \delta 
-    \end{pmatrix}\right| = \frac{1}{\det(A)} \left(  \left| \begin{pmatrix}
+    \end{pmatrix}\right| \\&\quad= \frac{1}{\det(A)} \left(  \left| \begin{pmatrix}
       \alpha & \ba^{T}   \\
         \bb & A  
     \end{pmatrix}\right|     \left| \begin{pmatrix}
@@ -246,6 +249,7 @@ Let $A\in \bbR^{n\times n}$ and $\alpha, \beta,\gamma, \delta\in\bbR$, $\ba, \bb
         \bb & A  \\
         \gamma & \bd^T  
     \end{pmatrix}\right| \right).
+    \end{aligned}
 \end{equation}
 \end{lemma}
 \begin{proof}
@@ -276,11 +280,12 @@ Let $A\in \bbR^{n\times n}$ and $\alpha, \beta,\gamma, \delta\in\bbR$, $\ba, \bb
     \end{equation}
     Using the adjugate matrix, we obtain
     \begin{equation}\nonumber
-     \begin{pmatrix}
+    \begin{aligned}
+     &\begin{pmatrix}
       \alpha & \ba^{T} & \beta  \\
         \bb & A & \bc \\
         \gamma & \bd^T & \delta 
-    \end{pmatrix}^{-1} = \frac{1}{  \left| \begin{pmatrix}
+    \end{pmatrix}^{-1} \\&\quad= \frac{1}{  \left| \begin{pmatrix}
       \alpha & \ba^{T} & \beta  \\
         \bb & A & \bc \\
         \gamma & \bd^T & \delta 
@@ -301,6 +306,7 @@ Let $A\in \bbR^{n\times n}$ and $\alpha, \beta,\gamma, \delta\in\bbR$, $\ba, \bb
         \bb & A  
     \end{pmatrix}\right|  
     \end{pmatrix}.
+    \end{aligned}
     \end{equation}
     Apply the inverse matrix to the right-hand side in~\eqref{EQ: 4-SYL-DET-ID}, the first row implies 
     \begin{equation}
@@ -364,6 +370,7 @@ P-Q = \frac{\left| \begin{pmatrix}
 \begin{proof}
     We only have to show the numerator
     \begin{equation}\nonumber
+    \begin{aligned}
         \left| \begin{pmatrix}
       \theta & \ba^{T} & \alpha \\
         \be & A & \bb \\
@@ -371,14 +378,14 @@ P-Q = \frac{\left| \begin{pmatrix}
     \end{pmatrix}\right|\left| \begin{pmatrix}
       \beta & \ba^{T} \\
         \bc & A  
-    \end{pmatrix}\right| = \left| \begin{pmatrix}
+    \end{pmatrix}\right| &= \left| \begin{pmatrix}
       \theta & \ba^{T} & \beta  \\
         \be & A & \bc \\
         \upsilon & \bd^T & \delta 
     \end{pmatrix}\right| \left| \begin{pmatrix}
       \alpha & \ba^{T} \\
         \bb & A  
-    \end{pmatrix}\right| - \left| \begin{pmatrix}
+    \end{pmatrix}\right| \\&\quad- \left| \begin{pmatrix}
       \alpha & \ba^{T} & \beta  \\
         \bb & A & \bc \\
         \gamma & \bd^T & \delta 
@@ -386,6 +393,7 @@ P-Q = \frac{\left| \begin{pmatrix}
       \theta & \ba^{T} \\
         \be & A  
     \end{pmatrix}\right|.
+    \end{aligned}
     \end{equation}
     Apply the Lemma~\ref{Lem: 4-SYL-DET-ID} to the right-hand side, 
     then first term becomes  
@@ -473,11 +481,17 @@ P-Q = \frac{\left| \begin{pmatrix}
 \end{proof}
 The connection of the table $\{ \eps_{2k}^{(n)} \}_{k\ge 0, n\ge 0}$ with the Shanks transformation has been proved in~\cite{wynn1956device}. 
 \begin{theorem}
-Let $\Delta$ be the forward difference operator, then 
-    $$\eps_{2k}^n = \frac{\cH_{k+1}(s_n)}{\cH_k(\Delta^2 s_n)},\quad \eps_{2k+1}^n = \frac{\cH_{k}(\Delta^3 s_n)}{\cH_{k+1}(\Delta s_n)}.$$
+\label{Thm: 3-Eps-Hankel}
+Let $\Delta$ be the forward difference operator, then
+    $$\eps_{2k}^{(n)} = \frac{\cH_{k+1}(s_n)}{\cH_k(\Delta^2 s_n)},\quad \eps_{2k+1}^{(n)} = \frac{\cH_{k}(\Delta^3 s_n)}{\cH_{k+1}(\Delta s_n)}\corr{,}$$
+\corr{provided that all the Hankel determinants involved are nonzero.}
 \end{theorem}
 \begin{proof}
-    We simply verify the above results in the $\eps$-algorithm. We consider two cases. 
+    We simply verify the above results in the $\eps$-algorithm. \corr{We use induction on the lower index. For the indices $0$ and $1$, the formulas read
+    \begin{equation*}
+        \eps_0^{(n)}=s_n=\frac{\cH_1(s_n)}{\cH_0},\quad \eps_1^{(n)}=\frac{1}{\Delta s_n}=\frac{\cH_0}{\cH_1(\Delta s_n)},
+    \end{equation*}
+    which are the first two columns of Algorithm~\ref{ALG: WYNN}. We assume that the formulas hold for all $n$ and all lower indices up to $2k+1$ in the first case below, and up to $2k$ in the second case.} We consider two cases.
     \begin{equation}
     \eps_{2k+2}^{(n)} = \eps_{2k}^{(n+1)} + \frac{1}{\eps_{2k+1}^{(n+1)} - \eps_{2k+1}^{(n)}}.
     \end{equation}
@@ -485,9 +499,9 @@ Let $\Delta$ be the forward difference operator, then
     \begin{equation}
     \eps_{2k+1}^{(n)} = \eps_{2k-1}^{(n+1)} + \frac{1}{\eps_{2k}^{(n+1)} - \eps_{2k}^{(n)}}.   
     \end{equation}
-    The first case is equivalent to 
-    \begin{equation}
-        \frac{\cH_{k+2}(s_n)}{\cH_{k+1}(\Delta^2 s_n)} - \frac{\cH_{k+1}(s_{n+1})}{\cH_{k}(\Delta^2 s_{n+1})} = \frac{\cH_{k+1}(\Delta s_n) \cH_{k+1}(\Delta s_{n+1}) }{\cH_{k}(\Delta^3 s_{n+1})\cH_{k+1}(\Delta s_n) - \cH_{k}(\Delta^3 s_n)\cH_{k+1}(\Delta s_{n+1}) }.
+    The first case is equivalent to
+    \begin{equation}\label{EQ: 3-EPS-CASE1}
+        \begin{aligned} &\frac{\cH_{k+2}(s_n)}{\cH_{k+1}(\Delta^2 s_n)} - \frac{\cH_{k+1}(s_{n+1})}{\cH_{k}(\Delta^2 s_{n+1})} \\&\quad= \frac{\cH_{k+1}(\Delta s_n) \cH_{k+1}(\Delta s_{n+1}) }{\cH_{k}(\Delta^3 s_{n+1})\cH_{k+1}(\Delta s_n) - \cH_{k}(\Delta^3 s_n)\cH_{k+1}(\Delta s_{n+1}) }.\end{aligned}
     \end{equation}
     The left-hand side can be written as
     \begin{equation}
@@ -525,7 +539,7 @@ Let $\Delta$ be the forward difference operator, then
             1 & \cdots & 1 & 1
         \end{matrix}   \right|}{\left|  \begin{matrix}
             1 & \cdots & 1 & 1\\ 
-            \Delta s_{n+1} & \cdots & \Delta s_{n+k+2} & \Delta s_n \\
+            \Delta s_{n+1} & \cdots & \Delta s_{n+k+1} & \Delta s_n \\
             \vdots & \ddots & \vdots & \vdots  \\
             \Delta s_{n+k+1} & \cdots & \Delta s_{n+2k+1} & \Delta s_{n+k}
         \end{matrix}    \right|} \cdot \frac{\left| \begin{matrix}
@@ -548,10 +562,10 @@ Let $\Delta$ be the forward difference operator, then
             \Delta s_{n+k} & \cdots & \Delta s_{n+2k} & \Delta s_{n+k-1} \\
         \end{matrix}   \right|}{\left|  \begin{matrix}
             1 & \cdots & 1 & 1\\ 
-            \Delta s_{n+1} & \cdots & \Delta s_{n+k+2} & \Delta s_n \\
+            \Delta s_{n+1} & \cdots & \Delta s_{n+k+1} & \Delta s_n \\
             \vdots & \ddots & \vdots & \vdots  \\
             \Delta s_{n+k+1} & \cdots & \Delta s_{n+2k+1} & \Delta s_{n+k}
-        \end{matrix}    \right|} \cdot (-1)^k\frac{\left| \begin{matrix}
+        \end{matrix}    \right|} \\&\quad\cdot (-1)^k\frac{\left| \begin{matrix}
             \Delta s_{n+1} & \cdots & \Delta s_{n+k+1} \\
             \vdots & \ddots & \vdots \\
             \Delta s_{n+k} & \cdots & \Delta s_{n+2k}\\
@@ -595,7 +609,7 @@ Let $\Delta$ be the forward difference operator, then
         \right|
     \end{aligned}
     \end{equation}
-Using Lemma~\ref{Lem: 4-SYL-DET-ID}, this equals to 
+Using Lemma~\ref{Lem: 4-SYL-DET-ID}, this equals 
 \begin{equation}
 \begin{aligned}
    &(-1)^{k+1} \left|\begin{matrix}
@@ -603,7 +617,7 @@ Using Lemma~\ref{Lem: 4-SYL-DET-ID}, this equals to
         \Delta^2 s_n & \Delta^2 s_{n+1} & \cdots & \Delta^2 s_{n+k+1} \\
         \vdots & \vdots & \ddots & \vdots \\
         \Delta^2 s_{n+k-1} & \Delta^2 s_{n+k} & \cdots & \Delta^2 s_{n+2k}\\
-        \Delta s_n & \Delta s_{n+1} & \cdots & \Delta_{n+k+1}
+        \Delta s_n & \Delta s_{n+1} & \cdots & \Delta s_{n+k+1}
     \end{matrix}\right| \left| \begin{matrix}
         \Delta^2 s_{n+1} &\cdots & \Delta^2 s_{n+k} \\
         \vdots & \ddots & \vdots \\
@@ -611,7 +625,7 @@ Using Lemma~\ref{Lem: 4-SYL-DET-ID}, this equals to
     \end{matrix}\right|\\
     &= -\left|\begin{matrix}
         1 & 1 & \cdots & 1 \\
- \Delta s_n & \Delta s_{n+1} & \cdots & \Delta_{n+k+1}\\
+ \Delta s_n & \Delta s_{n+1} & \cdots & \Delta s_{n+k+1}\\
         \Delta^2 s_n & \Delta^2 s_{n+1} & \cdots & \Delta^2 s_{n+k+1} \\
         \vdots & \vdots & \ddots & \vdots \\
         \Delta^2 s_{n+k-1} & \Delta^2 s_{n+k} & \cdots & \Delta^2 s_{n+2k}
@@ -623,18 +637,74 @@ Using Lemma~\ref{Lem: 4-SYL-DET-ID}, this equals to
     \end{matrix}\right|
 \end{aligned}
 \end{equation}
-it is fairly easy to verify the numerator is identical to~\eqref{EQ: 4-LHS-SHANKS}. The other case can be derived in a very similar way.
+\begin{corrblock}
+To finish the first case, we identify these determinants. For any sequence $\{t_j\}$ and $k\ge0$, we have
+\begin{equation}\label{EQ: 3-HANKEL-FORMS}
+\begin{gathered}
+\left|\begin{matrix}
+    t_{n} & \cdots & t_{n+k}\\
+    \Delta t_{n} & \cdots & \Delta t_{n+k}\\
+    \vdots & \ddots & \vdots\\
+    \Delta t_{n+k-1} & \cdots & \Delta t_{n+2k-1}
+\end{matrix}\right| = \cH_{k+1}(t_n),\\
+\left|\begin{matrix}
+    1 & \cdots & 1\\
+    \Delta t_{n} & \cdots & \Delta t_{n+k}\\
+    \vdots & \ddots & \vdots\\
+    \Delta t_{n+k-1} & \cdots & \Delta t_{n+2k-1}
+\end{matrix}\right| = \cH_{k}(\Delta^2 t_n),\\
+\left|\begin{matrix}
+    1 & \cdots & 1\\
+    t_{n} & \cdots & t_{n+k+1}\\
+    \Delta t_{n} & \cdots & \Delta t_{n+k+1}\\
+    \vdots & \ddots & \vdots\\
+    \Delta t_{n+k-1} & \cdots & \Delta t_{n+2k}
+\end{matrix}\right| = \cH_{k+1}(\Delta t_n).
+\end{gathered}
+\end{equation}
+The first identity is the second form of the Hankel determinant given above. For the second one, we subtract from each column the previous one, starting from the last column. Then the first row becomes $(1,0,\dots,0)$ and the other entries become $\Delta^2 t_{n+i+j}$, and we expand along the first row. The same column operations reduce the third determinant to the first one with $t$ replaced by $\Delta t$.
+
+Now we use the third identity with $t=\Delta s$ and the second one with $t = s$, then the last display equals
+\begin{equation*}
+-\cH_{k+1}(\Delta^2 s_n)\,\cH_k(\Delta^2 s_{n+1}).
+\end{equation*}
+In the second line of~\eqref{EQ: 4-LHS-SHANKS}, we move the last column to the front. This multiplies each of the two $(k+2)\times(k+2)$ determinants by $(-1)^{k+1}$. By the third and the second identities, they equal $(-1)^{k+1}\cH_{k+1}(\Delta s_n)$ and $(-1)^{k+1}\cH_{k+1}(\Delta^2 s_n)$, respectively, while the last quotient is
+\begin{equation*}
+\frac{\cH_{k+1}(\Delta s_{n+1})}{\cH_k(\Delta^2 s_{n+1})}.
+\end{equation*}
+Therefore both sides of~\eqref{EQ: 3-EPS-CASE1} equal
+\begin{equation*}
+-\frac{\cH_{k+1}(\Delta s_n)\,\cH_{k+1}(\Delta s_{n+1})}{\cH_{k+1}(\Delta^2 s_n)\,\cH_k(\Delta^2 s_{n+1})},
+\end{equation*}
+which proves the first case.
+
+We have only used Lemma~\ref{Lem: 4-SYL-DET-ID}, Lemma~\ref{Lem: 4-SCH-EXP} and~\eqref{EQ: 3-HANKEL-FORMS}, so the two identities collected in Remark~\ref{Rem: 3-HANKEL-ID} below hold for every sequence and every $k\ge0$. In particular, we may apply them to $\{\Delta s_j\}$, or to the partial sums of $\{s_j\}$, which replaces $\Delta s$ by $s$.
+
+For the second case, let $k\ge1$. By the induction hypothesis and~\eqref{EQ: 4-HANKEL-REC} with $\Delta s$ replaced by $s$, we have
+\begin{equation*}
+\begin{aligned}
+\eps_{2k}^{(n+1)}-\eps_{2k}^{(n)} &= \frac{\cH_{k+1}(s_{n+1})\,\cH_k(\Delta^2 s_n)-\cH_{k+1}(s_n)\,\cH_k(\Delta^2 s_{n+1})}{\cH_k(\Delta^2 s_n)\,\cH_k(\Delta^2 s_{n+1})} \\
+&= \frac{\cH_{k+1}(\Delta s_n)\,\cH_k(\Delta s_{n+1})}{\cH_k(\Delta^2 s_n)\,\cH_k(\Delta^2 s_{n+1})},
+\end{aligned}
+\end{equation*}
+and the first identity of Remark~\ref{Rem: 3-HANKEL-ID}, with $k-1$ in place of $k$ and $s$ replaced by $\Delta s$, gives
+\begin{equation*}
+\eps_{2k+1}^{(n)}-\eps_{2k-1}^{(n+1)} = \frac{\cH_k(\Delta^3 s_n)}{\cH_{k+1}(\Delta s_n)}-\frac{\cH_{k-1}(\Delta^3 s_{n+1})}{\cH_k(\Delta s_{n+1})} = \frac{\cH_k(\Delta^2 s_n)\,\cH_k(\Delta^2 s_{n+1})}{\cH_{k+1}(\Delta s_n)\,\cH_k(\Delta s_{n+1})}.
+\end{equation*}
+The two quantities are reciprocal, which is the second case. Applying the two cases alternately completes the induction.
+\end{corrblock}
 \end{proof}
 \begin{remark}
-    In the previous proof, we obtained the following recursive relations 
+\label{Rem: 3-HANKEL-ID}
+    In the previous proof, we obtained the following recursive relations
     \begin{equation}
     \begin{aligned}
-    \cH_{k+2}(s_n) \cdot \cH_k(\Delta^2 s_{n+1}) - \cH_{k+1}(\Delta^2 s_n)\cdot \cH_{k+1}(s_{n+1}) = - \cH_{k+1}(\Delta s_{n})\cdot \cH_{k+1}(\Delta s_{n+1})
+    &\cH_{k+2}(s_n) \cdot \cH_k(\Delta^2 s_{n+1}) - \cH_{k+1}(\Delta^2 s_n)\cdot \cH_{k+1}(s_{n+1}) \\&\quad= - \cH_{k+1}(\Delta s_{n})\cdot \cH_{k+1}(\Delta s_{n+1})
     \end{aligned}
     \end{equation}
     and ($\Delta s_n$ can be replaced with $s_n$)
     \begin{equation}\label{EQ: 4-HANKEL-REC}
-    \cH_{k}(\Delta^3 s_{n+1})\cdot \cH_{k+1}(\Delta s_n) - \cH_{k}(\Delta^3 s_n)\cdot \cH_{k+1}(\Delta s_{n+1}) = - \cH_{k+1}(\Delta^2 s_n) \cdot \cH_{k}(\Delta^2 s_{n+1}).
+    \begin{aligned} &\cH_{k}(\Delta^3 s_{n+1})\cdot \cH_{k+1}(\Delta s_n) - \cH_{k}(\Delta^3 s_n)\cdot \cH_{k+1}(\Delta s_{n+1}) \\&\quad= - \cH_{k+1}(\Delta^2 s_n) \cdot \cH_{k}(\Delta^2 s_{n+1}).\end{aligned}
     \end{equation}
 \end{remark}
 % We can derive the following recursive relation for the Hankel determinants from Lemma~\ref{Lem: 4-SYL-DET-ID} directly.
@@ -650,6 +720,7 @@ The $k$-th order of Shanks transformation equals
 \end{theorem}
 In the following, we briefly discuss the connection with Pad\'e approximation.
 \begin{lemma}
+\label{Lem: 3-Ort-Pol-Det}
     Let $\phi(x)$ solve the moment problem on domain $\cD$
         $$\int_{\cD} x^k \phi(x) dx = c_k,\quad k\ge 0 $$
     Then the orthogonal polynomials
@@ -672,7 +743,7 @@ In the following, we briefly discuss the connection with Pad\'e approximation.
             c_m & c_{m+1} & \cdots & c_{m+n-1} \\
             c_{m+1} & c_{m+2} & \cdots & c_{m+n} \\ 
             \vdots & \vdots & \ddots & \vdots \\
-            c_{m+n-1} & c_{m+n} & \cdots & c_{m+n-1}
+            c_{m+n-1} & c_{m+n} & \cdots & c_{m+2n-2}
         \end{matrix}\right|} .
     \end{equation}
 \end{lemma}
@@ -703,45 +774,151 @@ In the following, we briefly discuss the connection with Pad\'e approximation.
             c_m & c_{m+1} & \cdots & c_{m+n-1} \\
             c_{m+1} & c_{m+2} & \cdots & c_{m+n} \\ 
             \vdots & \vdots & \ddots & \vdots \\
-            c_{m+n-1} & c_{m+n} & \cdots & c_{m+n-1}
+            c_{m+n-1} & c_{m+n} & \cdots & c_{m+2n-2}
         \end{matrix}\right| p_n^{(m)}(z) = 1.
     \end{equation}
 \end{proof}
 \begin{theorem}
-    Suppose that $\eps_{0}^{(m)} = \sum_{k=0}^m c_m x^m$ which converges as $j\to\infty$, then each iterate $\eps_{2r}^{(m)}$ is a rational approximation 
+\label{Thm: 3-Eps-Pade}
+    \corr{Let $f(x)=\sum_{k\ge0}c_kx^k$ be a (formal) power series and start the $\eps$-algorithm from its partial sums} $\eps_{0}^{(m)} = \sum_{k=0}^m c_k x^k$\corr{, $m\ge0$. If $r\ge1$, $\cH_r(c_{m+1})\neq0$ and the $\eps$-algorithm is well defined}, then \corr{the} iterate $\eps_{2r}^{(m)}$ is a rational approximation
     \begin{equation}
         \eps_{2r}^{(m)} = \dfrac{\sum_{k=0}^{r+m} a_{r,r+m, k} x^k}{\sum_{k=0}^r b_{r, r+m, k} x^k} = \sum_{k=0}^{2r+m} c_k x^k + \sum_{q = 2r+m+1}^{\infty} d_q x^q,
     \end{equation}
-    where the parameters $a_{i,j,k}$ and $b_{i,j,k}$ form the Pad\'e table. The coefficients $d_q$ are not necessarily close to $c_q$.
+    where the parameters $a_{i,j,k}$ and $b_{i,j,k}$ form the Pad\'e table\corr{. That is, $\eps_{2r}^{(m)}$ is the $[m+r/r]$ Pad\'e approximant of $f$ (see Lemma~\ref{Lem: 4-PADE})}. The coefficients $d_q$ are not necessarily close to $c_q$\corr{. For example, for $f(x)=e^x$ we have $\eps_2^{(0)}=\frac{2+x}{2-x}=1+x+\frac{x^2}{2}+\frac{x^3}{4}+\cdots$, whereas $c_3=\frac16$}.
 \end{theorem}
 \begin{proof}
-    Let us assume that $\phi(x)$ solves the moment problem
-    $$\int_{\cD} x^k \phi(x) dx = c_k, $$
-    then formally 
-    $$\int_{\cD} \frac{1}{z - x} \phi(x) dx = \sum_{k=0}^{\infty} c_k z^{-k-1}.$$
-    Define the polynomials $p_{n}^{(m)}(z) = \sum_{s = 0}^{n} k_{n, s}^{(m)} z^s$ with leading coefficient $k_{n,n}^{(m)} = 1$ by 
+    \corr{In this proof $x$ is the variable of the power series and $t$ is the integration variable.} Let us assume that $\phi\corr{(t)}$ solves the moment problem
+    $$\corr{\int_{\cD} t^k \phi(t)\, dt} = c_k, $$
+    then formally
+    $$\corr{\int_{\cD} \frac{1}{z - t} \phi(t)\, dt} = \sum_{k=0}^{\infty} c_k z^{-k-1}.$$
+    Define the polynomials $p_{n}^{(m)}(z) = \sum_{s = 0}^{n} k_{n, s}^{(m)} z^s$ with leading coefficient $k_{n,n}^{(m)} = 1$ by
     \begin{equation}
-        \int_{\cD} x^{m+s} p_n^{(m)}(x) \phi(x) dx = \begin{cases}
+        \corr{\int_{\cD} t^{m+s} p_n^{(m)}(t) \phi(t)\, dt} = \begin{cases}
             0,\quad &0\le s\le n-1 \\
             \omega_n,\quad &s = n.
         \end{cases}
     \end{equation}
-    That is, $p_{n}^{(m)}$ is orthogonal to polynomials in $\text{span}\{x^m, \cdots, x^{m+n-1}\}$. Define the second sequence of polynomials $q_{n}^{(m)}(z) = \sum_{s = 0}^{n-1} j_{n,s}^{(m)} z^s$ that 
+    That is, $p_{n}^{(m)}$ is orthogonal to polynomials in $\text{span}\{\corr{t^m, \cdots, t^{m+n-1}}\}$. Define the second sequence of polynomials $q_{n}^{(m)}(z) = \sum_{s = 0}^{n-1} j_{n,s}^{(m)} z^s$ that
     \begin{equation}
-        q_n^{(m)}(z) = \int_{\cD} \frac{x^m(p_n^{(m)}(z) - p_n^{(m)}(x))}{z - x} \phi(x) dx.
+        q_n^{(m)}(z) = \corr{\int_{\cD} \frac{t^m(p_n^{(m)}(z) - p_n^{(m)}(t))}{z - t} \phi(t)\, dt}.
     \end{equation}
     Therefore, using the orthogonality,
     \begin{equation}
     \begin{aligned}
-        \frac{q_n^{(m)}(z)}{p_n^{(m)}(z)} &= \frac{1}{p_n^{(m)}(z)}\int_{\cD} \frac{x^m(p_n^{(m)}(z) - p_n^{(m)}(x))}{z - x} \phi(x) dx \\
-        &= \int_{\cD} \frac{x^m}{z - x} \phi(x) dx - \frac{1}{p_n^{(m)}(z)} \int_{\cD} \frac{x^m p_{n}^{(m)}(x)}{z - x} \phi(x) dx \\
+        \frac{q_n^{(m)}(z)}{p_n^{(m)}(z)} &= \frac{1}{p_n^{(m)}(z)}\corr{\int_{\cD} \frac{t^m(p_n^{(m)}(z) - p_n^{(m)}(t))}{z - t} \phi(t)\, dt} \\
+        &= \corr{\int_{\cD} \frac{t^m}{z - t} \phi(t)\, dt - \frac{1}{p_n^{(m)}(z)} \int_{\cD} \frac{t^m p_{n}^{(m)}(t)}{z - t} \phi(t)\, dt} \\
         &= \sum_{k=0}^{\infty} c_{m+k} z^{-k-1} + \cO(z^{-2n-1}).
     \end{aligned}
     \end{equation}
+\begin{corrblock}
+That is, $q_n^{(m)}/p_n^{(m)}$ is the $[n-1/n]$ Pad\'e approximant (in $z^{-1}$) of the Stieltjes series $\sum_k c_{m+k}z^{-k-1}$.
+
+Now we go back to the variable $x$. We replace $(m,n)$ by $(m+1,r)$ and put $z=1/x$. Since
+\begin{equation*}
+\sum_{k\ge0}c_{m+1+k}z^{-k-1}=x^{-m}\big(f(x)-\eps_0^{(m)}\big),
+\end{equation*}
+we obtain
+\begin{equation*}
+R(x):=\eps_0^{(m)}+x^m\,\frac{q_r^{(m+1)}(1/x)}{p_r^{(m+1)}(1/x)} = f(x)+\cO(x^{m+2r+1}).
+\end{equation*}
+We multiply the numerator and the denominator by $x^r$, then $R=\tilde P/\tilde Q$ with $\tilde Q(0)=1$ and
+\begin{equation*}
+\begin{aligned}
+\tilde Q(x)&=x^rp_r^{(m+1)}(1/x)\in\Pi_r,\\
+\tilde P(x)&=\eps_0^{(m)}\tilde Q(x)+x^{m+1}\cdot x^{r-1}q_r^{(m+1)}(1/x)\in\Pi_{m+r}.
+\end{aligned}
+\end{equation*}
+Thus $R$ is the $[m+r/r]$ Pad\'e approximant of $f$.
+
+It remains to identify $R$ with $\eps_{2r}^{(m)}$. Let $s_j=\eps_0^{(j)}$, so that $\Delta s_j=c_{j+1}x^{j+1}$. By Theorem~\ref{Thm: 3-Eps-Hankel}, $\eps_{2r}^{(m)}$ is the quotient of the first and the second determinants in~\eqref{EQ: 3-HANKEL-FORMS} with $t=s$, $n=m$ and $k=r$. In both determinants, we multiply column $j$ by $x^{r-j}$, $0\le j\le r$, and divide row $i+2$ by $x^{m+r+1+i}$, $0\le i\le r-1$. The common factors cancel, and we obtain
+\begin{equation*}
+\eps_{2r}^{(m)}=\frac{P(x)}{Q(x)},\quad
+P(x)=\left|\begin{matrix}
+x^rs_m & x^{r-1}s_{m+1} & \cdots & s_{m+r}\\
+c_{m+1} & c_{m+2} & \cdots & c_{m+r+1}\\
+\vdots & \vdots & \ddots & \vdots\\
+c_{m+r} & c_{m+r+1} & \cdots & c_{m+2r}
+\end{matrix}\right|,
+\end{equation*}
+where the determinant $Q(x)$ has the same rows as $P(x)$ except the first one, which is $(x^r,x^{r-1},\dots,1)$. Therefore $P\in\Pi_{m+r}$, and Lemma~\ref{Lem: 3-Ort-Pol-Det} with $m+1$ in place of $m$ and $n=r$ gives
+\begin{equation*}
+Q=(-1)^r\cH_r(c_{m+1})\,\tilde Q.
+\end{equation*}
+By linearity in the first row, $P-fQ$ is the same determinant as $P$ with the first row replaced by
+\begin{equation*}
+x^{r-j}\big(s_{m+j}-f(x)\big)=-\sum_{l\ge1}c_{m+j+l}\,x^{m+r+l},\quad 0\le j\le r.
+\end{equation*}
+For $l=1,\dots,r$, the vector $(c_{m+j+l})_{j=0}^r$ is one of the other rows, so $P-fQ=\cO(x^{m+2r+1})$. Consequently,
+\begin{equation*}
+P-(-1)^r\cH_r(c_{m+1})\,\tilde P = P-QR = (P-fQ)+Q\,(f-R)=\cO(x^{m+2r+1}).
+\end{equation*}
+The left-hand side is a polynomial of degree at most $m+r$, so it is zero. Therefore $\eps_{2r}^{(m)}=P/Q=R$ is the $[m+r/r]$ Pad\'e approximant of $f$, and its denominator is the reversed orthogonal polynomial $x^rp_r^{(m+1)}(1/x)$.
+\end{corrblock}
 \end{proof}
+\begin{corrblock}
+\begin{remark}[convergence of Pad\'e approximants]
+    For fixed $r$, the theorem identifies $\eps_{2r}^{(m)}$, $m\to\infty$, with the Pad\'e approximants $[m+r/r]$ of fixed denominator degree $r$. Their convergence is described by the theorem of de Montessus de Ballore, which can be found in~\cite{baker1996pade}.
+
+    Suppose that $f$ is analytic at $0$ and meromorphic in the disk $|x| < R$ with exactly $r$ poles there, counted with multiplicity. Then $[m+r/r]\to f$ as $m\to\infty$ uniformly on every compact set $K$ in the disk that contains no pole, and
+    \begin{equation}
+        \limsup_{m\to\infty}\max_{x\in K}\left|f(x) - [m+r/r](x)\right|^{1/m}\le\frac{\max_{x\in K}|x|}{R}.
+    \end{equation}
+    Moreover, the poles of $[m+r/r]$ converge to the poles of $f$. The partial sums $\eps_0^{(m)}$ diverge for $|x|$ larger than the modulus of the nearest pole, whereas $\eps_{2r}^{(m)}$ converges in the whole disk $|x| < R$ away from the poles.
+
+    The diagonal approximants $[n/n]$ behave differently. For a function meromorphic in the whole plane, Nuttall and Pommerenke proved that they converge in capacity, but uniform convergence may fail. Spurious poles, paired with nearby zeros (Froissart doublets), can appear at unpredictable places.
+\end{remark}
+\end{corrblock}
 \subsection{Anderson Acceleration}
+\label{SSec: 3-And-Acc}
+\begin{corrblock}
+The methods above transform a given sequence. For a fixed-point iteration $\bx_{k+1}=\bg(\bx_k)$ in $\bbR^d$, we may instead feed the extrapolated value back into the iteration, as Steffensen's method does for $d=1$. The most popular method of this kind is \emph{Anderson acceleration}, proposed by~\cite{anderson1965iterative}. We follow the presentation of~\cite{walker2011anderson}.
+
+Let $\bff_k=\bg(\bx_k)-\bx_k$ be the residual and fix a depth $m\ge0$. We start from $\bx_0$ and $\bx_1=\bg(\bx_0)$. For $k\ge1$, let $m_k=\min(m,k)$, then we compute the weights
+\begin{equation}\label{EQ: 3-AA}
+(\alpha_0,\dots,\alpha_{m_k})=\argmin_{\alpha_0+\dots+\alpha_{m_k}=1}\Big\|\sum_{i=0}^{m_k}\alpha_i\,\bff_{k-m_k+i}\Big\|_2
+\end{equation}
+and the new iterate
+\begin{equation}
+\bx_{k+1}=\sum_{i=0}^{m_k}\alpha_i\,\bg(\bx_{k-m_k+i}).
+\end{equation}
+Each step needs one new evaluation of $\bg$, and $m=0$ is the plain iteration. A damped variant replaces $\bg(\bx_j)$ by $(1-\beta)\bx_j+\beta\bg(\bx_j)$, $\beta\in(0,1]$.
+
+In practice, we remove the constraint on the weights. Let
+\begin{equation*}
+\alpha_0=\gamma_1,\quad \alpha_i=\gamma_{i+1}-\gamma_i,\ 1\le i<m_k,\quad \alpha_{m_k}=1-\gamma_{m_k},
+\end{equation*}
+then $\sum_i\alpha_i=1$ for every $\boldsymbol\gamma\in\bbR^{m_k}$, and we obtain
+\begin{equation*}
+\boldsymbol\gamma=\argmin_{\boldsymbol\gamma\in\bbR^{m_k}}\|\bff_k-\Delta F_k\boldsymbol\gamma\|_2,\quad \bx_{k+1}=\bg(\bx_k)-\Delta G_k\boldsymbol\gamma,
+\end{equation*}
+where the columns of $\Delta F_k$ and $\Delta G_k$ are $\bff_{j+1}-\bff_j$ and $\bg(\bx_{j+1})-\bg(\bx_j)$, $k-m_k\le j\le k-1$.
+
+This small least-squares problem is solved with a QR factorization of $\Delta F_k$. In each step, we update the factorization by adding one column and deleting the oldest one. The matrix $\Delta F_k$ becomes ill-conditioned as $m$ grows, therefore moderate depths are used, and columns are dropped when necessary.
+
+\begin{example}[secant method]
+For $d=1$ and $m=1$, the minimum in~\eqref{EQ: 3-AA} is zero, that is, $\alpha_0f_{k-1}+\alpha_1f_k=0$. Since $g(x_j)=x_j+f_j$, we obtain
+\begin{equation*}
+x_{k+1}=\alpha_0x_{k-1}+\alpha_1x_k=x_k-f_k\,\frac{x_k-x_{k-1}}{f_k-f_{k-1}},
+\end{equation*}
+which is the secant method (Section~\ref{SSec: 0-SE-ME}) for $f(x)=g(x)-x$.
+\end{example}
+
+\begin{remark}
+Anderson acceleration is closely related to the extrapolation methods above. The Shanks transformation assumes $\sum_{i=1}^{k+1}\lambda_i(s_{n+i-1}-s^\ast)=0$, and Anderson acceleration similarly chooses weights that annihilate a combination of residuals as far as possible.
+
+Suppose that we solve the same least-squares problem only once, for the iterates $\bx_{j+1}=\bg(\bx_j)$ of the plain iteration (for which $\bff_j=\Delta\bx_j$), and return $\sum_j\alpha_j\bx_j$. Then we obtain the reduced rank extrapolation (RRE). It is one of the vector generalizations of the Shanks transformation, which can be found in~\cite{brezinski2013extrapolation}.
+\end{remark}
+
+\begin{remark}
+For a linear map $\bg(\bx)=G\bx+\bb$ with $I-G$ nonsingular, $\bff(\bx)=\bb-(I-G)\bx$ is the residual of the linear system $(I-G)\bx=\bb$. In this case, Anderson acceleration without truncation ($m=\infty$) is essentially GMRES. More precisely,~\cite{walker2011anderson} showed that if GMRES started from $\bx_0$ does not stagnate, then
+\begin{equation*}
+\bx_{k+1}^{\rm AA}=\bg(\bx_k^{\rm GMRES}).
+\end{equation*}
+For nonlinear $\bg$, the method can be viewed as a multisecant quasi-Newton method. \cite{toth2015convergence} proved that for contractive $\bg$ it converges locally r-linearly, essentially at least at the rate of the plain iteration, under a boundedness assumption on the coefficients. Unlike the secant method, it does not converge superlinearly in general.
+\end{remark}
+\end{corrblock}
 \section{Differentiation with Finite Difference}
-Let $f\in C^2([a, b])$, we recall the Taylor expansion with reminder term, 
+Let $f\in C^2([a, b])$, we recall the Taylor expansion with remainder term, 
 \begin{equation}
     f(x + h) = f(x) + h f'(x) + \frac{h^2}{2} f''(\xi),
 \end{equation}
@@ -766,7 +943,7 @@ All results related to finite difference can be easily derived from the Taylor e
 \end{equation}
 where $E$ is the error term and $a_j\in\bbZ$ (sometimes half integers are used). Since $h\to 0$, we can expand all $f(x + a_j h)$ locally by Taylor series and truncate at least order $(m+1)$.
 \begin{equation}
-    \frac{1}{h^m} \sum_{j=0}^n c_j \left( \sum_{p=0}^{m} \frac{1}{p!}f^{(p)}(x) a_j^p h^p + \frac{f^{(p+1)}(\xi_j)}{(p+1)!} a_j^{p+1} h^{p+1}\right).
+    \frac{1}{h^m} \sum_{j=0}^n c_j \left( \sum_{p=0}^{m} \frac{1}{p!}f^{(p)}(x) a_j^p h^p + \frac{f^{(m+1)}(\xi_j)}{(m+1)!} a_j^{m+1} h^{m+1}\right).
 \end{equation} 
 We need all lower (and maybe higher than $m$-th) order derivatives of $f$ canceled in the above summation, which is (using Kronecker delta),
 \begin{equation}
@@ -778,12 +955,12 @@ It is straightforward that $n \ge m$ is necessary; otherwise, the first equation
 \begin{enumerate}
     \item If $C = 0$, then the error term can be estimated by expanding to $(m+2)$-th derivative. 
     \begin{equation}\label{EQ: ERROR FD}
-        E(x, h) = \frac{1}{h^m}\sum_{j=0}^n c_j \frac{f^{(m+2)}(\xi_j)}{(m+2)!} a_j^{m+2} h^{m+2} = h^2 \left(\sum_{j=0}^n c_j  a_j^{m+2}\frac{f^{(m+2)}(\xi_j)}{(m+2)!}\right)\,.
+        \begin{aligned}E(x, h) &= \frac{1}{h^m}\sum_{j=0}^n c_j \frac{f^{(m+2)}(\xi_j)}{(m+2)!} a_j^{m+2} h^{m+2} \\&= h^2 \left(\sum_{j=0}^n c_j  a_j^{m+2}\frac{f^{(m+2)}(\xi_j)}{(m+2)!}\right)\,.\end{aligned}
     \end{equation}
     One can expect higher-order accuracy when more terms are involved. 
     \item If $C\neq 0$, then the error term is 
     \begin{equation}\label{EQ: ERROR FD NZERO}
-        E(x, h) = \frac{1}{h^m}\sum_{j=0}^n c_j \frac{f^{(m+1)}(\xi_j)}{(m+1)!} a_j^{m+1} h^{m+1} = h \left(\sum_{j=0}^n c_j  a_j^{m+1}\frac{f^{(m+1)}(\xi_j)}{(m+1)!}\right)\,.
+        \begin{aligned}E(x, h) &= \frac{1}{h^m}\sum_{j=0}^n c_j \frac{f^{(m+1)}(\xi_j)}{(m+1)!} a_j^{m+1} h^{m+1} \\&= h \left(\sum_{j=0}^n c_j  a_j^{m+1}\frac{f^{(m+1)}(\xi_j)}{(m+1)!}\right)\,.\end{aligned}
     \end{equation}
 \end{enumerate}
 \begin{remark}
@@ -817,7 +994,7 @@ It is straightforward that $n \ge m$ is necessary; otherwise, the first equation
         $$E(x, h) = \frac{h^2}{24}\left(f^{(4)}(\xi_0) + f^{(4)}(\xi_2)\right) \underbrace{\Longrightarrow }_{\ref{Lem: FD COEF}} \frac{h^2}{12} f^{(4)}(\xi).$$
         This is called the central difference scheme.
         \item $(a_0, a_1, a_2) = (0, 1, 2)$, $c_2 = 1$. Then $c_1 = -2$, $c_0 = 1$,  $C \neq 0$. The error is 
-        $$E(x, h) = \frac{h}{6} (f^{(4)}(\xi_1) + 8 f^{(4)}(\xi_2)) \underbrace{\Longrightarrow }_{\ref{Lem: FD COEF}} \frac{3h}{2} f^{(4)}(\xi).$$
+        $$E(x, h) = \frac{h}{6} (-2 f^{(3)}(\xi_1) + 8 f^{(3)}(\xi_2)) = h f^{(3)}(x) + \cO(h^2).$$
         This is the forward difference scheme.
     \end{enumerate}
     The combination of the coefficients is not unique. The central scheme has better approximation due to its symmetry. Any combination satisfying $a_0 + a_1 + a_2 = 0$ should have the same order of error.
@@ -827,8 +1004,8 @@ The general scheme with $a_j = j$ (or $-j$) can be derived from the following th
     In general, if $n = m$, then the forward difference scheme satisfies 
     \begin{equation}
         \begin{aligned}
-            \sum_{j=0}^n (-1)^{n-j} \binom{n}{i} j^p &= 0,\quad 0\le p < n \\
-            \sum_{j=0}^n (-1)^{n-j} \binom{n}{i} j^n &= n!.   
+            \sum_{j=0}^n (-1)^{n-j} \binom{n}{j} j^p &= 0,\quad 0\le p < n \\
+            \sum_{j=0}^n (-1)^{n-j} \binom{n}{j} j^n &= n!.   
         \end{aligned}
     \end{equation}
 \end{theorem}
@@ -842,9 +1019,9 @@ The general scheme with $a_j = j$ (or $-j$) can be derived from the following th
     with $F(x)$ as a polynomial of the highest degree $k-1$. This can be easily proved since 
     \begin{equation}
         \begin{aligned}
-           P_{k+1}(x) =  x P_k'(x) &= n(n-1)\cdots (n-k)(x-1)^{n-k-1} x^{k+1} + \\&\quad +   (x-1)^{n-k} { n(n-1)\cdots (n-k+1) k x^k}  \\
-           &\quad + (x-1)^{n-k} {(n-k+1)  F(x)}\\
-           &\quad+(x-1)^{n-k} {(x-1)F'(x)}.
+           P_{k+1}(x) =  x P_k'(x) &= n(n-1)\cdots (n-k)(x-1)^{n-k-1} x^{k+1} \\&\quad +   (x-1)^{n-k} { n(n-1)\cdots (n-k+1) k x^k}  \\
+           &\quad + (x-1)^{n-k} {(n-k+1) x F(x)}\\
+           &\quad+(x-1)^{n-k} {(x-1) x F'(x)}.
         \end{aligned}
     \end{equation}
     The last three terms can merge into the form~\eqref{EQ: BINOM}. Therefore, $P_k(1) = 0$ unless $k = n$ and $P_n(1) = n!$ are immediately obtained. 
@@ -859,22 +1036,22 @@ The general scheme with $a_j = j$ (or $-j$) can be derived from the following th
 \end{proof}
 \begin{theorem}[forward difference]\label{THM: FORWARD FD}
     $$f^{(n)}(x) = \frac{1}{h^n}\sum_{j=0}^n (-1)^{n-j} \binom{n}{j} f(x + j h) + \cO(h).$$
-    The corresponding schemes of backward and central differences can be derived similarly (see Exercise~\ref{Prb: 3-Bac-Dif}).
+    The corresponding schemes of backward and central differences can be derived similarly (see \corr{Problem}~\ref{Prb: 3-Bac-Dif}).
 \end{theorem}
 \subsection{Rounding Error Issue}
 \label{SSec: 3-Rou-Err-Iss}
 The finite difference formula provides a simple and effective way to evaluate the derivatives, however, its formulation would be sensitive to rounding errors. Take the central difference scheme for $f''(x)$ as an example, one can derive a similar estimate for higher-order derivatives.
 \begin{example}
     \begin{equation}
-        f''(x) = \frac{f(x + h) - 2 f(x) + f(x - h)}{h^2} + \frac{h^2}{12}f^{(4)} (\xi)
+        f''(x) = \frac{f(x + h) - 2 f(x) + f(x - h)}{h^2} \corr{-} \frac{h^2}{12}f^{(4)} (\xi)
     \end{equation}
-    The error comes from two sources. The truncation error term from $\frac{h^2}{12} f^{(4)}(\xi)$ and the rounding error from the evaluation of the first term by the basic arithmetic operations.  Suppose the addition/subtraction is implemented by Kahan sum (see Exercise~\ref{Prb: 1-Kahan-Sum}) which almost does not introduce errors in the arithmetic operations. Then the rounding error of $f(x + h) - 2 f(x) + f(x - h)$ is at most $4 \max_{x\in \cI} |f(x) | \textup{u}$.  Therefore the total error
+    The error comes from two sources. The truncation error term from $\frac{h^2}{12} f^{(4)}(\xi)$ and the rounding error from the evaluation of the first term by the basic arithmetic operations.  Suppose the addition/subtraction is implemented by Kahan sum (see \corr{Problem}~\ref{Prb: 1-Kahan-Sum}) which almost does not introduce errors in the arithmetic operations. Then the rounding error of $f(x + h) - 2 f(x) + f(x - h)$ is at most $4 \max_{x\in \cI} |f(x) | \textup{u}$.  Therefore the total error
     \begin{equation}\label{EQ: RD ERR}
         |E_{total}|\le \frac{4 \max_{x\in \cI} |f(x) | \textup{u}}{h^2} + \frac{h^2}{12} \max_{x\in \cI} |f^{(4)} (x)|
     \end{equation}
     Minimizing the right-hand-side of~\eqref{EQ: RD ERR}, let $M = \max_{x\in\cI} |f(x)| \max_{x\in\cI} |f^{(4)}(x)|$, we obtain 
     $$\min_{h\in\bbR} |E_{total}| \le \sqrt{\frac{4}{3}\textup{u} M }.$$
-    The optimal achieves at $h^{\ast} = \sqrt[4]{48\textup{u}M}$. For example, if $f(x) = \exp(x)$ and evaluate its second derivative around $x = 0$, then $\cM\sim 1$, the error is around $1.3\times 10^{-8}$ for $h^{\ast}\sim 2.5\times 10^{-4}$. 
+    The optimum is achieved at $h^{\ast} = \sqrt[4]{48\textup{u}\max_{x\in\cI}|f(x)|/\max_{x\in\cI}|f^{(4)}(x)|}$. For example, if $f(x) = \exp(x)$ and evaluate its second derivative around $x = 0$, then $M\sim 1$, the error is around $1.3\times 10^{-8}$ for $h^{\ast}\sim 2.5\times 10^{-4}$. 
 \end{example}
 For higher-order derivatives, the rounding error would have an even greater impact on the finite difference schemes. Then it is much more important to avoid $h$ being too small. 
 
@@ -893,11 +1070,11 @@ We can combine the previously discussed extrapolation technique to acquire a hig
             f(x - h) &= f(x) - h f'(x) + \frac{h^2}{2} f''(x) - \frac{h^3}{6} f'''(x) + \cdots 
         \end{aligned}
     \end{equation}
-    Therefore $A(f, h) = f'(x) + \frac{h^2}{6} f''(x) + \frac{h^4}{120}f''''(x) + \cdots $. Here the coefficients are all formal since the convergence is not guaranteed. In the next, we take $A(f, \frac{h}{2})$, which uses a smaller step length to approximate $f'(x)$, then 
+    Therefore $A(f, h) = f'(x) + \frac{h^2}{6} f'''(x) + \frac{h^4}{120}f^{(5)}(x) + \cdots $. Here the coefficients are all formal since the convergence is not guaranteed. In the next, we take $A(f, \frac{h}{2})$, which uses a smaller step length to approximate $f'(x)$, then 
     \begin{equation}
-        A(f, h/2) =  f'(x) + \frac{h^2}{24} f''(x) + \frac{h^4}{1920}f''''(x) + \cdots
+        A(f, h/2) =  f'(x) + \frac{h^2}{24} f'''(x) + \frac{h^4}{1920}f^{(5)}(x) + \cdots
     \end{equation}
-    Cancel the $\cO(h^2)$ term by $$\frac{1}{3}\left( 4 A(f, h/2) - A(f, h) \right) =  f'(x) - \frac{h^4}{480} f''''(x) +\cdots. $$
+    Cancel the $\cO(h^2)$ term by $$\frac{1}{3}\left( 4 A(f, h/2) - A(f, h) \right) =  f'(x) - \frac{h^4}{480} f^{(5)}(x) +\cdots. $$
     In this way we have built a more accurate  formula $A_1(f, h) = \frac{4 A(f, h/2) - A(f, h)}{3}$ for $f'(x)$, the error is fourth order. Bring the definition of the finite difference scheme into $A_1$, then 
     \begin{equation}
         \begin{aligned}
@@ -956,7 +1133,7 @@ therefore the weights $w_j =  \int_0^1 \prod_{k=0, k\neq j }^n \frac{t - t_k}{t_
 \begin{example}[rectangle rule]
    The rectangle rule is the simplest one, where we choose $x_0 = \frac{a+b}{2}$ as the middle point. Then the quadrature rule writes
    $$\cI_{0, rectangle}(f)  = (b-a) f(x_0). $$
-  Such a rule is exact for any linear functions, therefore it has a degree one accuracy. We can see that the degree of exactness could exceed $n$. Later we will see the maximum degree of exactness for such a form is $2n+1$ in the next chapter.
+  Such a rule is exact for any linear functions, therefore it has a degree one accuracy. We can see that the degree of exactness could exceed $n$. Later we will see the maximum degree of exactness for such a form is $2n+1$ in Section~\ref{Sec: 3-GAU-QUA}.
 \end{example}
 
 \begin{example}[trapezoid rule]
@@ -974,21 +1151,22 @@ Now we try to estimate $|\cI(f) - \cI_n(f)|$ from above derivation.
     \begin{equation}
         |\cI(f) - \cI_n(f)| \le \Omega_r \frac{(b-a)^{r+2}}{(r+1)!} \max_{x\in[a, b]} |f^{(r+1)}(x)|,
     \end{equation}
-    where the constant $\Omega_k$ is defined by 
+    where the constant $\Omega_r$ is defined by 
     \begin{equation}
         \Omega_r := \min_{t_{n+1}, \dots, t_r\in [0, 1]} \int_0^1 \prod_{j=0}^r |t - t_j| dt, \quad t_j = \frac{x_j - a}{b-a}, j=0,\dots, n.
     \end{equation}
 \end{theorem}
 \begin{proof}
-    Let $x_{n+1}, \dots, x_{r}$ be additional distinct nodes on $[a, b]$ and define $f_r$ the interpolating polynomial on the nodes $x_0,\dots, x_r$, since the quadrature rule has degree $r$ accuracy, then 
+    Let $x_{n+1}, \dots, x_{r}$ be additional nodes on $[a, b]$ \corr{(possibly repeated)} and define $f_r$ the interpolating polynomial on the nodes $x_0,\dots, x_r$, since the quadrature rule has degree $r$ accuracy, then 
     $$\cI_n(f) = (b-a)\sum_{j=0}^n w_j f(x_j) = (b-a)\sum_{j=0}^n w_j f_r(x_j) = \cI_n(f_r) = \cI(f_r).$$
+    \corr{If some of the nodes coincide, $f_r$ is the Hermite interpolant of Section~\ref{SSec: 2-Her-Pol-Int}. We need this case, since the minimum in $\Omega_r$ may be attained at repeated nodes (see the rectangle rule below).}
     Using the theories developed in Interpolation, we know that 
 \begin{equation}
     f(x) - f_r(x) = \frac{\omega_r(x) f^{(r+1)}(\xi)}{(r+1)!},
 \end{equation}
 where $\omega_r(x) = \prod_{j=0}^r (x - x_j)$, therefore 
 \begin{equation}
-   | \cI(f - f_r)| = \left| \int_a^b \frac{\omega_r(x) f^{(r+1)}(\xi)}{(r+1)!} dx \right|\le \frac{(b-a)}{(r+1)!} \left(\int_a^b |\omega_r(x)|dx \right)  \max_{x\in[a,b]}|f^{(r+1)}(x)|.
+   \begin{aligned}| \cI(f - f_r)| &= \left| \int_a^b \frac{\omega_r(x) f^{(r+1)}(\xi)}{(r+1)!} dx \right|\\&\le \frac{1}{(r+1)!} \left(\int_a^b |\omega_r(x)|dx \right)  \max_{x\in[a,b]}|f^{(r+1)}(x)|.\end{aligned}
 \end{equation}
 Since $x_{n+1},\dots, x_r$ can be chosen arbitrarily, we select the combination that minimizes $$  \left(\int_a^b |\omega_r(x)|dx \right),$$ which will lead to our conclusion using a simple scaling.
 \end{proof}
@@ -998,28 +1176,28 @@ Since $x_{n+1},\dots, x_r$ can be chosen arbitrarily, we select the combination 
 One way to overcome the issue of the Runge phenomenon is to perform piecewise integration. Suppose $[a, b]$ is divided into $N$ subintervals of equal sizes, each of which has length $H = \frac{b-a}{N}$. Then the quadrature error in each subinterval would be:
 $$\Omega_r \frac{H^{r+2}}{(r+1)!}   \max_{x\in[a,b]}|f^{(r+1)}(x)|$$
 where $\Omega_r$ is independent of the interval length. Therefore the total quadrature error would be bounded by 
-$$N\Omega_r \frac{H^{r+2}}{(r+1)!}   \max_{x\in[a,b]}|f^{(r+1)}(x)| =  (b-a)\Omega_r \frac{H^{r+1}}{(r+1)!}   \max_{x\in[a,b]}|f^{(r+1)}(x)| =\cO((b-a)H^{r+1}).$$
+$$\begin{aligned}N\Omega_r \frac{H^{r+2}}{(r+1)!}   \max_{x\in[a,b]}|f^{(r+1)}(x)| &=  (b-a)\Omega_r \frac{H^{r+1}}{(r+1)!}   \max_{x\in[a,b]}|f^{(r+1)}(x)| \\&=\cO((b-a)H^{r+1}).\end{aligned}$$
 \begin{example}[rectangle rule] 
     For rectangle rule, $r = 1, n= 0$, therefore 
     \begin{equation}
         \Omega_r = \min_{t_1} \int_0^1 |t - \frac{1}{2}||t - t_1| dt  = \frac{1}{12}, \quad (t_1 = \frac{1}{2}).
     \end{equation}
 This is easiest to notice by changing variable $s = t - \frac{1}{2}$ and the symmetry, then the integral is just 
-$$\Omega_r = \min_{z\in [-1/2, 1/2]} \int_{-1/2}^{1/2} |s||s - z| ds =  \min_{z\in [0, 1/2]} \int_{0}^{1/2} s (|s - z| + |s + z|) ds \ge   \int_{0}^{1/2} s (2s) ds. $$ 
+$$\begin{aligned}\Omega_r &= \min_{z\in [-1/2, 1/2]} \int_{-1/2}^{1/2} |s||s - z| ds \\&=  \min_{z\in [0, 1/2]} \int_{0}^{1/2} s (|s - z| + |s + z|) ds \ge   \int_{0}^{1/2} s (2s) ds. \end{aligned}$$ 
 \end{example}
 \begin{example}[trapezoid rule]
     For trapezoid rule, $r = n = 1$, therefore 
     \begin{equation}
         \Omega_r = \int_0^1 (1-t)t dt = \frac{1}{6}.
     \end{equation}
-    then the error is bounded by $\frac{(b-a)h^2}{12}  \max_{x\in[a,b]}|f^{(r+1)}(x)|$. 
+    then the error is bounded by $\corr{\frac{(b-a)^3}{12}}  \max_{x\in[a,b]}|f^{(r+1)}(x)|$.
 \end{example}
 
 \subsection{Newton-Cotes Formula}
 \label{SSec: 3-NEW-COT-FOR}
 The Newton-Cotes formula is a special interpolation-based quadrature rule. The nodes are \underline{equally spaced}. The rectangle and trapezoid rules are just the two simplest cases. We define 
 \begin{enumerate}
-    \item closed form, $x_0 = a$, $x_n = b$, $x_j = a  + jh$, $h = \frac{b-a}{h}$, $n\ge 1$. 
+    \item closed form, $x_0 = a$, $x_n = b$, $x_j = a  + jh$, $h = \frac{b-a}{n}$, $n\ge 1$. 
     \item open form, $x_0 = a + h$, $x_n = b - h$, $h = \frac{b-a}{n+2}$, $n\ge 0$.
 \end{enumerate}
 The difference is whether the endpoints are included or not. Using the previous result, we can compute the quadrature weights by 
@@ -1036,16 +1214,16 @@ The computations of the weights can be efficient by noticing the symmetry.
     This is because $w_j = \int_a^b L_j(x) dx = \int_a^b L_j(a + b - x) dx = \int_a^b L_{n-j}(x) dx = w_{n-j}.$
 \end{proof}
 
-The weights $w_j$ are only relevant to $n$ and $j$. In practice, these values are tabulated \emph{a priori}. When $n\ge 2$, the weights include negative terms for \underline{open forms}, and when $n\ge 8$, the weights include negative terms for \underline{closed forms}, which could introduce numerical instability from rounding errors. Therefore one should only limit to small values of $n$.
+The weights $w_j$ are only relevant to $n$ and $j$. In practice, these values are tabulated \emph{a priori}. When $n = 2$ or $n\ge 4$, the weights include negative terms for \underline{open forms}, and when $n = 8$ or $n\ge 10$, the weights include negative terms for \underline{closed forms}, which could introduce numerical instability from rounding errors. Therefore one should only limit to small values of $n$.
 \begin{remark}
     We can derive the error estimate for the Newton-Cotes formula using the result from the previous section. 
     \begin{equation}
         \begin{aligned}
-            |\cI(f) - \cI_{n,NC}(f)| &\le \Omega_r \frac{(b-a)^{r+2}}{(r+1)!}\\
+            |\cI(f) - \cI_{n,NC}(f)| &\le \Omega_r \frac{(b-a)^{r+2}}{(r+1)!} \max_{x\in[a, b]} |f^{(r+1)}(x)|\\
 &= M_n  h^{r+2} \max_{x\in[a, b]} |f^{(r+1)}(x)| 
     \end{aligned}
     \end{equation}
-    where $M_n = \Omega_r n^{r+2}\frac{1}{(r+1)!}$, see the following table for a reference.
+    where $M_n = \Omega_r n^{r+2}\frac{1}{(r+1)!}$, see the following table for a reference. \corr{For $n = 3$ and $n = 4$, the exact errors are $-\frac{3}{80}h^5f^{(4)}(\xi)$ and $-\frac{8}{945}h^7f^{(6)}(\xi)$ for some $\xi\in(a, b)$, with smaller constants than $M_n$.}
 \end{remark}
 \begin{table}[!htb]
     \caption{A few examples for closed form}
@@ -1058,8 +1236,8 @@ The weights $w_j$ are only relevant to $n$ and $j$. In practice, these values ar
             \hline 
             1 & ($1/2$, $1/2$) & $1$ & $1/12$\\  
             2 &  ($1/6$, $2/3$, $1/6$)  & $3$ & $1/90$ \\
-            3 & ($1/8$, $3/8$, $3/8$, $1/8$)& $3$ & $3/80$\\
-            4 & ($7/90$, $32/90$, $12/90$, $32/90$, $7/90$) & $5$ & $8/945$\\
+            3 & ($1/8$, $3/8$, $3/8$, $1/8$)& $3$ & \corr{$49/720$}\\
+            4 & ($7/90$, $32/90$, $12/90$, $32/90$, $7/90$) & $5$ & \corr{$1/90$}\\
             \hline
            \end{tabular}
     \end{table}
@@ -1092,7 +1270,7 @@ The weights $w_j$ are only relevant to $n$ and $j$. In practice, these values ar
     where $F(x)$ is defined by 
     $$F(x) := \int_a^x \omega_{n}(t) dt. $$ Then it is simple to derive that $F(a) = F(b) = 0$ using the symmetry. Now we only have to show that 
     $$\int_a^b F(x)dx \neq 0.$$
-    We can show a stronger claim: $F(x)>  0$ over $(a, b)$. This is left as an exercise (see Exercise~\ref{Prb: 3-Exe-4}).
+    We can show a stronger claim: $F(x)>  0$ over $(a, b)$. This is left as an exercise (see \corr{Problem}~\ref{Prb: 3-Exe-4}).
 \end{proof}
 However, the Newton-Cotes formula definitely will fail when evaluating the integral of Runge function $f(x) = \frac{1}{1+x^2}$ on the interval $[-5,5]$. It is more practical to combine the piecewise integral technique, which is called the composite Newton-Cotes formula. In the following, we discretize the interval $[a, b]$ into $m$ subintervals of the same size $H = \frac{b-a}{m}$, then on each subinterval, we apply the Newton-Cotes formula (say closed form) with $(n+1)$ equally spaced nodes. Then the numerical integral would have an error bounded by 
 \begin{equation}
@@ -1111,7 +1289,7 @@ where $r = n$ for odd $n$ and $r = n+1$ for even $n$, see the previous section f
 \end{example}
 In the next step, we take a more careful look at the composite trapezoid rule. Recall the asymptotic Euler-Maclaurin summation formula: 
 \begin{equation}
-\sum_{j=0}^m g(j) \sim \int_0^m g(x) dx + \frac{g(0) + g(m)}{2} + \sum_{k=1}^{\infty} \frac{B_{2k}}{(2k)!}(g^{{2k-1}}(m) - g^{(2k-1)}(0))
+\sum_{j=0}^m g(j) \sim \int_0^m g(x) dx + \frac{g(0) + g(m)}{2} + \sum_{k=1}^{\infty} \frac{B_{2k}}{(2k)!}(g^{(2k-1)}(m) - g^{(2k-1)}(0))
 \end{equation}
 If we take $g(j) = f(a + jH)$, then we will arrive at 
 \begin{equation}
@@ -1119,7 +1297,7 @@ If we take $g(j) = f(a + jH)$, then we will arrive at
 \end{equation}
 which means there is an asymptotic expansion in the form of 
 \begin{equation}\label{EQ: TRAP EXP}
-    T(f, h) = \int_a^b f(x) dx + c_2 H^2 + c_4 H^4 + \cdots.
+    T(f, H) = \int_a^b f(x) dx + c_2 H^2 + c_4 H^4 + \cdots.
 \end{equation}
 Particularly, for a smooth periodic function, the Euler-Maclaurin summation \emph{formally} shows the numerical error is less than any polynomial of $H$.
 
@@ -1134,10 +1312,88 @@ The composite trapezoid rule's asymptotic expansion~\eqref{EQ: TRAP EXP} implies
     \item Output $a_{L,L}$, which should have an error of $\cO(H^{2L+2})$, $H = (b-a)/2^L$.
 \end{enumerate}
 \begin{remark}
-    One of the advantages of the Romberg method is the reuse of the nodes. This is extremely helpful when evaluating $f$ is not cheap. The extrapolation process also builds a new quadrature formulation implicitly. This quadrature rule gives the error $\cO(n^{-2})$ to $\cO(n^{-2\log_2 n-2})$, where $n$ is the total number of nodes. Although the computational time increases a few times, the return seems worth it when $f$ is sufficiently smooth.
+    One of the advantages of the Romberg method is the reuse of the nodes. This is extremely helpful when evaluating $f$ is not cheap. The extrapolation process also builds a new quadrature formulation implicitly. \corr{It uses the $N+1$ nodes of $T(f,(b-a)/N)$, $N=2^L$. By Lemma~\ref{Lem: 3-Ric-Ext-Exp} with $\hbar=b-a$, $t_j=2^j$ and $\gamma=2$, its error behaves like
+    \begin{equation*}
+        a_{L,L}-\cI(f)\approx(-1)^L c_{2L+2}\,(b-a)^{2L+2}\,2^{-L(L+1)},\quad 2^{-L(L+1)}=N^{-(\log_2N+1)},
+    \end{equation*}
+    where $c_{2L+2}=\frac{B_{2L+2}}{(2L+2)!}\big(f^{(2L+1)}(b)-f^{(2L+1)}(a)\big)$ is the coefficient in~\eqref{EQ: TRAP EXP}. The trapezoid rule itself only gives $\cO(N^{-2})$. The lemma is asymptotic for fixed $L$, and $c_{2L+2}$ depends on $L$, so this rate is only heuristic.} Although the computational time increases a few times, the return seems worth it when $f$ is sufficiently smooth.
 \end{remark}
-% \subsection{Gauss Quadrature}
-% \subsection{Quadrature of Periodic Function}
+\subsection{\texorpdfstring{\corr{Quadrature of Periodic Functions}}{Quadrature of Periodic Functions}}
+\label{SSec: 3-Qua-Per-Fun}
+\begin{corrblock}
+Let $f$ be continuous and $2\pi$-periodic. We use the composite trapezoid rule on $[0,2\pi]$ with $N$ subintervals. Since $f(0)=f(2\pi)$, all nodes get the same weight, and
+\begin{equation}
+T_N(f):=\frac{2\pi}{N}\sum_{j=0}^{N-1}f(\theta_j),\qquad \theta_j=\frac{2\pi j}{N}.
+\end{equation}
+By the remark after~\eqref{EQ: TRAP EXP}, all Euler--Maclaurin terms vanish for smooth periodic $f$. The Fourier series gives a precise statement. Let $f(\theta)=\sum_{k\in\bbZ}\hat f_ke^{ik\theta}$ with $\sum_k|\hat f_k|<\infty$. It is easy to see that
+\begin{equation*}
+\sum_{j=0}^{N-1}e^{ik\theta_j}=\begin{cases}
+N, & \text{if } N \text{ divides } k,\\
+0, & \text{otherwise}.
+\end{cases}
+\end{equation*}
+Since $\cI(f)=2\pi\hat f_0$, we obtain
+\begin{equation}\label{EQ: 3-TRAP-ALIAS}
+T_N(f)-\cI(f)=2\pi\sum_{l\neq0}\hat f_{lN}.
+\end{equation}
+Thus $T_N$ integrates trigonometric polynomials of degree less than $N$ exactly, and its error consists of the Fourier coefficients that are aliased to the frequency zero.
+\begin{theorem}
+\label{Thm: 3-Trap-Per}
+Let $f$ be $2\pi$-periodic.
+\begin{enumerate}
+\item[(i)] If $f\in C^p(\bbR)$ with $p\ge2$, then $|T_N(f)-\cI(f)|\le 2\zeta(p)\,\|f^{(p)}\|_{L^1(0,2\pi)}\,N^{-p}$.
+\item[(ii)] If $f$ extends analytically to the strip $|\Im\theta|<a$ and $|f|\le M$ there, then
+$|T_N(f)-\cI(f)|\le\dfrac{4\pi M}{e^{aN}-1}$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Both bounds follow from~\eqref{EQ: 3-TRAP-ALIAS} and bounds of the Fourier coefficients
+\begin{equation*}
+\hat f_k=\frac1{2\pi}\int_0^{2\pi}f(\theta)e^{-ik\theta}d\theta.
+\end{equation*}
+(i) We integrate by parts $p$ times. There are no boundary terms by periodicity, so
+\begin{equation*}
+|\hat f_k|\le\frac{\|f^{(p)}\|_{L^1}}{2\pi|k|^p},
+\end{equation*}
+and the error is at most $2\sum_{l\ge1}\|f^{(p)}\|_{L^1}(lN)^{-p}=2\zeta(p)\,\|f^{(p)}\|_{L^1}\,N^{-p}$.
+
+(ii) For $k>0$, we shift the path of integration to $\Im\theta=-b$, $0<b<a$. The vertical segments cancel by periodicity, then $|\hat f_k|\le Me^{-bk}$, and $|\hat f_k|\le Me^{-a|k|}$ after $b\to a$. The case $k<0$ is the same with $\Im\theta=b$. Therefore the error is at most
+\begin{equation*}
+4\pi M\sum_{l\ge1}e^{-alN}=\frac{4\pi M}{e^{aN}-1}.
+\end{equation*}
+\end{proof}
+\cite{trefethen2014exponentially} discuss this geometric convergence and its applications in detail.
+\begin{example}
+We consider
+\begin{equation*}
+\cI=\int_0^{2\pi}e^{\cos\theta}\,d\theta=2\pi I_0(1),
+\end{equation*}
+for which (ii) holds with $M=e^{\cosh a}$ for every $a>0$. Figure~\ref{FIG: 3-PER-TRA} compares the trapezoid rule $T_N$ with the composite Simpson rule on the same $N$ subintervals. The error of $T_N$ decays geometrically and reaches the rounding level at $N=14$.
+
+Simpson's rule converges much more slowly. In fact, Simpson's rule is the Richardson extrapolation $(4T_N-T_{N/2})/3$ of~\eqref{EQ: TRAP EXP}. For periodic $f$, its error is dominated by that of $T_{N/2}$, therefore it loses half of the geometric rate.
+\end{example}
+\begin{figure}[htbp]
+\begin{corrblock}
+    \centering
+    \begin{tikzpicture}
+    \begin{semilogyaxis}[width=0.6\textwidth, xmin=1, xmax=25, ymin=1e-16, ymax=10, xtick={2,6,10,14,18,22}, ytick={1e-15,1e-10,1e-5,1}, grid=major, grid style={gray!25}, xlabel={$N$}, ylabel={error}, tick label style={font=\small}, legend pos=north east, legend style={font=\small}]
+    \addplot[blue, thick, mark=*, mark size=1.5pt] coordinates {(2,1.741e+00) (4,3.440e-02) (6,2.826e-04) (8,1.252e-06) (10,3.459e-09) (12,6.529e-12) (14,8.946e-15)};
+    \addlegendentry{trapezoid}
+    \addplot[red, thick, dashed, mark=square*, mark size=1.5pt] coordinates {(2,7.208e-01) (4,5.343e-01) (6,9.258e-02) (8,1.146e-02) (10,1.137e-03) (12,9.420e-05) (14,6.699e-06) (16,4.172e-07) (18,2.312e-08) (20,1.153e-09) (22,5.232e-11) (24,2.176e-12)};
+    \addlegendentry{Simpson}
+    \end{semilogyaxis}
+    \end{tikzpicture}
+    \caption{The errors of the trapezoid rule $T_N$ and of the composite Simpson rule with $N$ subintervals for $\int_0^{2\pi}e^{\cos\theta}\,d\theta$.}
+    \label{FIG: 3-PER-TRA}
+\end{corrblock}
+\end{figure}
+With $x=\cos\theta$, we have
+\begin{equation*}
+\int_{-1}^1\frac{f(x)}{\sqrt{1-x^2}}\,dx=\int_0^{\pi}f(\cos\theta)\,d\theta,
+\end{equation*}
+and the trapezoid and midpoint rules in $\theta$ become the Gauss--Chebyshev--Lobatto and Gauss--Chebyshev rules of Section~\ref{Sec: 3-GAU-QUA}. This explains their geometric convergence for $f$ analytic near $[-1,1]$.
+\end{corrblock}
+
 \subsection{Adaptive Integration}
 Numerically, we can apply any composite quadrature rule to a successive partition of $[a, b]$ until the estimated error is within tolerance. Let $A(f, H)$ denote any composite quadrature rule (e.g. Newton-Cotes), $H = (b-a)/m$, then 
 \begin{equation}
@@ -1159,7 +1415,7 @@ There are several ways to implement this. The simplest recursive algorithm can b
 \end{enumerate}
 Ideally, the automatic partition will generate nonuniformly distributed subintervals. The total estimated numerical error will be bounded by $\eps$. 
 
-A slightly more economical plan is stated in section 9.7 of the book~\cite{quarteroni2010numerical}, which focuses on the left-most sub-interval until its error bound is under some tolerance, then eliminates the chosen subinterval and restarts with the rest. 
+A slightly more economical plan is stated in section 9.7 of the book~\cite{quarteroni2010numerical}, which focuses on the left-most sub-interval until its error bound is under some tolerance, then eliminates the chosen subinterval and restarts with the rest.
 
 \subsection{Improper Integral}
 \label{SSec: 3-Imp-Int}
@@ -1175,13 +1431,15 @@ where $\phi(x)$ is a smooth function. Using integration by parts,
 \end{equation}
 where the last integral is sufficiently regular and can be evaluated by quadrature rules such as Newton-Cotes formula, the error can be estimated using the result developed in previous sections. The first $p$ terms are explicitly known. There are other choices such as a series solution, which is 
 \begin{equation}
-   \int_a^b  \frac{\phi(x)}{(x - a)^{\gamma}} dx = \int_a^b  \sum_{k=0}^{p} \frac{\phi^{(k)}(a)(x-a)^{k -\gamma }}{k!} dx + \int_a^b \frac{\phi^{(p+1  )}(\xi)(x -a)^{p+1-\gamma }}{(p+1)!} dx 
+\begin{aligned}
+   \int_a^b  \corr{\phi(x)(x - a)^{\gamma}} dx &= \int_a^b  \sum_{k=0}^{p} \frac{\phi^{(k)}(a)(x-a)^{\corr{k +\gamma }}}{k!} dx \\ &\quad + \int_a^b \frac{\phi^{(p+1  )}(\xi)(x -a)^{\corr{p+1+\gamma }}}{(p+1)!} dx
+\end{aligned}
 \end{equation}
-The remainder determines the convergence of the series. As long as the reminder is decaying, one may use the extrapolation technique to find the integral without using too many iterations. Otherwise, the integral part has to be evaluated through quadrature rules. 
+The remainder determines the convergence of the series. As long as the remainder is decaying, one may use the extrapolation technique to find the integral without using too many iterations. Otherwise, the integral part has to be evaluated through quadrature rules. 
 
 Another typical method is to isolate the singularity 
 \begin{equation}
-    \int_a^b \frac{\phi(x)}{(x - a)^{\gamma}} dx =  \int_a^{a + \eps} \frac{\phi(x)}{(x - a)^{\gamma}} dx +  \int_{a+\eps}^b \frac{\phi(x)}{(x - a)^{\gamma}} dx,
+    \int_a^b \corr{\phi(x)(x - a)^{\gamma}} dx =  \int_a^{a + \eps} \corr{\phi(x)(x - a)^{\gamma}} dx +  \int_{a+\eps}^b \corr{\phi(x)(x - a)^{\gamma}} dx,
 \end{equation}
 where the integral around singularity might converge when $\eps$ is sufficiently small (less than the convergence radius of the Taylor series). The non-singular integral can be computed by the traditional methods, since the integrand grows fast when $\eps\to 0$, it is more suitable to apply adaptive methods.
 
@@ -1191,11 +1449,10 @@ Another class of improper integral is with the infinite domain.  In general, thi
 \end{equation}
 The most intuitive way is to truncate the interval $[a, \infty)$ to $[a, c]$ such that the integral on $[c, \infty)$ is negligible. The point $c$ sometimes can be inferred from \emph{a priori} estimate, sometimes has to be found dynamically. The other methods are more or less playing around with the change of variable to make the interval ``finite'' (e.g. $x\mapsto x^{-\beta}$ when $x\ge c > 0$). 
 
-Other advanced tools (e.g. complex analysis) and examples will be discussed in a later topic chapter and integral equation chapter.
 
 \section{Gauss Quadrature}
 \label{Sec: 3-GAU-QUA}
-The Gauss quadrature maximizes the exactness of quadrature rules. Let $x_0,\dots, x_n$ the nodes on $[-1,1]$, in the following we will discuss the numerical quadrature for the weighted integral 
+The Gauss quadrature maximizes the exactness of quadrature rules. Let $x_0,\dots, x_n$ be the nodes on $[-1,1]$, in the following we will discuss the numerical quadrature for the weighted integral 
 $$\cI_w(f) = \int_{-1}^1 w(x) f(x) dx\simeq \cI_{n, w}(f):= \sum_{j=0}^n c_j f(x_j),$$
 where the coefficients are determined later. We first review the preliminaries for the theory behind the Gauss quadrature.
 
@@ -1217,7 +1474,7 @@ Then for any $f\in L^2_w$, we can define the generalized Fourier series by $S f$
 \begin{equation}
     Sf = \sum_{j = 0}^{\infty} a_j p_j,\quad a_j = \frac{\aver{f, p_j}_w}{\aver{p_j, p_j}_w}.
 \end{equation} 
-The series converges to $f$ in $L^2_w$ sense from the Parseval's equality:
+The series converges to $f$ in $L^2_w$ sense from Parseval's equality:
 \begin{equation}
     \|f\|^2_w = \sum_{j = 0}^{\infty} a_j^2 \|p_j\|_w^2. 
 \end{equation}
@@ -1241,7 +1498,7 @@ The initial conditions are $p_{-1} = 0$, $p_0 = 1$. The constants $\alpha_j$ and
 \end{equation}
 \end{theorem}
 \begin{proof}
-    The proof is straightforward by induction. Notice that $p_{j+1}$ defined in this formula will be automatically orthogonal to $\{p_k\}_{k=0}^{j-2}$, thus only have to determine the parameters $\alpha_j$ and $\beta_j$ to fulfill the orthogonality with $p_{j-1}$ and $p_{j}$. 
+    The proof is straightforward by induction. Notice that $p_{j+1}$ defined in this formula will be automatically orthogonal to $\{p_k\}_{k=0}^{j-2}$, thus we only have to determine the parameters $\alpha_j$ and $\beta_j$ to fulfill the orthogonality with $p_{j-1}$ and $p_{j}$. 
 \end{proof}
 \subsubsection{Chebyshev Polynomials}
 \label{SSSec: 3-Che-Pol}
@@ -1280,10 +1537,57 @@ The first few Legendre polynomials are
 \end{remark}
 \subsection{The Riemann-Hilbert Problem}
 \label{SSec: 3-Rie-Hil-Pro}
-TODO
+\begin{corrblock}
+\cite{fokas1992isomonodromy} characterized orthogonal polynomials by a matrix Riemann--Hilbert (RH) problem. This characterization is the starting point of the modern asymptotic analysis of $p_n$ as $n\to\infty$, and therefore of the Gauss nodes and weights.
+
+For simplicity, let $w>0$ be a smooth weight on the whole line $\bbR$ such that $w$ and $w'$ decay faster than any power of $|x|$, for example, the Hermite weight $e^{-x^2}$ of Section~\ref{SSSec: 3-Her-Pol}. Let $p_n$ be the monic orthogonal polynomials generated by~\eqref{EQ: RECUR} and $\gamma_n=\aver{p_n,p_n}_w$. We define the Cauchy transform
+\begin{equation}
+\cC[g](z)=\frac{1}{2\pi i}\int_{\bbR}\frac{g(x)}{x-z}\,dx,\qquad z\in\bbC\setminus\bbR.
+\end{equation}
+The RH problem asks for a $2\times2$ matrix function $Y$, analytic in $\bbC\setminus\bbR$, whose boundary values $Y_\pm(x)=\lim_{\delta\to0^+}Y(x\pm i\delta)$ and whose behavior at infinity satisfy
+\begin{equation}
+\begin{aligned}
+&\text{(a)}\quad Y_+(x)=Y_-(x)\begin{pmatrix}1&w(x)\\0&1\end{pmatrix},\quad x\in\bbR,\\
+&\text{(b)}\quad Y(z)\begin{pmatrix}z^{-n}&0\\0&z^{n}\end{pmatrix}=I+\cO(z^{-1}),\quad z\to\infty.
+\end{aligned}
+\end{equation}
+\begin{theorem}
+\label{Thm: 3-FIK}
+For $n\ge1$ the RH problem has the unique solution
+$$Y(z)=\begin{pmatrix}p_n(z) & \cC[p_nw](z)\\[2pt] -\frac{2\pi i}{\gamma_{n-1}}\,p_{n-1}(z) & -\frac{2\pi i}{\gamma_{n-1}}\,\cC[p_{n-1}w](z)\end{pmatrix}.$$
+\end{theorem}
+\begin{proof}
+The first column has no jump. By the Plemelj formula $\cC[g]_+-\cC[g]_-=g$, the second column jumps by $w$ times the first one, which is (a). For (b), we expand
+\begin{equation*}
+\frac{1}{x-z}=-\sum_{k=0}^{K}x^kz^{-k-1}+\cO(z^{-K-2}),
+\end{equation*}
+and the orthogonality gives
+\begin{equation*}
+\cC[p_jw](z)=-\frac{\gamma_j}{2\pi i}z^{-j-1}+\cO(z^{-j-2}).
+\end{equation*}
+We use it with $j=n$ and $j=n-1$, then (b) follows.
+
+For uniqueness, $\det Y$ has no jump, since the jump matrix has determinant $1$. Therefore $\det Y$ extends to an entire function (Morera's theorem) which tends to $1$, so $\det Y\equiv1$. If $\tilde Y$ is another solution, then $\tilde YY^{-1}$ has no jump and tends to $I$, therefore $\tilde Y=Y$ by Liouville's theorem.
+\end{proof}
+The recurrence coefficients can be read off from $Y$. Let
+\begin{equation*}
+Y(z)\begin{pmatrix}z^{-n}&0\\0&z^{n}\end{pmatrix}=I+Y_1^{(n)}z^{-1}+\cO(z^{-2}),
+\end{equation*}
+then the proof shows that
+\begin{equation*}
+\beta_n=\frac{\gamma_n}{\gamma_{n-1}}=(Y_1^{(n)})_{12}(Y_1^{(n)})_{21},\quad \alpha_n=(Y_1^{(n)})_{11}-(Y_1^{(n+1)})_{11},
+\end{equation*}
+where the formula for $\alpha_n$ follows by comparing the coefficients of $z^{n}$ in~\eqref{EQ: RECUR}. On a bounded interval such as $[-1,1]$, the jump is imposed on $(-1,1)$ only. Then we must add conditions on the behavior of $Y$ near $\pm1$ to exclude spurious solutions.
+
+The value of this characterization is that $n$ enters only through the normalization (b). \cite{deift1993steepest} introduced the nonlinear steepest descent method, which transforms the problem by a sequence of explicit steps into one that is a small perturbation of the identity.
+
+The steps of this method are a ``$g$-function'' normalization at infinity, the opening of lenses, and local parametrices built from Airy or Bessel functions. A detailed introduction can be found in~\cite{deift1999orthogonal}.
+
+The method yields asymptotic expansions of $p_n$ that are uniform in the complex plane, and therefore asymptotic formulas for the nodes and weights of Gauss quadrature. With these formulas, the nodes and weights can be computed in $\cO(n)$ operations for large $n$, compared with $\cO(n^2)$ for the eigenvalue approach based on the tridiagonal matrix in the proof of Theorem~\ref{Thm: 3-GAU-WEI-POS}.
+\end{corrblock}
 \subsection{Gauss Quadrature on Bounded Domain}
 \label{SSec: 3-Gau-Qua-Bou-Dom}
-We borrow the same accuracy concept from the previous chapter ($w(x) = 1$). It is clear that with $n+1$ nodes, the highest possible accuracy is at least degree $n$, in the later derivation we will see that the Gauss quadrature can have an accuracy of $r = n + m$ for certain $ m > 0$.
+We borrow the same accuracy concept from the previous section ($w(x) = 1$). It is clear that with $n+1$ nodes, the highest possible accuracy is at least degree $n$, in the later derivation we will see that the Gauss quadrature can have an accuracy of $r = n + m$ for certain $ m > 0$.
 
 \begin{theorem}
 \label{Thm: 3-GAU-ACC}
@@ -1293,14 +1597,18 @@ Let $p_k\in \Pi_k$ and ${\varpi}(x) = \prod_{j=0}^{n}(x - x_j)$, then
 \end{theorem}
 
 \begin{proof}
-    The key idea is to represent any polynomial $q$ of $\Pi_{n+m}$ by 
+    \corr{Here the associated rule is the interpolatory one, $c_j=\int_{-1}^1w(x)L_j(x)dx$, which is exact on $\Pi_n$. We first prove the ``if'' part.} The key idea is to represent any polynomial $q$ of $\Pi_{n+m}$ by
     \begin{equation}
         q(x) = \varpi(x) s(x) + t(x)
     \end{equation}
-    where $s(x)\in\Pi_{m-1}$ and $t\in \Pi_{n}$. Therefore the quadrature over the reminder term $t(x)$ is exact,
+    where $s(x)\in\Pi_{m-1}$ and $t\in \Pi_{n}$. Therefore the quadrature over the remainder term $t(x)$ is exact,
     \begin{equation}
         \sum_{j=0}^n c_j t(x_j) =  \int_{-1}^1 t(x) w(x) dx = \int_{-1}^1 q(x) w(x)dx - \underline{\int_{-1}^1 \varpi(x) s(x) w(x) dx}.
     \end{equation}
+    \corr{Since $\varpi(x_j)=0$, the left-hand side equals $\sum_{j=0}^nc_jq(x_j)$. The underlined term is $\aver{\varpi,s}_w=0$, because $s$ is a linear combination of $p_0,\dots,p_{m-1}$. Therefore the rule is exact on $\Pi_{n+m}$.
+
+    For the ``only if'' part, suppose the rule is exact on $\Pi_{n+m}$ and let $0\le k\le m-1$. Then $q=\varpi p_k\in\Pi_{n+1+k}\subset\Pi_{n+m}$, and
+    $$\aver{\varpi,p_k}_w=\int_{-1}^1\varpi(x)p_k(x)w(x)\,dx=\sum_{j=0}^nc_j\,\varpi(x_j)\,p_k(x_j)=0.$$}
 \end{proof}
 
 It is clear that the maximum of $m \le n+1$, otherwise, we can choose $ s(x) = \varpi(x)$, then $\aver{\varpi(x), \varpi(x)}_w > 0$ violates the above theorem. This leads to the following corollary for the Gauss quadrature.
@@ -1393,26 +1701,44 @@ The above theorem implies that the nodes $x_j$ are the zeros of $p_{n+1}$ (we st
    where $v_{j} = (p_i(x_j))_{i=0}^n $. Take $f = p_k$ in the quadrature rule, 
    \begin{equation}
        \sum_{j = 0}^n c_j v_{jk} 
- = \delta_{0k}
+ = \aver{p_0, p_0}_w \delta_{0k}
    \end{equation}
    Combined with the two equations, we have 
    \begin{equation}
     \begin{aligned}
-        \sum_{k=0}^{n}\sum_{j = 0}^n c_j v_{jk} v_{lk} D_{kk}^{-2} &=   \sum_{k=0}^{n} v_{lk} D_{kk}^{-2} \sum_{j = 0}^n c_j v_{jk} =  D_{00}^{-2} > 0 \\
+        \sum_{k=0}^{n}\sum_{j = 0}^n c_j v_{jk} v_{lk} D_{kk}^{-2} &=   \sum_{k=0}^{n} v_{lk} D_{kk}^{-2} \sum_{j = 0}^n c_j v_{jk} =  \aver{p_0, p_0}_w D_{00}^{-2} > 0 \\
         &=     \sum_{j = 0}^n c_j \sum_{k=0}^{n} v_{lk} D_{kk}^{-2}  v_{jk} = r_l  c_l.
     \end{aligned}
    \end{equation}
 \end{proof}
 This result should be compared with the Newton-Cotes formula, where the weights are not all positive if $n$ is large; hence, the Gauss quadrature has better numerical stability. 
-Finally, we briefly state the error estimate for the Gauss quadrature using the previously proved theorem~\ref{THM: ERROR QUAD RULE}, where $r = 2n+1$.
+\corr{Finally, we state the error estimate for the Gauss quadrature with a general weight $w$. For $w\equiv1$, Theorem~\ref{THM: ERROR QUAD RULE} with $r=2n+1$ and $b-a=2$ gives a bound of the same type, but it does not cover other weights.}
 \begin{corollary}
-    For $f \in C^{2n+2}[-1,1]$, the error of Gauss quadrature satisfies 
+\label{Cor: 3-Gau-Err}
+    \corr{Let $p_{n+1}$ be the monic orthogonal polynomial of degree $n+1$ generated by~\eqref{EQ: RECUR}.} For $f \in C^{2n+2}[-1,1]$, the error of Gauss quadrature satisfies
     \begin{equation}
-        |\cI(f) -\cI_n(f)| \le \Omega_{2n+1} \frac{(b-a)^{2n+3}}{(2n+2)!}\max_{x\in[-1,1]}|f^{(2n+2)}(x)|.
+        \corr{\cI_w(f) -\cI_{n,w}(f) = \frac{f^{(2n+2)}(\xi)}{(2n+2)!}\aver{p_{n+1},p_{n+1}}_w\quad\text{for some }\xi\in(-1,1).}
     \end{equation}
+    \corr{In particular, $|\cI_w(f)-\cI_{n,w}(f)|\le\frac{\aver{p_{n+1},p_{n+1}}_w}{(2n+2)!}\max_{x\in[-1,1]}|f^{(2n+2)}(x)|$. For $w\equiv1$, we have
+    \begin{equation*}
+        \aver{p_{n+1},p_{n+1}}_w=\frac{2^{2n+3}((n+1)!)^4}{(2n+3)((2n+2)!)^2}.
+    \end{equation*}}
 \end{corollary}
+\begin{corrblock}
+\begin{proof}
+Let $h\in\Pi_{2n+1}$ be the Hermite interpolant with $h(x_j)=f(x_j)$ and $h'(x_j)=f'(x_j)$, $j=0,\dots,n$ (Section~\ref{SSec: 2-Her-Pol-Int}). Then
+\begin{equation*}
+f(x)-h(x)=g(x)\,p_{n+1}(x)^2,\quad g(x)=f[x_0,x_0,\dots,x_n,x_n,x],
+\end{equation*}
+where $g$ is continuous and $g(x)=f^{(2n+2)}(\xi(x))/(2n+2)!$ for some $\xi(x)\in(-1,1)$. Since the rule is exact on $\Pi_{2n+1}$ and $h(x_j)=f(x_j)$, we obtain
+\begin{equation*}
+\cI_w(f)-\cI_{n,w}(f)=\cI_w(f)-\cI_w(h)=\int_{-1}^1g(x)\,p_{n+1}(x)^2w(x)\,dx.
+\end{equation*}
+Since $p_{n+1}^2w\ge0$, the mean value theorem for integrals gives the claim. For $w\equiv1$, we use $\aver{L_{n+1},L_{n+1}}=\frac{2}{2n+3}$ and that the leading coefficient of $L_{n+1}$ is $\frac{(2n+2)!}{2^{n+1}((n+1)!)^2}$.
+\end{proof}
+\end{corrblock}
 \begin{remark}
-    For Chebyshev polynomials. the weight $w(x) = (1- x^2)^{-1/2}$, the Gauss quadrature nodes are roots of $T_{n+1}(x) = \cos((n+1)\arccos x)$,
+    For Chebyshev polynomials, the weight $w(x) = (1- x^2)^{-1/2}$, the Gauss quadrature nodes are roots of $T_{n+1}(x) = \cos((n+1)\arccos x)$,
 $$x_j = \cos\left(\frac{2j+1}{2(n+1)}\pi\right), \quad c_j = \frac{\pi}{n+1}.$$ 
 which is exactly the set of Chebyshev interpolation nodes. The Gauss-Lobatto nodes are 
 $$\tilde{x}_j = \cos\left(   \frac{j \pi}{n}\right),\quad c_j = \frac{\pi}{d_jn}$$
@@ -1420,7 +1746,7 @@ where $d_j = 2$ if $j = 0$ or $j = n$, otherwise $d_j = 1$. This is exactly the 
 \end{remark}
 
 \subsection{Gauss Quadrature on Unbounded Domain}
-For the integral over an infinite interval $[0, \infty)$ or $(-\infty, \infty)$ using the Gauss quadrature, the weight needs to be decaying faster than polynomial growth. Usual choices are $w(x) = e^{-x}$ and $w(x) = e^{-x^2}$. The corresponding orthogonal polynomials are called Laguerre polynomials and Hermite polynomials (not the interpolation polynomials), respectively. The derivations will use Rodrigues' formula, closely related to the Sturm Liouville theory (see Section~\ref{SSec: 5-Ort-Pol}). 
+For the integral over an infinite interval $[0, \infty)$ or $(-\infty, \infty)$ using the Gauss quadrature, the weight needs to be decaying faster than polynomial growth. Usual choices are $w(x) = e^{-x}$ and $w(x) = e^{-x^2}$. The corresponding orthogonal polynomials are called Laguerre polynomials and Hermite polynomials (not the interpolation polynomials), respectively. The derivations will use Rodrigues' formula, closely related to the Sturm-Liouville theory (see Section~\ref{SSec: 5-Ort-Pol}).
 \begin{theorem}[Rodrigues' formula]
 \label{Thm: 3-Rod-For}
     Let $\{p_n\}_{n\ge 0}$ be the sequence of orthogonal polynomials with weight $w(x)$ on $[a, b]$. If the weight function $w$ solves
@@ -1438,19 +1764,19 @@ For the integral over an infinite interval $[0, \infty)$ or $(-\infty, \infty)$ 
     \begin{equation}
         \int_{a}^b x^m p_n(x) w(x) dx = 0.
     \end{equation}
-    Using integration by parts, assuming that $\lim_{x\to a \text{ or }b} \frac{d^r}{dx^r}\left[(g(x))^n w(x) \right] = 0$ for $r < n$ (see Exercise), then 
+    Using integration by parts, assuming that $\lim_{x\to a \text{ or }b} \corr{x^j}\frac{d^r}{dx^r}\left[(g(x))^n w(x) \right] = 0$ for $r < n$ \corr{and $j\ge0$} (see Exercise\corr{~\ref{Prb: 3-Rod-Bdry}}), then
     \begin{equation}\nonumber
     \begin{aligned}
         \int_{a}^b x^m p_n(x) w(x) dx &=  c_n \int_a^b x^m \frac{d^n}{dx^n} \left[(g(x))^n w(x) \right] dx  \\
-        &= c_n x^m \frac{d^{n-1}}{dx^{n-1}} \left[(g(x))^n w(x) \right] \Big|_{a}^b - c_n m \int_a^b x^{m-1} \frac{d^{n-1}}{dx^{n-1}} \left[(g(x))^n w(x) \right] dx\\
+        &= c_n x^m \frac{d^{n-1}}{dx^{n-1}} \left[(g(x))^n w(x) \right] \Big|_{a}^b \\&\quad- c_n m \int_a^b x^{m-1} \frac{d^{n-1}}{dx^{n-1}} \left[(g(x))^n w(x) \right] dx\\
         &=\cdots \\
-        &= (-1)^m m! \int_a^b \frac{d^{n-m}}{d x^{n-m}} \left[(g(x))^n w(x) \right] dx = 0.
+        &= (-1)^m m!\, c_n \int_a^b \frac{d^{n-m}}{d x^{n-m}} \left[(g(x))^n w(x) \right] dx = 0.
     \end{aligned}
     \end{equation}
 \end{proof}
 With $w(x) = 1$ and $g(x) = 1-x^2$, we obtain Legendre polynomials. Laguerre and Hermite polynomials are derived using $w(x) = e^{-x}$, $g(x) = x$ and $w(x) = e^{-x^2}$, $g(x) = 1$, respectively.
 
-\subsubsection{Laguerre polynomial}
+\subsubsection{\texorpdfstring{Laguerre \corr{Polynomials}}{Laguerre Polynomials}}
 \label{SSSec: 3-Lagu-Pol}
 The domain is $[0,\infty)$ and the \emph{normalized} Laguerre polynomials are defined by 
 \begin{equation}
@@ -1462,14 +1788,14 @@ It can be shown easily using integration by parts or using Rodrigues' formula th
 \end{eqnarray}
 The initial values are $L_{-1} = 0$ and $L_0=1$ as usual. 
 \begin{lemma}
-    The roots of the Laguerre polynomial $p_n$ are on $(0, n^2)$.
+    The roots of the Laguerre polynomial $p_n$, $n\ge 2$, are on $(0, n^2)$.
 \end{lemma}
 \begin{proof}
-    The closed form of the Laguerre polynomial is (by induction, see Exercise~\ref{Prb: 3-Exe-Lag})
+    The closed form of the Laguerre polynomial is (by induction, see \corr{Problem}~\ref{Prb: 3-Exe-Lag})
     \begin{equation}
         L_n(x) = \sum_{k=0}^n \binom{n}{k} \frac{(-1)^k}{k!} x^k,
     \end{equation}
-    whose coefficients are having alternative signs, thus,  if $x < 0$, $|L_n(x)| > 0$. Denote the polynomial 
+    whose coefficients have alternating signs, thus,  if $x < 0$, $|L_n(x)| > 0$. Denote the polynomial 
     \begin{equation}
        {Q}_n(z):=  L_n\left( -n^2 z \right) = \sum_{k=0}^n a_k z^k, \quad a_k := \binom{n}{k} \frac{1}{k!} {n^{2k}}, 
     \end{equation}
@@ -1479,7 +1805,7 @@ The initial values are $L_{-1} = 0$ and $L_0=1$ as usual.
     \end{equation}
     Therefore if $|z| > 1$ is a root for $Q_n$, it must satisfy $$Q_n(z)(1-z) = a_0 - a_n z^{n+1} + \sum_{k=1}^n (a_k - a_{k-1}) z^k = 0.$$ Thus,  
     \begin{equation}
-        a_n |z|^{n+1} = \left| a_0 + \sum_{k=1}^n (a_k - a_{k-1}) z^k\right| \le a_0|z|^n + \sum_{k=1}^n (a_k - a_{k-1}) |z|^k = a_n |z|^n, 
+        a_n |z|^{n+1} = \left| a_0 + \sum_{k=1}^n (a_k - a_{k-1}) z^k\right| \le a_0|z|^n + \sum_{k=1}^n (a_k - a_{k-1}) |z|^n = a_n |z|^n, 
     \end{equation}
     which is a contradiction.  Thus all roots of $Q_n$ are within the disk $\{z\in \bbC\mid |z| \le 1\}$. This is the Enestr\"{o}m-Kakeya theorem. 
 
@@ -1490,10 +1816,10 @@ The initial values are $L_{-1} = 0$ and $L_0=1$ as usual.
      is negative for odd $n$ and positive for even $n$.
 \end{proof}
 \begin{remark}
-    A tighter bound for the roots is $(0, n + (n-1)\sqrt{n})$. An elementary proof of the weaker bound $(0, \sqrt{2n^3 - n^2})$ is left as an exercise (See Exercise~\ref{Prb: 3-Exe-5}).
+    A tighter bound for the roots is $(0, n + (n-1)\sqrt{n}]$. An elementary proof of the weaker bound $(0, \sqrt{2n^3 - n^2})$ is left as an exercise (See \corr{Problem}~\ref{Prb: 3-Exe-5}).
 \end{remark}
 
-\subsubsection{Hermite polynomial}
+\subsubsection{\texorpdfstring{Hermite \corr{Polynomials}}{Hermite Polynomials}}
 \label{SSSec: 3-Her-Pol}
 The domain is $(-\infty, \infty)$ and the \emph{unnormalized} Hermite polynomials are defined by 
 \begin{equation}
@@ -1527,23 +1853,25 @@ It is easy to check the following explicit formulation for Hermite polynomials.
     \end{equation}
     Recall the Theorem~\ref{Thm: 3-GAU-WEI-POS}, the roots of $\hat{H}_{n+1}(x)$ are the eigenvalues of the matrix 
 \begin{equation}
-       \cE_{n+1}:= \begin{pmatrix}
+    \begin{aligned}
+       \cE_{n+1}&:= \begin{pmatrix}
            0 & 1 & 0 & 0 & \cdots & 0\\
            \frac{1}{2} & 0 & 1 & 0 & \ddots & 0\\ 
            0 & \frac{2}{2} & 0 &  1 & \ddots & \vdots  \\
            \vdots & \ddots & \ddots & \ddots & \vdots & \vdots \\
            \vdots & \ddots & \ddots & \frac{(n-1)}{2} & 0 & 1 \\
            0 & 0 & 0 & 0 & \frac{n}{2} & 0
-       \end{pmatrix} \sim \begin{pmatrix}
+       \end{pmatrix} \\&\sim \begin{pmatrix}
            0 &  \sqrt{\frac{1}{2}} & 0 & 0 & \cdots & 0\\
            \sqrt{\frac{1}{2}} & 0 &  \sqrt{\frac{2}{2}} & 0 & \ddots & 0\\ 
-           0 &  \sqrt{\frac{2}{2}} & 0 &  1 & \ddots & \vdots  \\
+           0 &  \sqrt{\frac{2}{2}} & 0 &  \sqrt{\frac{3}{2}} & \ddots & \vdots  \\
            \vdots & \ddots & \ddots & \ddots & \vdots & \vdots \\
            \vdots & \ddots & \ddots & \sqrt{\frac{(n-1)}{2}} & 0 & \sqrt{\frac{n}{2}} \\
            0 & 0 & 0 & 0 & \sqrt{\frac{n}{2}} & 0
        \end{pmatrix},
+    \end{aligned}
    \end{equation}
-   where $\sim$ means similarity equivalence which does not change the spectrum. Then, by Gershgorin circle Theorem, $\rho(\cE_{n+1}) \le 2 \sqrt{n}$.  
+   where $\sim$ means similarity equivalence which does not change the spectrum. Then, by Gershgorin circle Theorem, $\rho(\cE_{n+1}) \le 2 \sqrt{n/2} = \sqrt{2n}$.  
 \end{proof}
 
 \section{Probabilistic Integration}
@@ -1565,18 +1893,19 @@ The error can be estimated by Hoeffding inequality,
 \end{equation}
 where $\omega(f) = \sup_D f - \inf_D f$. The inequality implies that the error is $\cO_p( \omega(f) \textrm{Vol}(D) m^{-1/2})$. In practice, the random samples are generated by certain pseudo-random number generators which may lose their independence. However, if the covariance is relatively weak, then the weak law of large numbers could still apply.
 \begin{example}
-    If the sample point $\bx_i\sim X_i$, where $\{X_i\}_{i\ge 1}$ are uniformly distributed dependent random variables on $D$ and $\textrm{Cov}(X_i, X_j) = \theta_{ij}$ such that $\sum_{1\le i<j\le m} \theta_{ij} = \cO(m)$ for some $\eps > 0$, then by Chebyshev inequality, 
+    If the sample point $\bx_i\sim X_i$, where $\{X_i\}_{i\ge 1}$ are uniformly distributed dependent random variables on $D$\corr{, the covariances $\theta_{ij}=\textrm{Cov}(f(X_i),f(X_j))$ satisfy} $\sum_{1\le i<j\le m} \theta_{ij} = \cO(\corr{m^{2-\eps}})$ for some $\eps \corr{\in(0,1]}$, then by Chebyshev inequality,
     \begin{equation}
     \begin{aligned}
         \bbP\left[ |\cI_{\textrm{MC}, m} - \cI |\ge t \right] &\le \frac{1}{t^2} \textrm{Var}(\cI_{\textrm{MC}, m} ) \\
-        &= \frac{|\textrm{Vol}(D)|^2}{t^2 m^2} \left(m  \textrm{Var}_{\bx\sim \cU(D)}(f) + 2 \sum_{i < j} \textrm{Cov}(X_i, X_j) \right) \\
+        &= \frac{|\textrm{Vol}(D)|^2}{t^2 m^2} \left(m  \textrm{Var}_{\bx\sim \cU(D)}(f) + 2 \sum_{i < j} \textrm{Cov}(\corr{f(X_i), f(X_j)}) \right) \\
         &\le \frac{ |\textrm{Vol}(D) \omega(f)|^2 }{t^2 m} + 2 t^{-2} m^{-2} |\textrm{Vol}(D)|^2 \sum_{1\le i < j \le m} \theta_{ij} \\
-        &= \cO(t^{-2} m^{-1}).
+        &= \cO(\corr{t^{-2} m^{-\eps}}).
     \end{aligned}
     \end{equation}
+    \corr{Therefore the weak law of large numbers still holds. If $\sum_{i<j}\theta_{ij}=\cO(m)$, that is, $\eps=1$, the rate $\cO(t^{-2}m^{-1})$ of independent samples is retained.}
 \end{example}
 \subsection{Quasi-Monte Carlo Integration}
-Ideally, the Monte Carlo integration will be more accurate when the sample points are placed ``evenly''. However, the Monte Carlo approach has an error of $\cO_p(m^{-\sfrac{1}{2}})$ due to the randomness. To arrange the sample point ``evenly'', the quasi-Monte Carlo integration generates a sequence of points in a deterministic way and can achieve an error of $\cO(\log^d m/m)$ for a good set of points and outperforms the Monte Carlo method.
+Ideally, the Monte Carlo integration will be more accurate when the sample points are placed ``evenly''. However, the Monte Carlo approach has an error of $\cO_p(m^{-\sfrac{1}{2}})$ due to the randomness. To arrange the sample points ``evenly'', the quasi-Monte Carlo integration generates a sequence of points in a deterministic way and can achieve an error of $\cO(\log^d m/m)$ for a good set of points and outperforms the Monte Carlo method.
  
 Let us first carry out the definition of the $\ast$-discrepancy of a sequence $\{\bx_i\}_{i\ge 1}\subset [0, 1]^d$.
 \begin{definition}
@@ -1584,7 +1913,7 @@ The $\ast$-discrepancy of a sequence $\{\bx_i\}_{i\ge 1}\subset [0, 1]^d$ is
     $$D_m^{\ast} = \sup_{B = \prod_{i=1}^d [0, z_i]\subset [0, 1]^d} \left|\frac{\textrm{card}\left( \{\bx_i\}_{i=1}^m \bigcap B\right)}{m} - \mu(B) \right|, $$
 where $\mu$ is the usual Lebesgue measure.
 \end{definition}
- The following theorem is classical, see Theorem 2.11~\cite{niederreiter1992random}, which shows the quadrature error is small as long as the $\ast$-discrepany is small.  
+ The following theorem is classical, see Theorem 2.11~\cite{niederreiter1992random}, which shows the quadrature error is small as long as the $\ast$-discrepancy is small.  
  \begin{definition}
      Define the variation of $f\in C^d([0, 1]^d)$ as $V(f)$ in the sense of Hardy and Krause that 
      \begin{equation}
@@ -1592,8 +1921,9 @@ where $\mu$ is the usual Lebesgue measure.
      \end{equation}
      and
      \begin{equation}
-         V^{(k)}(f; i_1,\cdots, i_k) := \int_0^1 \cdots \int_0^1 \left|\frac{\partial^d f}{\partial x_{i_1}\cdots \partial x_{i_k}}\right| dx_{i_1} \cdots d x_{i_k}. 
+         V^{(k)}(f; i_1,\cdots, i_k) := \int_0^1 \cdots \int_0^1 \left|\frac{\partial^k f}{\partial x_{i_1}\cdots \partial x_{i_k}}\right| dx_{i_1} \cdots d x_{i_k}\corr{,}
      \end{equation}
+     \corr{where the derivative is evaluated at the point whose coordinates other than $x_{i_1},\dots,x_{i_k}$ are equal to $1$.}
  \end{definition}
 \begin{theorem}[Koksma-Hlawka]
     If $f$ has bounded variation $V(f)$ on $[0, 1]^d$, then 
@@ -1602,40 +1932,99 @@ where $\mu$ is the usual Lebesgue measure.
     \end{equation}
 \end{theorem}
 \begin{proof}
-    We prove the case of $d = 1$. Let the guarding nodes $\bx_0 = 0$ and $\bx_{m+1} = 1$, then, use integration by parts, 
+    \corr{We give the proof for $f\in C^d([0,1]^d)$, which is the setting of the definition of $V(f)$. The general case can be found in~\cite[Theorem~2.11]{niederreiter1992random}.} We prove the case of $d = 1$ \corr{first}. Let the guarding nodes $\bx_0 = 0$ and $\bx_{m+1} = 1$\corr{, and sort the points so that $\bx_1\le\cdots\le\bx_m$}, then, use integration by parts,
     \begin{equation}
         \frac{1}{m} \sum_{i=1}^m f(\bx_i) - \cI(f) = \sum_{i=0}^m \int_{\bx_i}^{\bx_{i+1}} \left(\bx - \frac{i}{m}\right) f'(\bx) d \bx,  
     \end{equation}
-    Since $|\bx - \frac{i}{m}|\le D^{\ast}_m$ for $\bx \in [\bx_i,\bx_{i+1}]$, the proof is complete. For higher dimensions, one can adapt a similar idea. Let $\pi_k$ be the collection of all $k$ subsets in from $\{1,2,\cdots, d\}$. For a subset $\bu = (i_1,\cdots, i_k)\in \pi_k$,  we denote $z_{\bu} = (z_{i_1},\cdots, z_{i_k})$, $d z_{\bu} = \prod_{j=1}^k d z_{i_j}$, and $(z_{\bu}, {\bf {1}})$ is the point with $i_j$th coordinate as $z_{i_j}$, the rest are replaced by one. Then, 
+    Since $|\bx - \frac{i}{m}|\le D^{\ast}_m$ for $\bx \in [\bx_i,\bx_{i+1}]$, the proof is complete. For higher dimensions, one can adapt a similar idea. Let $\pi_k$ be the collection of all $k$ subsets of $\{1,2,\cdots, d\}$. For a subset $\bu = (i_1,\cdots, i_k)\in \pi_k$,  we denote $z_{\bu} = (z_{i_1},\cdots, z_{i_k})$, $d z_{\bu} = \prod_{j=1}^k d z_{i_j}$, and $(z_{\bu}, {\bf {1}})$ is the point with $i_j$th coordinate as $z_{i_j}$, the rest are replaced by one. Then, 
     \begin{equation}
         \frac{1}{m} \sum_{i=1}^m f(\bx_i) - \cI(f) = \sum_{k=1}^d \sum_{\bu\in \pi_k} (-1)^k \int_{[0, 1]^k} \textrm{disc}(z_{\bu}, {\bf{1}}) \frac{\partial^k f(z_{\bu}, {\bf{1}})}{\partial z_{\bu}} d z_{\bu}.    
     \end{equation}
-    where $\textrm{disc}(z) = \frac{1}{m}\sum_{i=1}^m \chi_{\prod_{j=1}^d [0, z_j)}  (\bx_{i}) - \prod_{j=1}^d z_i$ is the discrepancy function. This is also known as the Hlawka-Zaremba identity. Note $\chi_{[0, z)}(x) = \chi_{(x, 1]}(z)$.
+    where $\textrm{disc}(z) = \frac{1}{m}\sum_{i=1}^m \chi_{\prod_{j=1}^d [0, z_j)}  (\bx_{i}) - \prod_{j=1}^d z_j$ is the discrepancy function. This is also known as the Hlawka-Zaremba identity. Note $\chi_{[0, z)}(x) = \chi_{(x, 1]}(z)$.
+\begin{corrblock}
+In $\textrm{disc}(z_\bu,\mathbf 1)$, the factors $\chi_{[0,1)}(x_{i,j})$, $j\notin\bu$, are replaced by $1$, where $x_{i,j}$ is the $j$th coordinate of $\bx_i$. This matters only for points with a coordinate equal to $1$.
+
+To derive the identity, we write
+\begin{equation*}
+f(\dots,x_j,\dots)=f(\dots,1,\dots)-\int_{x_j}^1\partial_jf(\dots,z_j,\dots)\,dz_j
+\end{equation*}
+and apply this successively in the coordinates $j=1,\dots,d$. Using $\chi_{(x_j,1]}(z_j)=\chi_{[0,z_j)}(x_j)$, we obtain for every $\bx\in[0,1]^d$
+\begin{equation*}
+f(\bx)=f(\mathbf 1)+\sum_{k=1}^d\sum_{\bu\in\pi_k}(-1)^k\int_{[0,1]^k}\Big(\prod_{j\in\bu}\chi_{[0,z_j)}(x_j)\Big)\frac{\partial^kf(z_\bu,\mathbf 1)}{\partial z_\bu}\,dz_\bu.
+\end{equation*}
+We average this identity over $\bx=\bx_1,\dots,\bx_m$, and integrate it over $\bx\in[0,1]^d$ using Fubini's theorem and
+\begin{equation*}
+\int_{[0,1]^d}\prod_{j\in\bu}\chi_{[0,z_j)}(x_j)\,d\bx=\prod_{j\in\bu}z_j.
+\end{equation*}
+Then we subtract the two results. The terms $f(\mathbf 1)$ cancel, and since
+\begin{equation*}
+\frac1m\sum_{i=1}^m\prod_{j\in\bu}\chi_{[0,z_j)}(x_{i,j})-\prod_{j\in\bu}z_j=\textrm{disc}(z_\bu,\mathbf 1),
+\end{equation*}
+we arrive at the Hlawka--Zaremba identity. Finally, $\textrm{disc}(z_\bu,\mathbf 1)$ is the local discrepancy of the box $\prod_{j\in\bu}[0,z_j)\times\prod_{j\notin\bu}[0,1]$. It is the limit of the local discrepancies of the boxes $\prod_{j\in\bu}[0,z_j-\delta]\times\prod_{j\notin\bu}[0,1]$ as $\delta\to0^+$. Therefore $|\textrm{disc}(z_\bu,\mathbf 1)|\le D_m^\ast$, and
+\[\left|\frac1m\sum_{i=1}^mf(\bx_i)-\cI(f)\right|\le D_m^\ast\sum_{k=1}^d\sum_{\bu\in\pi_k}\int_{[0,1]^k}\left|\frac{\partial^kf(z_\bu,\mathbf 1)}{\partial z_\bu}\right|dz_\bu=V(f)\,D_m^\ast.\qedhere\]
+\end{corrblock}
 \end{proof}
 \begin{definition}
     If the sequence $\{\bx_i\}_{i\ge 1}$ satisfies that
        $D_{m}^{\ast} \le C \frac{|\ln m|^{\alpha_d}}{m}$ as $m\to\infty$ for certain $\alpha_d \ge 0$, 
-    then sequence is called a \emph{low-discrepancy point set}. 
-\end{definition} 
-It is known that $\alpha_d = d-1$ is achievable (e.g., Hammersley point set, $(t,m,s)$-nets) and there are lattice point sets with $\alpha_2 = 1$ and $\alpha_d = d$ for $d\ge 3$. See Chapter 4 and Chapter 5 of~\cite{niederreiter1992random}. 
+    then the sequence is called a \emph{low-discrepancy \corr{sequence}}. \corr{Similarly, a family of finite point sets $P_m=\{\bx_{m,1},\dots,\bx_{m,m}\}$, $m\ge2$, whose discrepancies satisfy the same bound is called a \emph{low-discrepancy point set}.}
+\end{definition}
+\corr{For sequences, $\alpha_d=d$ is achievable, for example, by the van der Corput, Halton and Sobol' sequences below, and more generally by $(t,s)$-sequences. For point sets, which may change completely with $m$,} it is known that $\alpha_d = d-1$ is achievable (e.g., Hammersley point set, $(t,m,s)$-nets) and there are lattice point sets with $\alpha_2 = 1$ and $\alpha_d = d$ for $d\ge 3$. See \corr{Chapters 3, 4 and 5} of~\cite{niederreiter1992random}. \corr{These exponents are believed to be optimal. For $d=1$, W.~M.~Schmidt proved that every sequence has $D_m^\ast\ge c\log m/m$ for infinitely many $m$. Combined with the Koksma--Hlawka inequality, a low-discrepancy sequence gives the quadrature error
+\begin{equation}
+\left|\frac{1}{m}\sum_{i=1}^m f(\bx_i)-\cI(f)\right|=\cO\big(V(f)(\log m)^{\alpha_d}/m\big).
+\end{equation}}
 
 \begin{example}[Irrational rotation]
-    
+    \corr{For irrational $\alpha$, let
+    \begin{equation*}
+        x_i=\{i\alpha\},\quad i\ge1,
+    \end{equation*}
+    where $\{\cdot\}$ denotes the fractional part. This is the orbit of a rotation of the circle. By Weyl's criterion, $\{i\alpha\}$ is equidistributed, that is, $D_m^\ast\to0$, if and only if $\alpha$ is irrational.
+
+    The speed depends on the continued fraction expansion of $\alpha$. If its partial quotients are bounded, for example, $\sqrt2=[1;2,2,2,\dots]$ or $\frac{1+\sqrt5}{2}=[1;1,1,\dots]$, then $D_m^\ast=\cO(\log m/m)$, and we obtain a low-discrepancy sequence with $\alpha_1=1$.
+
+    In $d$ dimensions, the Kronecker sequence $\bx_i=(\{i\alpha_1\},\dots,\{i\alpha_d\})$ is equidistributed if and only if $1,\alpha_1,\dots,\alpha_d$ are linearly independent over $\bbQ$, for example, $\alpha_j=\sqrt{p_j}$ with distinct primes $p_j$. For such algebraic $\alpha_j$, it is known that $D_m^\ast=\cO(m^{-1+\delta})$ for every $\delta>0$.}
 \end{example}
 
 \begin{example}[van der Corput sequence]
-    
+    \corr{We write $i=\sum_{k\ge0}a_kb^k$ in base $b\ge2$ and mirror the digits at the radix point,
+    \begin{equation*}
+        \phi_b(i)=\sum_{k\ge0}a_kb^{-k-1}.
+    \end{equation*}
+    The van der Corput sequence is $x_i=\phi_b(i)$. For $b=2$, the sequence starts with
+    \begin{equation*}
+        \frac12,\ \frac14,\ \frac34,\ \frac18,\ \frac58,\ \frac38,\ \frac78,\ \dots,
+    \end{equation*}
+    and each new point falls into one of the largest gaps. The discrepancy of the van der Corput sequence is $D_m^\ast=\cO(\log m/m)$. The Halton sequence
+    \begin{equation*}
+        \bx_i=(\phi_{b_1}(i),\dots,\phi_{b_d}(i))
+    \end{equation*}
+    with pairwise coprime bases, usually the first $d$ primes, satisfies $D_m^\ast=\cO((\log m)^d/m)$. For a fixed number $m$ of points, the Hammersley point set
+    \begin{equation*}
+        \left\{(i/m,\phi_{b_1}(i),\dots,\phi_{b_{d-1}}(i))\right\}_{i=0}^{m-1}
+    \end{equation*}
+    satisfies $D^\ast=\cO((\log m)^{d-1}/m)$. The implied constants grow rapidly with $d$.}
 \end{example}
 
-\begin{example}[Sobol sequence]
-    
+\begin{example}[Sobol' sequence]
+    \corr{Sobol' sequences are base-$2$ digital sequences. Coordinate $j$ uses a primitive polynomial over $\mathbb F_2$, a different one for each $j$. Its coefficients define a linear recurrence for the direction numbers $v_{j,1},v_{j,2},\dots\in(0,1)$, which are finite binary fractions. If $i=(\cdots i_3i_2i_1)_2$, then
+    \begin{equation*}
+        x_{i,j}=i_1v_{j,1}\oplus i_2v_{j,2}\oplus\cdots,
+    \end{equation*}
+    where $\oplus$ is the bitwise exclusive-or of binary expansions. With $v_{1,k}=2^{-k}$, the first coordinate is the van der Corput sequence in base $2$. In practice, the points are generated in Gray-code order,
+    \begin{equation*}
+        \bx_{i+1}=\bx_i\oplus\bv_{c(i)},
+    \end{equation*}
+    where $c(i)$ is the position of the lowest zero bit of $i$. This costs one exclusive-or per coordinate and only permutes the points within each block $0\le i<2^k$. Sobol' sequences are $(t,s)$-sequences in base $2$ with $s = d$. Therefore $D_m^\ast=\cO((\log m)^d/m)$, and they are best used with $m$ a power of $2$.
+
+    Randomly scrambled versions, for example, Owen's scrambling, keep these properties and give unbiased estimates. Their error can be estimated statistically from independent replications, which is called randomized QMC. An implementation is \texttt{scipy.stats.qmc.Sobol}.}
 \end{example}
 
 \section{Exercises}
 
 \subsection{Theoretical Part}
 \begin{problem}
-    Use the Lemma~\ref{Lem: 4-SYL-DET-ID} to prove the identities
+    Use the Lemma~\ref{Lem: 4-SYL-DET-ID} to prove the identity
     \begin{equation}
     \cH_{k+2}(s_n) \cdot \cH_{k}(s_{n+2}) = \cH_{k+1}(s_n) \cdot \cH_{k+1}(s_{n+2}) - \cH_{k+1}(s_{n+1}) ^2 .
     \end{equation}
@@ -1650,7 +2039,7 @@ It is known that $\alpha_d = d-1$ is achievable (e.g., Hammersley point set, $(t
     When $f(x)=\exp(x)$ on $[0, 1]$, what value would be a suitable choice for $h$?
 \end{problem}
 \begin{problem}
-    Let the integration $\cI(f)$ given by
+    Let the integration $\cI(f)$ be given by
     $$\cI(f) = \int_0^1 x^{\alpha} f(x) dx,\quad \alpha\in [0, 1]$$
     and consider the quadrature formula $\cI_0(f) = w_0 f(x_0)$. Is it possible to find an $\alpha$ that the quadrature rule has a degree $r= 2$ of accuracy?
 \end{problem}
@@ -1659,7 +2048,7 @@ It is known that $\alpha_d = d-1$ is achievable (e.g., Hammersley point set, $(t
     Let $n\ge 2$ be even and $\{ x_j\}_{j=0}^n$ be the nodes for the Newton-Cotes formula in the closed form on $[a, b]$. Define $\omega(x)=\prod_{j=0}^n (x - x_j)$ and $F(x)$ defined as 
     $$F(x) = \int_a^x \omega(t)dt.$$
     Prove that $F(a) = F(b) = 0$ and $F(x) > 0$ over $(a ,b)$. 
-    Hint: Note that $F$ is symmetric. First show that $|\omega(x)| > |\omega(x + h)|$ when $x\in (a, a + h)$, where $h = (b-a)/n$.
+    Hint: Note that $F$ is symmetric\corr{ about $\frac{a+b}{2}$}. First show that $|\omega(x)| > |\omega(x + h)|$ when \corr{$a<x<\frac{a+b-h}{2}$ and $x$ is not a node}, where $h = (b-a)/n$\corr{, and use it to compare the integrals of $\omega$ over consecutive subintervals of $[a,\frac{a+b}{2}]$}.
 \end{problem}
 \begin{problem}
     Let $f(x)\in C(\bbR)$ be a $2\pi$-periodic function and $f_n$ be the interpolating trigonometric polynomial on equally spaced nodes $x_j = \frac{2\pi j}{2n+1}$, $j=0,\dots, 2n$. Show that 
@@ -1676,6 +2065,17 @@ It is known that $\alpha_d = d-1$ is achievable (e.g., Hammersley point set, $(t
     \end{equation}
     where $x_{j, k}, 1\le j\le k$ are the zeros of $p_k$. Hint: Use the recursive formula.
 \end{problem}
+\begin{corrblock}
+\begin{problem}
+\label{Prb: 3-Rod-Bdry}
+    Under the hypotheses of Theorem~\ref{Thm: 3-Rod-For}, show by induction on $r$ that
+    \begin{equation*}
+        \frac{d^r}{dx^r}\left[g(x)^nw(x)\right]=g(x)^{n-r}w(x)\,Q_r(x),\qquad Q_r\in\Pi_r,\quad 0\le r\le n.
+    \end{equation*}
+    In particular, $p_n=c_nQ_n\in\Pi_n$. Deduce that $x^j\frac{d^r}{dx^r}[g^nw]\to0$ as $x\to a$ and as $x\to b$ for all $j\ge0$ and $0\le r<n$, provided that $x^jw(x)g(x)\to0$ at the endpoints for all $j\ge0$. This condition is automatic at a finite endpoint, and it holds for $w=e^{-x}$ and $w=e^{-x^2}$ at infinite ones.
+    Hint: $Q_{r+1}=(n-r)g'Q_r+fQ_r+gQ_r'$.
+\end{problem}
+\end{corrblock}
 \begin{problem}
 \label{Prb: 3-Exe-Lag}
     Use the recursive definition to prove the Laguerre polynomials are 
@@ -1685,7 +2085,7 @@ It is known that $\alpha_d = d-1$ is achievable (e.g., Hammersley point set, $(t
 \end{problem}
 \begin{problem}
 \label{Prb: 3-Exe-5}
-    Prove the roots of the Laguerre polynomial $p_n$ are on $(0, \sqrt{2n^3 - n^2})$. Hint: Let the roots be $\{\zeta_i\}_{i=1}^n$ and use Vieta's formula to find $\sum_{i=1}^n \zeta_i^2$. 
+    Prove the roots of the Laguerre polynomial $p_n$\corr{, $n\ge2$,} are on $(0, \sqrt{2n^3 - n^2})$. Hint: Let the roots be $\{\zeta_i\}_{i=1}^n$ and use Vieta's formula to find $\sum_{i=1}^n \zeta_i^2$. 
 \end{problem}
 
 \begin{problem}
@@ -1695,13 +2095,13 @@ It is known that $\alpha_d = d-1$ is achievable (e.g., Hammersley point set, $(t
 \begin{problem}
     Prove the Christoffel–Darboux formula. 
     \begin{equation*}
-        \sum_{j=0}^n \frac{p_j(x) p_j(y)}{\gamma_j} = \frac{c_{n}}{c_{n+1}\gamma_{n+1}} \frac{p_{n+1}(x)p_n(y) - p_{n}(x)p_{n+1}(y)}{x - y}, 
+        \sum_{j=0}^n \frac{p_j(x) p_j(y)}{\gamma_j} = \frac{c_{n}}{c_{n+1}\gamma_{n}} \frac{p_{n+1}(x)p_n(y) - p_{n}(x)p_{n+1}(y)}{x - y}, 
     \end{equation*}
     where $\gamma_j = \aver{p_j, p_j}_w$ and $c_j$ is the leading coefficient of $p_j$.
 \end{problem}
 
 \subsection{Computational Part}
-The sample codes and test cases are available on GitHub. 
+\samplecodes
 \begin{problem}
     Let the infinite matrix $A$ such that $$A_{jk} = \frac{1}{(j+k-1)(j+k)/2 - (k-1)}.$$
     Compute the operator norm $\|A\|$ with at least ten digits accuracy.
@@ -1739,7 +2139,7 @@ The sample codes and test cases are available on GitHub.
     Explain your results.
 \end{problem}
 \begin{problem}
-    Implement the quasi-Monte Carlo method with irrational rotation sequence $\sqrt{2}$ and compare the quadrature error with the Monte Carlo integration for  
+    Implement the quasi-Monte Carlo method with \corr{the Kronecker sequence $\bx_i = (\{i\sqrt{2}\}, \{i\sqrt{3}\})$} and compare the quadrature error with the Monte Carlo integration for  
     $$\cI = \int_{[0, 1]^2} e^{ -(x^2 + y^2) } dx d y = \frac{\pi}{4} |\textrm{erf}(1)|^2. $$
 \end{problem}
 

@@ -1,0 +1,2221 @@
+\chapter{Optimal Transport}
+\label{Ch: 13-Opt-Tra}
+\begin{corrblock}
+Let $\mu$ and $\nu$ be two probability measures, and let $c(x, y)$ be the cost of moving a unit of mass from the point $x$ to the point $y$. The optimal transport problem asks for the cheapest way to move the mass of $\mu$ to the mass of $\nu$.
+
+Monge formulated the problem with maps. A map $T$ moves the mass at $x$ to the point $T(x)$, and the moved mass is distributed according to the \emph{push-forward}
+\begin{equation*}
+    T_{\#}\mu(B) = \mu\big(T^{-1}(B)\big),
+\end{equation*}
+where $B$ is a Borel set. Then Monge's problem is
+\begin{equation}
+    \inf_{T}\int c\big(x, T(x)\big)\,d\mu(x)\quad\text{subject to}\quad T_{\#}\mu = \nu.
+\end{equation}
+A map cannot split the mass at a point. The push-forward of the point mass $\mu = \delta_0$ by any map is again a point mass, therefore no map pushes $\mu$ forward to
+\begin{equation*}
+    \nu = \frac{1}{2}\left(\delta_{-1} + \delta_1\right).
+\end{equation*}
+
+Kantorovich relaxed the problem to couplings. Let $\Pi(\mu, \nu)$ be the set of probability measures on the product space whose marginals are $\mu$ and $\nu$. A coupling $\pi\in\Pi(\mu, \nu)$ moves the mass $d\pi(x, y)$ from $x$ to $y$, and Kantorovich's problem is
+\begin{equation}\label{EQ: 13-Kan}
+    \inf_{\pi\in\Pi(\mu, \nu)}\int c(x, y)\,d\pi(x, y).
+\end{equation}
+The product measure $\mu\otimes\nu$ is always a coupling. A map $T$ with $T_{\#}\mu = \nu$ gives the coupling $(\mathrm{Id}, T)_{\#}\mu$, therefore the relaxation can only lower the cost. Both the objective and the constraints are linear in $\pi$.
+
+We write $|\cdot|$ for the Euclidean norm. Let $p\ge 1$. For the cost $|x - y|^p$, the optimal value of Kantorovich's problem defines the \emph{Wasserstein distance}
+\begin{equation}\label{EQ: 13-Wp}
+    W_p(\mu, \nu) = \inf\Big\{\big(\bbE|X - Y|^p\big)^{1/p} : X\sim\mu,\ Y\sim\nu\Big\},
+\end{equation}
+where the law of the pair $(X, Y)$ runs through the couplings.
+For $p = 2$, this is the distance~\eqref{EQ: 12-W2}, in which we measured the accuracy of the sampling algorithms of the previous chapter.
+
+Optimal transport serves computation in three ways.
+\begin{enumerate}
+    \item It compares distributions. Two point masses have the distance $W_p(\delta_x, \delta_y) = |x - y|$, which grows with the distance of the points, while their total variation distance is one whenever $x\neq y$.
+    \item It quantizes, which means that a measure is replaced by a measure with $N$ atoms and the error is measured in $W_2$. If the atoms and their masses are prescribed, the optimal transport to them is a semi-discrete problem.
+    \item It resamples, which means that a weighted sample is replaced by an equally weighted one. An optimal plan moves the particles as little as possible.
+\end{enumerate}
+
+The methods depend on the form of the two measures, and the five sections of this chapter treat the following problems.
+\begin{enumerate}
+    \item For finitely many atoms, we solve the linear program~\eqref{EQ: 13-Kan} by the auction algorithm and, on the line, by sorting, and the duality gap bounds the error.
+    \item With an entropy term, we compute the plan by Sinkhorn's algorithm, whose rate of convergence follows from a contraction estimate, while a bias bound tells how to choose the regularization parameter.
+    \item For a density and a discrete measure, the dual problem is a convex optimization problem with finitely many unknowns. We solve it by Newton's method, and a stability estimate turns the residual into an error bound for the computed map.
+    \item For two densities, the optimal map is described by the Monge--Amp\`ere equation, a nonlinear partial differential equation. The regularity of the map decides how well this equation and the dynamic formulation of Benamou and Brenier can be discretized.
+    \item For more than two measures, the multi-marginal problem is again a linear program, but the number of its unknowns grows exponentially with the number of marginals. Tensor networks make Sinkhorn's algorithm cheap for costs with a tree structure. For the Coulomb cost of three electrons, the minimum need not be attained by maps, and solvers must compute couplings.
+\end{enumerate}
+\end{corrblock}
+
+\section{\texorpdfstring{\corr{Discrete Transport}}{Discrete Transport}}
+\label{Sec: 13-Dis}
+\begin{corrblock}
+We consider two measures with finitely many atoms,
+\begin{equation*}
+    \mu = \sum_{i=1}^na_i\delta_{x_i},\qquad\nu = \sum_{j=1}^mb_j\delta_{y_j},
+\end{equation*}
+whose weights lie in the probability simplices
+\begin{equation*}
+    a\in\Delta_n = \Big\{a\in\bbR^n : a_i > 0,\ \sum_{i=1}^na_i = 1\Big\},\qquad b\in\Delta_m.
+\end{equation*}
+A coupling is a matrix $P$ whose entry $P_{ij}$ is the mass that moves from $x_i$ to $y_j$. With the vector of ones $\mathbf{1}$, the set of couplings is
+\begin{equation}
+    \Pi(a, b) = \big\{P\in\bbR^{n\times m} : P\ge 0,\ P\mathbf{1} = a,\ P^{\top}\mathbf{1} = b\big\},
+\end{equation}
+where the inequality holds entrywise. Let $C_{ij} = c(x_i, y_j)$ be the cost matrix, and let
+\begin{equation*}
+    \langle C, P\rangle = \sum_{i=1}^n\sum_{j=1}^mC_{ij}P_{ij},
+\end{equation*}
+then the discrete transport problem is
+\begin{equation}\label{EQ: 13-OT}
+    \mathrm{OT}(a, b) = \min_{P\in\Pi(a, b)}\langle C, P\rangle.
+\end{equation}
+It is a linear program with $nm$ unknowns and $n + m$ equality constraints, one of which is redundant, since both marginals have the total mass one. The set of couplings contains the product $ab^{\top}$, and the entries of every coupling lie in $[0, 1]$, therefore it is a nonempty compact polytope and the minimum is attained. We call a minimizer an optimal plan.
+
+We assume that the atoms of each measure are distinct, so that the law of a pair of random variables with the marginals $\mu$ and $\nu$ is a coupling,
+\begin{equation*}
+    P_{ij} = \bbP(X = x_i,\ Y = y_j).
+\end{equation*}
+For the cost $C_{ij} = |x_i - y_j|^p$, the definition~\eqref{EQ: 13-Wp} gives
+\begin{equation*}
+    \bbE|X - Y|^p = \langle C, P\rangle,\qquad W_p(\mu, \nu)^p = \mathrm{OT}(a, b).
+\end{equation*}
+
+A general solver for linear programs does not see the structure of the constraints. We use this structure in three ways: duality gives a computable error bound, the auction algorithm solves the problem with equal weights, and sorting solves the problem on the line.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The Assignment Problem}}{The Assignment Problem}}
+\begin{corrblock}
+Let $n = m$, and let all weights equal $1/n$. Every permutation $\sigma$ defines a map that sends $x_i$ to $y_{\sigma(i)}$. This map pushes $\mu$ forward to $\nu$. Its coupling is $\frac{1}{n}Q_{\sigma}$ with the permutation matrix
+\begin{equation*}
+    (Q_{\sigma})_{ij} = \begin{cases} 1, & j = \sigma(i),\\ 0, & \text{otherwise}.\end{cases}
+\end{equation*}
+Therefore Monge's problem becomes the \emph{assignment problem}
+\begin{equation}\label{EQ: 13-Ass}
+    \min_{\sigma}\sum_{i=1}^nC_{i\sigma(i)},
+\end{equation}
+which has $n!$ candidates. In Kantorovich's problem, $n$ times a coupling runs through the set $\cB_n$ of \emph{doubly stochastic matrices}, the nonnegative square matrices whose rows and columns sum to one. We now show that the two problems have the same optimal value.
+
+A point $P$ of a convex set $\cS$ is an \emph{extreme point} if
+\begin{equation*}
+    P = tP' + (1 - t)P'',\qquad P', P''\in\cS,\qquad 0 < t < 1,
+\end{equation*}
+implies $P' = P'' = P$. Let $E_{ij}$ denote the matrix with the entry one at the position $(i, j)$ and zeros elsewhere.
+\begin{theorem}[Birkhoff--von Neumann]\label{Thm: 13-Bir}
+    The extreme points of $\cB_n$ are the $n!$ permutation matrices. Every matrix in $\cB_n$ is a convex combination of permutation matrices,
+    \begin{equation}
+        P = \sum_{k=1}^q\lambda_kQ_{\sigma_k},\qquad\lambda_k > 0,\qquad\sum_{k=1}^q\lambda_k = 1.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    Let $Q_{\sigma}$ be a permutation matrix, and let
+    \begin{equation*}
+        Q_{\sigma} = tP' + (1 - t)P'',\qquad P', P''\in\cB_n,\qquad 0 < t < 1.
+    \end{equation*}
+    The entries of $P'$ and $P''$ lie in $[0, 1]$. Where $Q_{\sigma}$ vanishes, both vanish, and where it equals one, both equal one. Therefore both are equal to $Q_{\sigma}$, and $Q_{\sigma}$ is an extreme point.
+
+    Let $P\in\cB_n$ have an entry in the open interval $(0, 1)$, and call such entries fractional. If $P_{ij}$ is fractional, then the other entries of the row $i$ sum to $1 - P_{ij}\in(0, 1)$. Therefore they do not all lie in $\{0, 1\}$, and the row contains a second fractional entry. The same holds for the columns.
+
+    We consider the bipartite graph whose vertices are the rows and the columns, where a row and a column are joined by an edge if their common entry is fractional. Every vertex with an edge has at least two edges. We walk along the edges and never leave a vertex along the edge on which we arrived. Since the graph is finite, the walk returns to a vertex that it has visited and closes a cycle, which alternates between distinct rows $i_1,\dots,i_k$ and distinct columns $j_1,\dots,j_k$ with $k\ge 2$. Its edges are the fractional entries
+    \begin{equation*}
+        P_{i_1j_1},\ P_{i_2j_1},\ P_{i_2j_2},\ P_{i_3j_2},\ \dots,\ P_{i_kj_k},\ P_{i_1j_k},
+    \end{equation*}
+    and we put the signs $+1$ and $-1$ alternately on these entries,
+    \begin{equation*}
+        D = \sum_{l=1}^k\big(E_{i_lj_l} - E_{i_{l+1}j_l}\big),\qquad i_{k+1} = i_1.
+    \end{equation*}
+    It is easy to check that every row and every column of $D$ contains either one entry $+1$ and one entry $-1$, or no nonzero entry. Therefore $P + \delta D\in\cB_n$ whenever it is nonnegative. Let
+    \begin{equation*}
+        \delta_+ = \min_{D_{ij} = -1}P_{ij} > 0,\qquad\delta_- = \min_{D_{ij} = +1}P_{ij} > 0,
+    \end{equation*}
+    then the matrices
+    \begin{equation*}
+        P_+ = P + \delta_+D,\qquad P_- = P - \delta_-D
+    \end{equation*}
+    lie in $\cB_n$, and
+    \begin{equation*}
+        P = \frac{\delta_-}{\delta_+ + \delta_-}P_+ + \frac{\delta_+}{\delta_+ + \delta_-}P_-,
+    \end{equation*}
+    which means that $P$ is not an extreme point. Moreover, both matrices vanish wherever $P$ vanishes, and each of them has at least one more zero entry.
+
+    We prove the decomposition by induction on the number of nonzero entries. If all entries of $P$ lie in $\{0, 1\}$, then $P$ is a permutation matrix. Otherwise, $P_+$ and $P_-$ have fewer nonzero entries than $P$. By the induction hypothesis, both are convex combinations of permutation matrices, and so is $P$.
+\end{proof}
+
+\begin{corollary}
+    Let $n = m$, and let all weights equal $1/n$. Then
+    \begin{equation}
+        \mathrm{OT}(a, b) = \frac{1}{n}\min_{\sigma}\sum_{i=1}^nC_{i\sigma(i)}.
+    \end{equation}
+    If $P$ is an optimal plan, then every permutation in a decomposition of $nP$ is an optimal assignment.
+\end{corollary}
+\begin{proof}
+    Every matrix $\frac{1}{n}Q_{\sigma}$ is a coupling with the cost $\frac{1}{n}\sum_iC_{i\sigma(i)}$, therefore the left-hand side is at most the right-hand side. Let $P\in\Pi(a, b)$, and decompose $nP$ by Theorem~\ref{Thm: 13-Bir}, then
+    \begin{equation*}
+        \langle C, P\rangle = \frac{1}{n}\sum_{k=1}^q\lambda_k\langle C, Q_{\sigma_k}\rangle\ge\frac{1}{n}\min_{\sigma}\langle C, Q_{\sigma}\rangle.
+    \end{equation*}
+    For an optimal plan, equality holds, and since all weights $\lambda_k$ are positive, every $\sigma_k$ attains the minimum.
+\end{proof}
+Therefore Monge's problem and Kantorovich's problem have the same value for equal weights, and an optimal map exists.
+
+\begin{remark}[computing the decomposition]
+    Let $P\in\cB_n$ have $s$ nonzero entries. Every permutation $\sigma_k$ in the decomposition picks only nonzero entries of $P$, which means that the nonzero entries of $P$ contain a permutation. A bipartite matching algorithm finds such a permutation, and we subtract it with the largest possible weight,
+    \begin{equation*}
+        P\gets P - \lambda Q_{\sigma},\qquad\lambda = \min_{1\le i\le n}P_{i\sigma(i)}.
+    \end{equation*}
+    After this step, all rows and columns have the same sum, so that the theorem applies again after scaling. Each step creates at least one new zero entry. Before the last step, the remainder is a multiple of a permutation matrix, and the last step removes $n$ nonzero entries at once. Therefore we obtain a decomposition with at most
+    \begin{equation*}
+        s - n + 1\le n^2 - n + 1
+    \end{equation*}
+    permutation matrices. A solver for linear programs, for example an interior point method, may return an optimal plan that is not a permutation matrix, and this decomposition rounds it to an optimal assignment without any loss.
+\end{remark}
+
+For general weights, a map need not exist. However, some optimal plan has at most $n + m - 1$ nonzero entries (Problem~\ref{Prb: 13-Ver}), and such a plan is stored with $\cO(n + m)$ numbers.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Duality}}{Duality}}
+\begin{corrblock}
+We introduce the multipliers $f\in\bbR^n$ and $g\in\bbR^m$ for the two marginal constraints, then every $P\ge 0$ satisfies
+\begin{equation*}
+    \sup_{f, g}\Big(\langle C, P\rangle + \langle f, a - P\mathbf{1}\rangle + \langle g, b - P^{\top}\mathbf{1}\rangle\Big) = \begin{cases}\langle C, P\rangle, & P\in\Pi(a, b),\\ +\infty, & \text{otherwise}.\end{cases}
+\end{equation*}
+Therefore the optimal value is the minimum of this supremum over all nonnegative matrices, and we exchange the minimum and the supremum formally. For fixed multipliers, the same expression equals
+\begin{equation*}
+    \langle f, a\rangle + \langle g, b\rangle + \sum_{i=1}^n\sum_{j=1}^m(C_{ij} - f_i - g_j)P_{ij},
+\end{equation*}
+and its infimum over $P\ge 0$ is
+\begin{equation*}
+    \begin{cases}\langle f, a\rangle + \langle g, b\rangle, & f_i + g_j\le C_{ij}\ \text{ for all } i, j,\\ -\infty, & \text{otherwise},\end{cases}
+\end{equation*}
+which gives the dual problem
+\begin{equation}\label{EQ: 13-Dua}
+    \max_{f\in\bbR^n,\ g\in\bbR^m}\ \langle f, a\rangle + \langle g, b\rangle\quad\text{subject to}\quad f_i + g_j\le C_{ij}\ \text{ for all } i, j.
+\end{equation}
+We call $(f, g)$ feasible if it satisfies the constraints, and we call $f$ and $g$ potentials. The dual problem has only $n + m$ unknowns. We may think of the potentials as prices for loading the mass at the sources and unloading it at the targets. The constraint says that the two prices together never exceed the cost of the transport.
+\begin{theorem}[duality]\label{Thm: 13-Dua}
+    Let $P\in\Pi(a, b)$, and let $(f, g)$ be feasible for the dual problem~\eqref{EQ: 13-Dua}.
+    \begin{enumerate}
+        \item (weak duality) The duality gap is nonnegative,
+        \begin{equation}
+            \langle C, P\rangle - \langle f, a\rangle - \langle g, b\rangle = \sum_{i=1}^n\sum_{j=1}^m(C_{ij} - f_i - g_j)P_{ij}\ge 0.
+        \end{equation}
+        \item Both numbers
+        \begin{equation*}
+            \langle C, P\rangle - \mathrm{OT}(a, b),\qquad\mathrm{OT}(a, b) - \langle f, a\rangle - \langle g, b\rangle
+        \end{equation*}
+        lie between zero and the duality gap.
+        \item The duality gap vanishes if and only if complementary slackness holds,
+        \begin{equation*}
+            P_{ij} > 0\quad\Longrightarrow\quad f_i + g_j = C_{ij}.
+        \end{equation*}
+        In this case, $P$ is an optimal plan, and $(f, g)$ is optimal for the dual problem.
+        \item (strong duality) The maximum of the dual problem is attained, and it equals $\mathrm{OT}(a, b)$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    Since $P$ has the marginals $a$ and $b$, we have
+    \begin{equation*}
+        \langle f, a\rangle + \langle g, b\rangle = \sum_{i=1}^n\sum_{j=1}^m(f_i + g_j)P_{ij},
+    \end{equation*}
+    which gives the identity of the first claim. Each term of its sum is a product of two nonnegative numbers, and the identity holds for every plan, in particular for an optimal one. Therefore
+    \begin{equation*}
+        \langle f, a\rangle + \langle g, b\rangle\le\mathrm{OT}(a, b)\le\langle C, P\rangle,
+    \end{equation*}
+    which proves the first two claims. The sum vanishes if and only if every term vanishes, which is complementary slackness, and then the two outer numbers in the last display are equal, so that both $P$ and $(f, g)$ are optimal. We prove the strong duality with the auction algorithm at the end of the next subsection.
+\end{proof}
+
+\begin{remark}[stopping rule]
+    If an iterative method produces couplings $P$ and feasible potentials $(f, g)$, we stop as soon as the duality gap is below a tolerance $\tau$. By the second claim of Theorem~\ref{Thm: 13-Dua}, the cost of $P$ is then within $\tau$ of the optimal value, which we never need to know.
+\end{remark}
+
+Most methods produce potentials that violate the constraints slightly, and we repair them by the $c$-transforms.
+\begin{definition}[$c$-transform]
+    The $c$-transforms of $g\in\bbR^m$ and $f\in\bbR^n$ are
+    \begin{equation}
+        (g^c)_i = \min_{1\le j\le m}(C_{ij} - g_j),\qquad(f^c)_j = \min_{1\le i\le n}(C_{ij} - f_i).
+    \end{equation}
+\end{definition}
+Each of them costs $\cO(nm)$ operations. We denote the oscillation of the cost by
+\begin{equation*}
+    R = \max_{i,j}C_{ij} - \min_{i,j}C_{ij}.
+\end{equation*}
+\begin{lemma}\label{Lem: 13-c-Tra}
+    Let $g\in\bbR^m$. Then the pair $(g^c, g)$ is feasible. If $(f, g)$ is feasible, then $f\le g^c$ entrywise. Moreover,
+    \begin{equation*}
+        \max_{i}(g^c)_i - \min_{i}(g^c)_i\le R.
+    \end{equation*}
+    The same holds for $f^c$, with the roles of the rows and the columns exchanged.
+\end{lemma}
+\begin{proof}
+    By definition, $(g^c)_i + g_j\le C_{ij}$ for all $j$. If $(f, g)$ is feasible, then $f_i\le C_{ij} - g_j$ for every $j$. The minimum over $j$ gives $f_i\le(g^c)_i$. Let the minimum in $(g^c)_k$ be attained at $j$, then every row $i$ satisfies
+    \begin{equation*}
+        (g^c)_i - (g^c)_k\le(C_{ij} - g_j) - (C_{kj} - g_j) = C_{ij} - C_{kj}\le R.
+    \end{equation*}
+\end{proof}
+Therefore every vector $g$, for example the output of an unfinished iteration, gives the lower bound
+\begin{equation*}
+    \langle g^c, a\rangle + \langle g, b\rangle\le\mathrm{OT}(a, b).
+\end{equation*}
+For a feasible pair, the $c$-transform does not decrease the dual objective, and in Problem~\ref{Prb: 13-c-Dua}, the dual problem becomes an unconstrained concave maximization over $g$ alone.
+
+\begin{remark}[inexact plans]
+    Some methods, for example Sinkhorn's algorithm, produce plans that violate the marginal constraints slightly. Together with a rounding of the plan onto the couplings, the $c$-transform turns their output into a computable duality gap.
+\end{remark}
+
+Complementary slackness also describes the support of an optimal plan, and we give a direct proof, which compares an optimal plan with nearby plans.
+\begin{proposition}[cyclical monotonicity]\label{Prop: 13-Cyc}
+    Let $P$ be an optimal plan, and let $(i_1, j_1),\dots,(i_k, j_k)$ be positions of positive entries of $P$. Then
+    \begin{equation}
+        \sum_{l=1}^kC_{i_lj_l}\le\sum_{l=1}^kC_{i_lj_{l+1}},\qquad j_{k+1} = j_1.
+    \end{equation}
+\end{proposition}
+\begin{proof}
+    Let
+    \begin{equation*}
+        D = \sum_{l=1}^k\big(E_{i_lj_{l+1}} - E_{i_lj_l}\big).
+    \end{equation*}
+    Each term has one entry $+1$ and one entry $-1$ in the same row. The entry $+1$ of each term and the entry $-1$ of the next term lie in the same column, where the term after the last one is the first one. Therefore $P + \delta D$ has the marginals $a$ and $b$, and it is nonnegative for
+    \begin{equation*}
+        0 < \delta\le\frac{1}{k}\min_{1\le l\le k}P_{i_lj_l}.
+    \end{equation*}
+    Since $P$ is optimal, we obtain
+    \begin{equation*}
+        0\le\langle C, P + \delta D\rangle - \langle C, P\rangle = \delta\Big(\sum_{l=1}^kC_{i_lj_{l+1}} - \sum_{l=1}^kC_{i_lj_l}\Big).
+    \end{equation*}
+\end{proof}
+The perturbation lets every source on the cycle send a little mass to the next target instead of its own, and an optimal plan gains nothing from such a cyclic exchange. With optimal potentials, the inequality also follows from complementary slackness,
+\begin{equation*}
+    \sum_{l=1}^kC_{i_lj_l} = \sum_{l=1}^k\big(f_{i_l} + g_{j_l}\big) = \sum_{l=1}^k\big(f_{i_l} + g_{j_{l+1}}\big)\le\sum_{l=1}^kC_{i_lj_{l+1}}.
+\end{equation*}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The Auction Algorithm}}{The Auction Algorithm}}
+\begin{corrblock}
+We return to the assignment problem~\eqref{EQ: 13-Ass}, whose dual is~\eqref{EQ: 13-Dua} with equal weights. After we multiply the objective by $n$, weak duality reads
+\begin{equation*}
+    \sum_{i=1}^nf_i + \sum_{j=1}^ng_j\le\sum_{i=1}^nC_{i\sigma(i)}
+\end{equation*}
+for every feasible pair and every permutation.
+
+The auction algorithm computes a permutation and feasible potentials with a duality gap of at most $n\eps$. We call the rows persons and the columns objects, and every object $j$ has a price $p_j$. For the person $i$, the object $j$ costs $C_{ij} + p_j$ in total. An unassigned person bids for the object of the least total cost, and the bid raises its price as far as possible such that the object remains the best choice up to $\eps$. If the object belongs to another person, this person becomes unassigned. A version in which all unassigned persons bid simultaneously was introduced and analyzed by~\cite{13bertsekas1988auction}. Algorithm~\ref{ALG: 13-Auc} lets one person bid at a time, and it is written for costs instead of benefits.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Auction algorithm for the assignment problem}
+    \label{ALG: 13-Auc}
+    \KwData{cost matrix $C\in\bbR^{n\times n}$ with $n\ge 2$, increment $\eps > 0$, prices $p\in\bbR^n$ (default $p = 0$)}
+    \KwResult{permutation $\sigma$ and prices $p$}
+    all persons and all objects are unassigned\\
+    \While{some person $i$ is unassigned}{
+        $j^{\ast}\gets\argmin_j(C_{ij} + p_j)$, \quad $w\gets\min_{j\neq j^{\ast}}(C_{ij} + p_j)$\\
+        $p_{j^{\ast}}\gets w - C_{ij^{\ast}} + \eps$ // the bid\\
+        \If{the object $j^{\ast}$ is assigned to a person $k$}{
+            the person $k$ becomes unassigned
+        }
+        $\sigma(i)\gets j^{\ast}$
+    }
+\end{algorithm}
+
+The increment $\eps$ is necessary. Without it, a bid does not change the price when two objects tie for a person, and two persons could then take the same object from each other forever.
+\begin{definition}[$\eps$-complementary slackness]
+    A partial assignment $\sigma$ and prices $p$ satisfy $\eps$-complementary slackness if
+    \begin{equation}
+        C_{i\sigma(i)} + p_{\sigma(i)}\le\min_{1\le j\le n}(C_{ij} + p_j) + \eps\quad\text{for every assigned person } i.
+    \end{equation}
+\end{definition}
+Let $g = -p$ and $f = g^c$. Then $f_i$ is the minimum on the right-hand side of this condition, and the condition says
+\begin{equation*}
+    C_{i\sigma(i)} - f_i - g_{\sigma(i)}\le\eps,
+\end{equation*}
+which means that $\eps$-complementary slackness is complementary slackness up to $\eps$.
+\begin{theorem}\label{Thm: 13-Auc}
+    Let $C\in\bbR^{n\times n}$ with $n\ge 2$, and let $\eps > 0$. Let $R$ be the oscillation of the cost, and run Algorithm~\ref{ALG: 13-Auc} with the initial prices $p = 0$.
+    \begin{enumerate}
+        \item After every bid, the current assignment and prices satisfy $\eps$-complementary slackness.
+        \item The algorithm stops after at most
+        \begin{equation*}
+            n\Big(1 + \Big\lfloor\frac{R}{\eps}\Big\rfloor\Big)
+        \end{equation*}
+        bids, and $\sigma$ is a permutation.
+        \item Let $g = -p$ and $f = g^c$ for the final prices. Then $(f, g)$ is feasible, and
+        \begin{equation}
+            \sum_{i=1}^nC_{i\sigma(i)} - n\eps\le\sum_{i=1}^nf_i + \sum_{j=1}^ng_j\le\min_{\tau}\sum_{i=1}^nC_{i\tau(i)}\le\sum_{i=1}^nC_{i\sigma(i)}.
+        \end{equation}
+        \item If all entries of $C$ are integers and $\eps < 1/n$, then $\sigma$ is an optimal assignment.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    1. When the person $i$ bids for $j^{\ast}$, the new price gives
+    \begin{equation*}
+        C_{ij^{\ast}} + p_{j^{\ast}} = w + \eps = \min_{j\neq j^{\ast}}(C_{ij} + p_j) + \eps,
+    \end{equation*}
+    and the minimum over all objects is now $w$. Therefore $\eps$-complementary slackness holds for the bidder right after the bid. As long as the bidder keeps the object, the later bids raise only the prices of other objects, which does not change the left-hand side of the condition and does not decrease its right-hand side.
+
+    2. An object that has received a bid stays assigned until the end. While a person is unassigned, fewer than $n$ objects are assigned, therefore some object has never received a bid, and its price is still zero.
+
+    Every bid raises the price of its object by at least $\eps$, since $w$ is not smaller than the least total cost. Consider a bid of the person $i$ for an object $j$ that has received a bid before. The bidder is unassigned, so there is an object $k\neq j$ without a bid, and we obtain
+    \begin{equation*}
+        w\le C_{ik} + p_k = C_{ik},\qquad p_j = w - C_{ij} + \eps\le C_{ik} - C_{ij} + \eps\le R + \eps.
+    \end{equation*}
+    Let the object $j$ receive $1 + t$ bids with $t\ge 1$. After the last of them, its price is at least $(1 + t)\eps$ and at most $R + \eps$. Therefore $t\le R/\eps$, and every object receives at most $1 + \lfloor R/\eps\rfloor$ bids. When the algorithm stops, every person holds one object, and $\sigma$ is a permutation.
+
+    3. The pair $(f, g)$ is feasible by Lemma~\ref{Lem: 13-c-Tra}. We sum the inequality $C_{i\sigma(i)} - f_i - g_{\sigma(i)}\le\eps$ over all persons. Since $\sigma$ is a permutation, the values $g_{\sigma(i)}$ run through all entries of $g$, and we obtain the first inequality. The second one is weak duality, and the third one is trivial.
+
+    4. Both $\sum_iC_{i\sigma(i)}$ and the minimum are integers, and by the third claim, they differ by at most $n\eps < 1$, therefore they are equal.
+\end{proof}
+
+\begin{remark}[cost of the auction]
+    Every bid costs $\cO(n)$ operations, therefore the algorithm needs $\cO\big(n^2(1 + R/\eps)\big)$ operations in total, and this bound is known before the run. After the run, the third claim gives a computable error bound, and the actual gap is often much smaller than $n\eps$. For integer costs, the fourth claim tells how small the increment must be for an exact solution.
+\end{remark}
+
+Now we complete the proof of the strong duality, where the auction algorithm constructs the potentials.
+\begin{proof}[Proof of the strong duality in Theorem~\ref{Thm: 13-Dua}]
+    \textit{Step 1: the assignment problem.} Let $A^{\ast}$ be the minimum of the assignment problem, and let $\eps_k\to 0$. Theorem~\ref{Thm: 13-Auc} gives feasible potentials $(f^{(k)}, g^{(k)})$ with
+    \begin{equation*}
+        A^{\ast} - n\eps_k\le\sum_{i=1}^nf_i^{(k)} + \sum_{j=1}^ng_j^{(k)}\le A^{\ast},
+    \end{equation*}
+    and we replace them by the $c$-transforms
+    \begin{equation*}
+        \hat{g} = (f^{(k)})^c,\qquad\hat{f} = \hat{g}^c.
+    \end{equation*}
+    By Lemma~\ref{Lem: 13-c-Tra}, both steps keep the feasibility and do not decrease the objective. Then we subtract $\hat{g}_1$ from all entries of $\hat{g}$ and add it to all entries of $\hat{f}$, which changes neither the feasibility nor the objective. By the same lemma, the new potentials satisfy
+    \begin{equation*}
+        |\hat{g}_j|\le R,\qquad\min_{i,j}C_{ij} - R\le\hat{f}_i\le\max_{i,j}C_{ij} + R.
+    \end{equation*}
+    They lie in a compact set, therefore a subsequence converges to a feasible pair whose objective equals $A^{\ast}$. After division by $n$, this is the strong duality for equal weights.
+
+    \textit{Step 2: rational weights.} Problem~\ref{Prb: 13-Spl} splits the atoms and reduces this case to Step 1.
+
+    \textit{Step 3: general weights.} Let rational weights converge to the given ones,
+    \begin{equation*}
+        a^{(k)}\in\Delta_n,\quad b^{(k)}\in\Delta_m,\qquad a^{(k)}\to a,\quad b^{(k)}\to b.
+    \end{equation*}
+    By Step 2, there are optimal potentials $(f^{(k)}, g^{(k)})$ with
+    \begin{equation*}
+        \langle f^{(k)}, a^{(k)}\rangle + \langle g^{(k)}, b^{(k)}\rangle = \mathrm{OT}(a^{(k)}, b^{(k)}),
+    \end{equation*}
+    and we normalize them as in Step 1, which keeps them optimal and bounded. Let $P^{(k)}$ be optimal plans for these weights. Along a subsequence, the potentials converge to a feasible pair $(f, g)$ and the plans converge to some $P\in\Pi(a, b)$, then
+    \begin{equation*}
+        \langle f, a\rangle + \langle g, b\rangle = \lim_{k\to\infty}\mathrm{OT}(a^{(k)}, b^{(k)}) = \lim_{k\to\infty}\langle C, P^{(k)}\rangle = \langle C, P\rangle\ge\mathrm{OT}(a, b),
+    \end{equation*}
+    and weak duality gives the reverse inequality.
+\end{proof}
+
+\begin{remark}[$\eps$-scaling]
+    The bound of Theorem~\ref{Thm: 13-Auc} grows like $R/\eps$, and this growth does occur. If all persons prefer the same few objects, they raise the prices of these objects in turns, by about $\eps$ per bid, until the other objects become competitive. This is called a price war.
+
+    The remedy is $\eps$-scaling, where we run the algorithm for a decreasing sequence of increments, for example $\eps_{k+1} = \eps_k/4$, until the increment is below $1/n$. Each run starts from the prices of the previous run and from an empty assignment, and since these prices are already nearly correct, a price war in the next run is short. The proof of the second claim applies to initial prices $p^0$ and bounds the number of bids by
+    \begin{equation*}
+        n\Big(1 + \Big\lfloor\frac{R + \max_jp^0_j - \min_jp^0_j}{\eps}\Big\rfloor\Big).
+    \end{equation*}
+    For integer costs,~\cite{13bertsekas1988auction} showed that a particular implementation with $\eps$-scaling needs
+    \begin{equation*}
+        \cO\big(n^3\log(nK)\big),\qquad K = \max_{i,j}|C_{ij}|,
+    \end{equation*}
+    operations. Without scaling and with $\eps < 1/n$, the theorem only gives $\cO(n^3R)$.
+\end{remark}
+
+\begin{remark}[exact solvers]
+    The Hungarian method~\cite{13kuhn1955hungarian} solves the assignment problem exactly, and its later implementations need $\cO(n^3)$ operations. With integer data, the general problem~\eqref{EQ: 13-OT} is a minimum-cost flow problem on the complete bipartite graph with $nm$ edges. In fact,~\cite{13chen2022maximum} proved that minimum-cost flows on a directed graph with $M$ edges and polynomially bounded integer costs, capacities and demands can be computed in $M^{1 + o(1)}$ time. For the transport problem, this is almost linear in the number of entries of the cost matrix.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{One Dimension}}{One Dimension}}
+\label{SSec: 13-One}
+\begin{corrblock}
+Let the points lie on the real line and be sorted,
+\begin{equation*}
+    x_1\le x_2\le\cdots\le x_n,\qquad y_1\le y_2\le\cdots\le y_m,
+\end{equation*}
+and let the cost be
+\begin{equation*}
+    C_{ij} = h(x_i - y_j),
+\end{equation*}
+where $h:\bbR\to\bbR$ is convex. For $h(t) = |t|^p$ with $p\ge 1$, the optimal value is $W_p(\mu, \nu)^p$. On the line, no linear program is needed, since the plan that matches the sorted points in their order is optimal. The north-west corner rule (Algorithm~\ref{ALG: 13-NW}) computes it by filling the matrix from its upper left corner.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{North-west corner rule}
+    \label{ALG: 13-NW}
+    \KwData{weights $a\in\Delta_n$ and $b\in\Delta_m$ of sorted points}
+    \KwResult{plan $P^{\mathrm{NW}}\in\Pi(a, b)$}
+    $P\gets 0$, \quad $i\gets 1$, \quad $j\gets 1$, \quad $r\gets a_1$, \quad $s\gets b_1$\\
+    \While{$i\le n$ and $j\le m$}{
+        $t\gets\min(r, s)$, \quad $P_{ij}\gets t$, \quad $r\gets r - t$, \quad $s\gets s - t$\\
+        \eIf{$r\le s$}{
+            $i\gets i + 1$, \quad $r\gets a_i$ // the row $i$ is exhausted
+        }{
+            $j\gets j + 1$, \quad $s\gets b_j$ // the column $j$ is exhausted
+        }
+    }
+\end{algorithm}
+
+Every pass through the loop moves to the next row or to the next column, therefore there are at most $n + m - 1$ passes, and the plan has at most $n + m - 1$ nonzero entries. The algorithm needs $\cO(n + m)$ operations, and the sorting needs $\cO(n\log n + m\log m)$ operations.
+\begin{definition}[monotone support]
+    A plan $P$ has a monotone support if it has no two positive entries
+    \begin{equation*}
+        P_{il} > 0,\quad P_{kj} > 0\qquad\text{with}\quad i < k,\quad j < l.
+    \end{equation*}
+    Such a pair of entries is called a crossing.
+\end{definition}
+In a crossing, a smaller source sends mass to a larger target, and a larger source sends mass to a smaller target.
+\begin{lemma}\label{Lem: 13-Mon}
+    The plan $P^{\mathrm{NW}}$ is the only plan in $\Pi(a, b)$ with a monotone support.
+\end{lemma}
+\begin{proof}
+    Algorithm~\ref{ALG: 13-NW} sets the entries in an order in which neither the row nor the column index decreases, therefore $P^{\mathrm{NW}}$ has no crossing.
+
+    Let $P$ have a monotone support, and let $a_1\le b_1$. Suppose that $P_{11} < a_1$, then the first row has a positive entry $P_{1l}$ with $l > 1$. Since the first column sums to $b_1\ge a_1 > P_{11}$, it has a positive entry $P_{k1}$ with $k > 1$, and these two entries cross, which is impossible. Therefore $P_{11} = a_1$, which is the first entry of $P^{\mathrm{NW}}$, and the rest of the first row vanishes. We remove the first row and reduce $b_1$ by $a_1$, then the remaining entries form a plan for the remaining weights with a monotone support, and the north-west corner rule continues with the same weights. The case $a_1 > b_1$ is symmetric, and by induction on $n + m$, we obtain $P = P^{\mathrm{NW}}$.
+\end{proof}
+\begin{theorem}\label{Thm: 13-One}
+    Let the points be sorted, and let $C_{ij} = h(x_i - y_j)$ with a convex function $h$.
+    \begin{enumerate}
+        \item The plan $P^{\mathrm{NW}}$ is optimal.
+        \item Let $F(x) = \mu\big((-\infty, x]\big)$ be the distribution function of $\mu$, and let
+        \begin{equation*}
+            F^{-1}(t) = \min\{x\in\bbR : F(x)\ge t\},\qquad 0 < t\le 1,
+        \end{equation*}
+        be its quantile function. We define $G$ and $G^{-1}$ for $\nu$ in the same way. Then
+        \begin{equation}\label{EQ: 13-Qua}
+            \mathrm{OT}(a, b) = \int_0^1h\big(F^{-1}(t) - G^{-1}(t)\big)\,dt.
+        \end{equation}
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    1. First we show the uncrossing inequality. Let $x\le x'$ and $y\le y'$, then the numbers
+    \begin{equation*}
+        u = x - y',\qquad v = x' - y
+    \end{equation*}
+    satisfy
+    \begin{equation*}
+        u\le x - y\le v,\qquad u\le x' - y'\le v,\qquad(x - y) + (x' - y') = u + v.
+    \end{equation*}
+    Therefore there is $\lambda\in[0, 1]$ with
+    \begin{equation*}
+        x - y = \lambda u + (1 - \lambda)v,\qquad x' - y' = (1 - \lambda)u + \lambda v,
+    \end{equation*}
+    and the convexity of $h$ gives
+    \begin{equation*}
+        h(x - y) + h(x' - y')\le h(x - y') + h(x' - y).
+    \end{equation*}
+    For the indices $i < k$ and $j < l$, this inequality reads
+    \begin{equation*}
+        C_{ij} + C_{kl}\le C_{il} + C_{kj}.
+    \end{equation*}
+
+    If $h$ is strictly convex and the points are distinct, this inequality is strict, and Proposition~\ref{Prop: 13-Cyc} with two positions excludes every crossing in an optimal plan. By Lemma~\ref{Lem: 13-Mon}, every optimal plan then equals $P^{\mathrm{NW}}$.
+
+    For a general convex $h$, crossings may cost nothing, and we choose among the optimal plans. The optimal plans form a nonempty compact set, and we let $P$ minimize the continuous function
+    \begin{equation*}
+        \Psi(P) = \sum_{i=1}^n\sum_{j=1}^mP_{ij}(i - j)^2
+    \end{equation*}
+    over this set. Suppose that $P$ has a crossing at the positions $(i, l)$ and $(k, j)$. As in the proof of the proposition, we move the mass $\delta = \min(P_{il}, P_{kj})$ along this cycle of length two,
+    \begin{equation*}
+        P' = P + \delta\big(E_{ij} + E_{kl} - E_{il} - E_{kj}\big).
+    \end{equation*}
+    The matrix $P'$ is a coupling, and the uncrossing inequality gives $\langle C, P'\rangle\le\langle C, P\rangle$, which means that $P'$ is optimal. However,
+    \begin{equation*}
+        \Psi(P') - \Psi(P) = \delta\big((i - j)^2 + (k - l)^2 - (i - l)^2 - (k - j)^2\big) = -2\delta(k - i)(l - j) < 0,
+    \end{equation*}
+    which contradicts the choice of $P$. Therefore $P$ has a monotone support, and $P = P^{\mathrm{NW}}$ by the lemma.
+
+    2. Let $A_i = a_1 + \cdots + a_i$ and $B_j = b_1 + \cdots + b_j$, with $A_0 = B_0 = 0$, then
+    \begin{equation*}
+        F^{-1}(t) = x_i\quad\text{for } t\in(A_{i-1}, A_i],\qquad G^{-1}(t) = y_j\quad\text{for } t\in(B_{j-1}, B_j].
+    \end{equation*}
+    Let $P_{ij}$ be the length of the intersection
+    \begin{equation*}
+        I_{ij} = (A_{i-1}, A_i]\cap(B_{j-1}, B_j].
+    \end{equation*}
+    The intervals of the rows have the lengths $a_i$ and cover $(0, 1]$, and so do the intervals of the columns, therefore $P$ is a coupling. Let $P_{il} > 0$ and $P_{kj} > 0$ with $i < k$. The interval $I_{il}$ lies to the left of $I_{kj}$, therefore $l\le j$. Therefore $P$ has a monotone support, and $P = P^{\mathrm{NW}}$ by Lemma~\ref{Lem: 13-Mon}. On the interval $I_{ij}$, the integrand equals $C_{ij}$, which means that the integral equals $\langle C, P^{\mathrm{NW}}\rangle$, the optimal value by the first claim.
+\end{proof}
+For $h(t) = |t|^p$ with $p\ge 1$, the quantile formula reads
+\begin{equation}
+    W_p(\mu, \nu)^p = \int_0^1\big|F^{-1}(t) - G^{-1}(t)\big|^p\,dt,
+\end{equation}
+and~\cite{13peyre2019computational} give the same formula for all probability measures on the line with finite moments of order $p$.
+\begin{example}[two samples of equal size]
+    Let $\mu$ and $\nu$ be two samples of the same size $n$ with equal weights, and let their points be sorted. Then the plan $P^{\mathrm{NW}}$ is $\frac{1}{n}$ times the identity, and
+    \begin{equation*}
+        W_p(\mu, \nu)^p = \frac{1}{n}\sum_{k=1}^n|x_k - y_k|^p,
+    \end{equation*}
+    which costs $\cO(n\log n)$ operations.
+\end{example}
+The sorted matching can fail for a concave $h$ (Problem~\ref{Prb: 13-One-D}). If $\mu$ has a density, the plan is given by the nondecreasing map $T = G^{-1}\circ F$, and a nondecreasing function is the derivative of a convex function. Brenier's theorem extends this fact to $\bbR^d$.
+
+In $\bbR^d$ with $d\ge 2$, sorting is not available, and the sliced Wasserstein distance averages one-dimensional distances instead.
+\begin{definition}[sliced Wasserstein distance]
+    Let $X$ be a random vector with the distribution $\mu$. For a unit vector $\theta$, let $\mu_{\theta}$ be the distribution of the projection $\theta^{\top}X$. We define $\nu_{\theta}$ in the same way. Let $\Theta$ be uniformly distributed on the unit sphere $\bbS^{d-1}$, then the sliced Wasserstein distance is
+    \begin{equation}\label{EQ: 13-SW}
+        SW_2(\mu, \nu)^2 = \bbE\,W_2(\mu_{\Theta}, \nu_{\Theta})^2.
+    \end{equation}
+\end{definition}
+We estimate this expectation by the Monte Carlo integration of Section~\ref{Sec: 3-Pro-Int}, where we draw independent directions $\Theta_1,\dots,\Theta_L$, for example by normalizing standard Gaussian vectors, and compute
+\begin{equation*}
+    S_L = \frac{1}{L}\sum_{l=1}^LW_2(\mu_{\Theta_l}, \nu_{\Theta_l})^2.
+\end{equation*}
+For two samples of size $n$, each direction costs $\cO(nd)$ operations for the projections and $\cO(n\log n)$ operations for the sorting.
+\begin{proposition}
+    Let $\mu$ and $\nu$ be probability measures on $\bbR^d$ with finite second moments. Then every unit vector $\theta$ satisfies
+    \begin{equation*}
+        W_2(\mu_{\theta}, \nu_{\theta})\le W_2(\mu, \nu),
+    \end{equation*}
+    and
+    \begin{equation}
+        SW_2(\mu, \nu)\le\frac{1}{\sqrt{d}}\,W_2(\mu, \nu)\le W_2(\mu, \nu).
+    \end{equation}
+\end{proposition}
+\begin{proof}
+    Let $(X, Y)$ be a coupling of $\mu$ and $\nu$. The projections form a coupling of $\mu_{\theta}$ and $\nu_{\theta}$, therefore
+    \begin{equation*}
+        W_2(\mu_{\theta}, \nu_{\theta})^2\le\bbE\big(\theta^{\top}(X - Y)\big)^2\le\bbE|X - Y|^2.
+    \end{equation*}
+    Let $z\in\bbR^d$. The coordinates of $\Theta$ are exchangeable and their squares sum to one, which means that every coordinate satisfies $\bbE\Theta_k^2 = 1/d$. The reflection of one coordinate does not change the distribution of $\Theta$, therefore the mixed moments $\bbE\Theta_k\Theta_l$ with $k\neq l$ vanish, and
+    \begin{equation*}
+        \bbE(\Theta^{\top}z)^2 = \frac{|z|^2}{d}.
+    \end{equation*}
+    We let $\Theta$ be independent of $(X, Y)$ and take the expectation of the first display with $\theta = \Theta$, then
+    \begin{equation*}
+        SW_2(\mu, \nu)^2\le\bbE\big(\Theta^{\top}(X - Y)\big)^2 = \frac{1}{d}\,\bbE|X - Y|^2,
+    \end{equation*}
+    and the infimum over all couplings gives the claim.
+\end{proof}
+\begin{example}[two point masses]
+    The constant $1/\sqrt{d}$ is sharp. For $\mu = \delta_0$ and $\nu = \delta_z$, we have
+    \begin{equation*}
+        W_2(\mu_{\theta}, \nu_{\theta}) = |\theta^{\top}z|,\qquad SW_2(\mu, \nu) = \frac{|z|}{\sqrt{d}} = \frac{1}{\sqrt{d}}\,W_2(\mu, \nu).
+    \end{equation*}
+\end{example}
+Therefore a large value of $SW_2$ means that the measures are far apart in $W_2$. A small value does not mean the converse, since for $d\ge 2$ the projections can hide a difference by an arbitrarily large factor.
+\begin{remark}[Monte Carlo error]
+    By the proposition, the values $W_2(\mu_{\Theta_l}, \nu_{\Theta_l})^2$ lie in the interval $[0, W_2(\mu, \nu)^2]$, and the Hoeffding inequality gives
+    \begin{equation*}
+        \bbP\big(|S_L - SW_2(\mu, \nu)^2|\ge t\big)\le 2\exp\Big(-\frac{2Lt^2}{W_2(\mu, \nu)^4}\Big).
+    \end{equation*}
+    Therefore the error is of the order $W_2(\mu, \nu)^2L^{-1/2}$, independent of the dimension.
+\end{remark}
+\end{corrblock}
+\section{\texorpdfstring{\corr{Entropic Transport and Sinkhorn}}{Entropic Transport and Sinkhorn}}
+\label{Sec: 13-Ent}
+\begin{corrblock}
+The linear program of the previous section has $nm$ unknowns, and for $n = m$ its exact solvers need about $n^3$ operations, which is too slow when each of the two measures has a hundred thousand points. In this section, we add a multiple of the entropy to the cost. Then the minimizer is determined by two scaling vectors, which are computed by matrix-vector products alone, and we pay for the speed with a bias in the optimal value. The questions that come up in the computation are how fast the iteration converges, how small the regularization parameter must be, how we avoid underflow and how many samples we need.
+
+Throughout the section, the marginals and the cost matrix are
+\begin{equation*}
+    a\in\Delta_n,\quad b\in\Delta_m,\quad a > 0,\quad b > 0,\quad C\in\bbR^{n\times m},
+\end{equation*}
+and we write
+\begin{equation*}
+    \mathrm{OT}(a, b) = \min_{P\in\Pi(a, b)}\langle C, P\rangle
+\end{equation*}
+for the optimal value of the linear program.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The Entropic Problem}}{The Entropic Problem}}
+\begin{corrblock}
+\begin{definition}[entropic transport problem]
+    The entropy of a nonnegative matrix $P$ is
+    \begin{equation*}
+        H(P) = -\sum_{i,j}P_{ij}\left(\log P_{ij} - 1\right),\qquad 0\log 0 = 0.
+    \end{equation*}
+    Let $\eps > 0$. The \emph{entropic transport problem} is
+    \begin{equation}\label{EQ: 13-Ent}
+        \min_{P\in\Pi(a, b)}\ \langle C, P\rangle - \eps H(P).
+    \end{equation}
+\end{definition}
+The function $x(\log x - 1)$ is strictly convex on $[0, \infty)$, and its derivative is $\log x$. Therefore the objective is strictly convex, with the partial derivatives
+\begin{equation*}
+    \frac{\partial}{\partial P_{ij}}\left(\langle C, P\rangle - \eps H(P)\right) = C_{ij} + \eps\log P_{ij}.
+\end{equation*}
+We define the Gibbs kernel $K = e^{-C/\eps}$ entrywise, which means $K_{ij} = e^{-C_{ij}/\eps}$.
+\begin{definition}[relative entropy]
+    For two nonnegative matrices $P$ and $Q$ of the same size, the relative entropy is
+    \begin{equation*}
+        \mathrm{KL}(P\,\|\,Q) = \sum_{i,j}\left(P_{ij}\log\frac{P_{ij}}{Q_{ij}} - P_{ij} + Q_{ij}\right).
+    \end{equation*}
+\end{definition}
+If we put the entries of the two matrices on the diagonals of two diagonal matrices, Corollary~\ref{Cor: 11-Rel-Ent} shows that the relative entropy is nonnegative and that it vanishes only if the two matrices are equal. The same holds for vectors.
+
+The dual problem has one potential for each constraint. For two vectors $f\in\bbR^n$ and $g\in\bbR^m$, the dual function is
+\begin{equation}
+    D(f, g) = \langle f, a\rangle + \langle g, b\rangle - \eps\sum_{i,j}e^{(f_i + g_j - C_{ij})/\eps},
+\end{equation}
+which is smooth and concave. Let $Q$ be the matrix with the entries $e^{(f_i + g_j - C_{ij})/\eps}$, which means
+\begin{equation*}
+    Q = \diag(e^{f/\eps})\,K\diag(e^{g/\eps}).
+\end{equation*}
+Every $P\in\Pi(a, b)$ satisfies
+\begin{equation*}
+    \sum_{i,j}P_{ij}(f_i + g_j) = \langle f, a\rangle + \langle g, b\rangle,
+\end{equation*}
+then
+\begin{equation*}
+    \begin{aligned}
+        \langle C, P\rangle - \eps H(P) - D(f, g) &= \sum_{i,j}\left[P_{ij}\left(C_{ij} - f_i - g_j + \eps\log P_{ij}\right) - \eps P_{ij} + \eps Q_{ij}\right]\\
+        &= \eps\sum_{i,j}\left[P_{ij}\log\frac{P_{ij}}{Q_{ij}} - P_{ij} + Q_{ij}\right],
+    \end{aligned}
+\end{equation*}
+and we obtain the duality identity
+\begin{equation}\label{EQ: 13-Ent-Gap}
+    \langle C, P\rangle - \eps H(P) = D(f, g) + \eps\,\mathrm{KL}(P\,\|\,Q),\qquad P\in\Pi(a, b).
+\end{equation}
+Therefore every pair of potentials gives a lower bound for the entropic problem, and the gap is a relative entropy.
+
+\begin{theorem}\label{Thm: 13-Sca}
+    The problem~\eqref{EQ: 13-Ent} has a unique solution $P_{\eps}$. There are positive vectors $u\in\bbR^n$ and $v\in\bbR^m$ with
+    \begin{equation}
+        P_{\eps} = \diag(u)\,K\diag(v),\qquad (P_{\eps})_{ij} = u_iK_{ij}v_j.
+    \end{equation}
+    Conversely, every matrix of this form in $\Pi(a, b)$ is the solution. The two vectors are unique up to the scaling
+    \begin{equation*}
+        (u, v)\mapsto(tu, v/t),\quad t > 0.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    \noindent\emph{Existence.} The set $\Pi(a, b)$ is compact and the objective is continuous on it, therefore a minimizer $P_{\eps}$ exists.
+
+    \noindent\emph{Positivity.} Suppose that the entry $(k, l)$ of the minimizer vanishes. We move toward the positive matrix $Q = ab^{\top}$ and let
+    \begin{equation*}
+        P_t = (1 - t)P_{\eps} + tQ\in\Pi(a, b),\quad 0\le t\le 1.
+    \end{equation*}
+    Let $F(t)$ be the objective at $P_t$. Near $t = 0$, every entry contributes a derivative that is bounded from above. The entry $(k, l)$ contributes a term with the derivative
+    \begin{equation*}
+        \frac{d}{dt}\Big(\eps\,tQ_{kl}\left(\log(tQ_{kl}) - 1\right)\Big) = \eps Q_{kl}\log(tQ_{kl})\to -\infty,\quad t\to 0^+.
+    \end{equation*}
+    Therefore $F$ decreases near $t = 0$, which contradicts the minimality. This shows that all entries of the minimizer are positive.
+
+    \noindent\emph{The scaling form.} Let $X$ be a matrix with zero row and column sums. Since the minimizer is positive, $P_{\eps} + tX$ lies in $\Pi(a, b)$ for small $|t|$. The derivative of the objective in the direction $X$ vanishes at $t = 0$, which means that the gradient
+    \begin{equation*}
+        G_{ij} = C_{ij} + \eps\log(P_{\eps})_{ij}
+    \end{equation*}
+    is orthogonal to every such direction. These directions form the null space of the linear map $X\mapsto(X\mathbf{1}, X^{\top}\mathbf{1})$. Its orthogonal complement is the range of the adjoint map
+    \begin{equation*}
+        (f, g)\mapsto f\mathbf{1}^{\top} + \mathbf{1}g^{\top}.
+    \end{equation*}
+    Therefore $G_{ij} = f_i + g_j$ for some vectors $f$ and $g$. This means
+    \begin{equation*}
+        (P_{\eps})_{ij} = e^{f_i/\eps}K_{ij}e^{g_j/\eps},
+    \end{equation*}
+    and we take $u = e^{f/\eps}$ and $v = e^{g/\eps}$.
+
+    \noindent\emph{Converse and uniqueness.} Let $P' = \diag(u')K\diag(v')$ lie in $\Pi(a, b)$, and let
+    \begin{equation*}
+        f' = \eps\log u',\qquad g' = \eps\log v'.
+    \end{equation*}
+    The identity~\eqref{EQ: 13-Ent-Gap} with $P = P'$ shows that the objective at $P'$ equals $D(f', g')$. For every other $P\in\Pi(a, b)$, the same identity gives
+    \begin{equation*}
+        \langle C, P\rangle - \eps H(P) = D(f', g') + \eps\,\mathrm{KL}(P\,\|\,P') > \langle C, P'\rangle - \eps H(P').
+    \end{equation*}
+    Therefore $P'$ is the unique minimizer. Finally, if two pairs of vectors give the same matrix, then $u_iv_j = u'_iv'_j$ for all indices, which means that the ratio $u'_i/u_i = v_j/v'_j$ is a constant.
+\end{proof}
+It is not difficult to see from the last step of the proof that the potentials $\eps\log u$ and $\eps\log v$ of the solution maximize the dual function, whose maximum equals the minimum of the entropic problem.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Sinkhorn's Algorithm}}{Sinkhorn's Algorithm}}
+\begin{corrblock}
+By Theorem~\ref{Thm: 13-Sca}, we only need two positive vectors with
+\begin{equation*}
+    u\ast(Kv) = a,\qquad v\ast(K^{\top}u) = b,
+\end{equation*}
+where $\ast$ is the entrywise product. Sinkhorn's algorithm solves the first equation for $u$ and the second one for $v$ in turn, with entrywise divisions of vectors.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Sinkhorn's algorithm}
+    \label{ALG: 13-Sin}
+    \KwData{kernel $K = e^{-C/\eps}$, marginals $a$ and $b$, tolerance $\delta' > 0$}
+    \KwResult{scalings $u$, $v$ and the plan $P = \diag(u)K\diag(v)$}
+    $v\gets\mathbf{1}$\\
+    \Repeat{$\|u\ast(Kv) - a\|_1\le\delta'$}{
+        $u\gets a/(Kv)$ // rows\\
+        $v\gets b/(K^{\top}u)$ // columns
+    }
+\end{algorithm}
+
+After each pass, the plan has the exact column sums, and the test measures the error of its row sums. One iteration costs two matrix-vector products, which is $\cO(nm)$ flops. No linear system is solved, and the products run well on parallel hardware. The iteration has three interpretations.
+\begin{enumerate}
+    \item The algorithm is block coordinate ascent for the dual function. With $u = e^{f/\eps}$ and $v = e^{g/\eps}$, its partial derivatives are
+    \begin{equation*}
+        \frac{\partial D}{\partial f_i} = a_i - u_i(Kv)_i,\qquad \frac{\partial D}{\partial g_j} = b_j - v_j(K^{\top}u)_j.
+    \end{equation*}
+    For a fixed $g$, the dual function is a sum of concave functions of the single potentials $f_i$. Its maximizer solves the first equation, which is the row step. Therefore each step maximizes the dual function exactly over one block of variables, and the dual function increases. Unlike gradient descent, the method needs no step size.
+    \item The algorithm alternates projections in the relative entropy. Let $P = \diag(u)K\diag(v)$ have the row sums $r$. The row step replaces $P$ by $P' = \diag(a/r)P$. For every $Q$ with the row sums $a$, we have
+    \begin{equation*}
+        \begin{aligned}
+            \mathrm{KL}(Q\,\|\,P) - \mathrm{KL}(Q\,\|\,P') &= \sum_{i,j}Q_{ij}\log\frac{a_i}{r_i} - \sum_{i,j}P'_{ij} + \sum_{i,j}P_{ij}\\
+            &= \sum_ia_i\log\frac{a_i}{r_i} - \sum_ia_i + \sum_ir_i = \mathrm{KL}(a\,\|\,r).
+        \end{aligned}
+    \end{equation*}
+    The right-hand side does not depend on $Q$. Therefore $P'$ is the closest matrix to $P$ in the relative entropy among all matrices with the row sums $a$. In the same sense, the column step is the projection onto the matrices with the column sums $b$.
+    \item The algorithm scales a matrix, which means that it computes positive diagonal matrices $D_1$ and $D_2$ such that $D_1KD_2$ has the prescribed row and column sums.
+\end{enumerate}
+\begin{remark}
+    The alternating normalization of the rows and columns of a positive square matrix goes back to~\cite{13sinkhorn1964relationship}, who proved that it converges, and~\cite{13cuturi2013sinkhorn} proposed it for optimal transport.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Convergence in the Hilbert Metric}}{Convergence in the Hilbert Metric}}
+\begin{corrblock}
+The scalings $u$ and $v$ are only determined up to a factor, therefore we measure their errors in a distance between rays.
+\begin{definition}[Hilbert metric]
+    For positive vectors $x, y\in\bbR^m$, the Hilbert projective metric is
+    \begin{equation}
+        d_H(x, y) = \log\max_{i,j}\frac{x_iy_j}{y_ix_j} = \max_i\log\frac{x_i}{y_i} - \min_i\log\frac{x_i}{y_i}.
+    \end{equation}
+\end{definition}
+The distance is the difference of the largest and the smallest entries of the vector $\log x - \log y$. It is easy to check that it satisfies the triangle inequality and vanishes if and only if the two vectors are proportional. For positive numbers $s$, $t$ and a positive vector $w$, we have
+\begin{equation*}
+    d_H(sx, ty) = d_H(w\ast x, w\ast y) = d_H(1/x, 1/y) = d_H(x, y).
+\end{equation*}
+
+A positive matrix shrinks this distance. Indeed, if $\alpha y\le x\le\beta y$ entrywise, then $\alpha Ky\le Kx\le\beta Ky$. Therefore
+\begin{equation*}
+    d_H(Kx, Ky)\le d_H(x, y).
+\end{equation*}
+The contraction is strict, with a factor that depends on the projective diameter
+\begin{equation*}
+    \Delta(K) = \max_{i,j,k,l}\log\frac{K_{ik}K_{jl}}{K_{jk}K_{il}}.
+\end{equation*}
+This number is the largest distance between two columns of $K$, and it does not change if we transpose $K$. The following theorem is due to~\cite{13birkhoff1957extensions}.
+\begin{theorem}[Birkhoff]\label{Thm: 13-Bir-Con}
+    Let $K\in\bbR^{n\times m}$ be positive, and let $x, y\in\bbR^m$ be positive. Then
+    \begin{equation}
+        d_H(Kx, Ky)\le\tanh\left(\frac{\Delta(K)}{4}\right)d_H(x, y).
+    \end{equation}
+\end{theorem}
+\begin{example}[power iteration]
+    Let $K$ be a positive square matrix with the Perron vector $x_{\ast}$ of Theorem~\ref{Thm: 8-Per}. The power iteration $x_{k+1} = Kx_k$ satisfies
+    \begin{equation*}
+        d_H(x_{k+1}, x_{\ast}) = d_H(Kx_k, Kx_{\ast})\le\tanh\left(\frac{\Delta(K)}{4}\right)d_H(x_k, x_{\ast}),
+    \end{equation*}
+    which means that the direction of the iterates converges linearly, with a rate given by the entries of $K$ and not by its eigenvalues. The rays of positive vectors form a complete metric space for this distance, so that the contraction mapping principle also yields the positive eigenvector. Applied to a positive power of a nonnegative matrix, it gives the positive eigenvector of the Perron--Frobenius theorem for this class of matrices.
+\end{example}
+Sinkhorn's algorithm is a nonlinear map of the same kind, and its fixed point plays the role of the Perron vector. The linear convergence of Sinkhorn's algorithm in the Hilbert metric was proved by~\cite{13franklin1989scaling}.
+
+\begin{theorem}\label{Thm: 13-Sin-Con}
+    Let $K$ be positive, and let $\lambda = \tanh(\Delta(K)/4)$. Let $P_{\eps} = \diag(u_{\eps})K\diag(v_{\eps})$ be the solution of Theorem~\ref{Thm: 13-Sca}. Let $u^{(k)}$ and $v^{(k)}$ be the iterates of Algorithm~\ref{ALG: 13-Sin} with an initial vector $v^{(0)} > 0$, and let
+    \begin{equation*}
+        P^{(k)} = \diag(u^{(k)})K\diag(v^{(k)}),\qquad d_0 = d_H(v^{(0)}, v_{\eps}).
+    \end{equation*}
+    Then for $k\ge 1$,
+    \begin{equation}
+        \begin{aligned}
+            d_H(v^{(k)}, v_{\eps}) &\le\lambda^{2k}d_0,\\
+            \max_{i,j}\Big|\log\frac{P^{(k)}_{ij}}{(P_{\eps})_{ij}}\Big| &\le 2\lambda^{2k-1}d_0.
+        \end{aligned}
+    \end{equation}
+    In particular,
+    \begin{equation*}
+        \|P^{(k)} - P_{\eps}\|_1\le\exp(2\lambda^{2k-1}d_0) - 1.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    The solution satisfies $u_{\eps} = a/(Kv_{\eps})$ and $v_{\eps} = b/(K^{\top}u_{\eps})$. With the invariances of the distance, Theorem~\ref{Thm: 13-Bir-Con} gives
+    \begin{equation*}
+        \begin{aligned}
+            d_H(u^{(k)}, u_{\eps}) &= d_H\left(\frac{a}{Kv^{(k-1)}}, \frac{a}{Kv_{\eps}}\right) = d_H(Kv^{(k-1)}, Kv_{\eps})\le\lambda\,d_H(v^{(k-1)}, v_{\eps}),\\
+            d_H(v^{(k)}, v_{\eps}) &= d_H(K^{\top}u^{(k)}, K^{\top}u_{\eps})\le\lambda\,d_H(u^{(k)}, u_{\eps}),
+        \end{aligned}
+    \end{equation*}
+    and by induction we obtain
+    \begin{equation*}
+        d_H(v^{(k)}, v_{\eps})\le\lambda^{2k}d_0,\qquad d_H(u^{(k)}, u_{\eps})\le\lambda^{2k-1}d_0.
+    \end{equation*}
+    For the plan, let $\alpha = \log u^{(k)} - \log u_{\eps}$ and $\beta = \log v^{(k)} - \log v_{\eps}$. Then
+    \begin{equation*}
+        \log\frac{P^{(k)}_{ij}}{(P_{\eps})_{ij}} = \alpha_i + \beta_j.
+    \end{equation*}
+    Both plans have the column sums $b$, therefore the entries of each of them sum to one, and
+    \begin{equation*}
+        \sum_{i,j}(P_{\eps})_{ij}e^{\alpha_i + \beta_j} = 1 = \sum_{i,j}(P_{\eps})_{ij}.
+    \end{equation*}
+    It follows that the smallest of the numbers $\alpha_i + \beta_j$ is at most zero and the largest one is at least zero. Therefore
+    \begin{equation*}
+        |\alpha_i + \beta_j|\le\max_{p,q}(\alpha_p + \beta_q) - \min_{p,q}(\alpha_p + \beta_q) = d_H(u^{(k)}, u_{\eps}) + d_H(v^{(k)}, v_{\eps})\le 2\lambda^{2k-1}d_0.
+    \end{equation*}
+    Finally, we sum the inequalities
+    \begin{equation*}
+        |P^{(k)}_{ij} - (P_{\eps})_{ij}|\le(P_{\eps})_{ij}\left(e^{|\alpha_i + \beta_j|} - 1\right).
+    \end{equation*}
+\end{proof}
+\begin{example}[the Gibbs kernel]
+    For the Gibbs kernel, the rate depends on the parameter. Let
+    \begin{equation*}
+        \mathrm{osc}(C) = \max_{i,j}C_{ij} - \min_{i,j}C_{ij},
+    \end{equation*}
+    then
+    \begin{equation*}
+        \log\frac{K_{ik}K_{jl}}{K_{jk}K_{il}} = \frac{C_{jk} + C_{il} - C_{ik} - C_{jl}}{\eps}\le\frac{2\,\mathrm{osc}(C)}{\eps}.
+    \end{equation*}
+    Since $1 - \tanh x = 2/(e^{2x} + 1)\ge e^{-2x}$, we obtain
+    \begin{equation*}
+        1 - \lambda\ge e^{-\mathrm{osc}(C)/\eps}.
+    \end{equation*}
+    Together with $\log(1/\lambda)\ge 1 - \lambda$, this shows that $\lambda^{2k}\le\theta$ as soon as
+    \begin{equation*}
+        k\ge\frac{1}{2}e^{\mathrm{osc}(C)/\eps}\log\frac{1}{\theta}.
+    \end{equation*}
+    The initial distance is also controlled. Let $v^{(0)} = \mathbf{1}$. Every ratio of two entries of $K^{\top}u$ lies between $e^{-\mathrm{osc}(C)/\eps}$ and $e^{\mathrm{osc}(C)/\eps}$. Since $v_{\eps} = b/(K^{\top}u_{\eps})$, we get
+    \begin{equation*}
+        d_0 = d_H(\mathbf{1}, v_{\eps})\le\log\frac{\max_jb_j}{\min_jb_j} + \frac{\mathrm{osc}(C)}{\eps}.
+    \end{equation*}
+\end{example}
+For a fixed and moderate parameter, Sinkhorn's algorithm converges linearly, and the number of iterations grows only like $\log(1/\theta)$. However, the bound on the rate degrades like $e^{\mathrm{osc}(C)/\eps}$, and if we halve the parameter, the factor is squared. For a small parameter, we need a bound that is polynomial in $1/\eps$.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Choice of the Parameter}}{Choice of the Parameter}}
+\begin{corrblock}
+The entropic plan is a coupling, but in general it is not optimal for the linear program. The next theorem bounds the bias, and it holds for every cost matrix.
+\begin{theorem}\label{Thm: 13-Bia}
+    Let $P_{\eps}$ be the solution of~\eqref{EQ: 13-Ent}. Then
+    \begin{equation}
+        0\le\langle C, P_{\eps}\rangle - \mathrm{OT}(a, b)\le\eps\log\min(n, m).
+    \end{equation}
+    Moreover, the potentials $f = \eps\log u$ and $g = \eps\log v$ of the solution satisfy
+    \begin{equation*}
+        f_i + g_j\le C_{ij}\quad\text{for all } i, j,
+    \end{equation*}
+    and
+    \begin{equation}
+        \langle C, P_{\eps}\rangle - \langle f, a\rangle - \langle g, b\rangle = -\eps\sum_{i,j}(P_{\eps})_{ij}\log(P_{\eps})_{ij}\le\eps\log(nm).
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    First, we bound the entropy on $\Pi(a, b)$. Let $P\in\Pi(a, b)$. Since both $P$ and $ab^{\top}$ sum to one, we have
+    \begin{equation*}
+        \sum_{i,j}P_{ij}\log P_{ij} - \sum_ia_i\log a_i - \sum_jb_j\log b_j = \sum_{i,j}P_{ij}\log\frac{P_{ij}}{a_ib_j} = \mathrm{KL}(P\,\|\,ab^{\top})\ge 0.
+    \end{equation*}
+    On the other hand, every entry satisfies $P_{ij}\le a_i$. This gives
+    \begin{equation*}
+        \sum_{i,j}P_{ij}\log P_{ij}\le\sum_{i,j}P_{ij}\log a_i = \sum_ia_i\log a_i,
+    \end{equation*}
+    and in the same way the bound by $\sum_jb_j\log b_j$.
+
+    Let $P^{\ast}$ be optimal for the linear program. Since $P_{\eps}$ is the entropic solution,
+    \begin{equation*}
+        \begin{aligned}
+            \langle C, P_{\eps}\rangle - \mathrm{OT}(a, b) &\le\eps\left(H(P_{\eps}) - H(P^{\ast})\right)\\
+            &= \eps\Big(\sum_{i,j}P^{\ast}_{ij}\log P^{\ast}_{ij} - \sum_{i,j}(P_{\eps})_{ij}\log(P_{\eps})_{ij}\Big),
+        \end{aligned}
+    \end{equation*}
+    and by the two entropy bounds the right-hand side is at most
+    \begin{equation*}
+        -\eps\max\Big(\sum_ia_i\log a_i, \sum_jb_j\log b_j\Big)\le\eps\log\min(n, m).
+    \end{equation*}
+    In the last step, we use
+    \begin{equation*}
+        0\le\mathrm{KL}(a\,\|\,\mathbf{1}/n) = \log n + \sum_ia_i\log a_i
+    \end{equation*}
+    and the same for $b$. The lower bound holds because the solution is a coupling.
+
+    For the potentials, we have
+    \begin{equation*}
+        f_i + g_j - C_{ij} = \eps\log(P_{\eps})_{ij}\le\eps\log a_i\le 0,
+    \end{equation*}
+    then
+    \begin{equation*}
+        \langle C, P_{\eps}\rangle - \langle f, a\rangle - \langle g, b\rangle = \sum_{i,j}(P_{\eps})_{ij}\left(C_{ij} - f_i - g_j\right) = -\eps\sum_{i,j}(P_{\eps})_{ij}\log(P_{\eps})_{ij},
+    \end{equation*}
+    and by the first entropy bound this is at most
+    \begin{equation*}
+        -\eps\sum_ia_i\log a_i - \eps\sum_jb_j\log b_j\le\eps\log(nm).
+    \end{equation*}
+\end{proof}
+The bias is linear in the parameter and only logarithmic in the size. To compute $\mathrm{OT}(a, b)$ to the accuracy $\delta$, we choose
+\begin{equation*}
+    \eps = \frac{\delta}{2\log\min(n, m)},
+\end{equation*}
+which makes the bias at most $\delta/2$.
+\begin{remark}[stopping rule]
+    The potentials of Sinkhorn's algorithm are
+    \begin{equation*}
+        f^{(k)} = \eps\log u^{(k)},\qquad g^{(k)} = \eps\log v^{(k)}.
+    \end{equation*}
+    After the column step, every entry of the plan is at most one, and the computation in the proof above shows that the potentials are feasible for the dual linear program. By the weak duality in Theorem~\ref{Thm: 13-Dua}, the number $\langle f^{(k)}, a\rangle + \langle g^{(k)}, b\rangle$ is then at most the optimal value. For every plan $\widehat{P}\in\Pi(a, b)$, we obtain the a posteriori bound
+    \begin{equation}\label{EQ: 13-Cer}
+        \langle C, \widehat{P}\rangle - \mathrm{OT}(a, b)\le\langle C, \widehat{P}\rangle - \langle f^{(k)}, a\rangle - \langle g^{(k)}, b\rangle.
+    \end{equation}
+    We stop as soon as the right-hand side, which costs $\cO(nm)$ flops, is below a tolerance $\tau$. The $c$-transform of Lemma~\ref{Lem: 13-c-Tra} can only increase the dual objective, and it sharpens this bound at the same cost. As the iterates and the plan converge to the entropic solution, the bound tends to the quantity in Theorem~\ref{Thm: 13-Bia}, which is at most $\eps\log(nm)$.
+\end{remark}
+
+However, the iterate $P^{(k)}$ itself is not a coupling, because its row sums are only close to $a$, and we repair this with a cheap rounding step.
+\begin{definition}[rounding]
+    Let $F\ge 0$ have positive row and column sums, and let
+    \begin{equation*}
+        \begin{aligned}
+            x_i &= \min\Big(\frac{a_i}{(F\mathbf{1})_i}, 1\Big), & F' &= \diag(x)F,\\
+            y_j &= \min\Big(\frac{b_j}{(F'^{\top}\mathbf{1})_j}, 1\Big), & F'' &= F'\diag(y).
+        \end{aligned}
+    \end{equation*}
+    With the remaining errors of the marginals
+    \begin{equation*}
+        e_r = a - F''\mathbf{1},\qquad e_c = b - F''^{\top}\mathbf{1},
+    \end{equation*}
+    the rounded matrix is
+    \begin{equation*}
+        G = F'' + \frac{e_re_c^{\top}}{\|e_r\|_1},
+    \end{equation*}
+    and we set $G = F''$ if the error $e_r$ vanishes.
+\end{definition}
+The rounding costs $\cO(nm)$ flops. It was introduced by~\cite{13altschuler2017near}, who proved a bound of the following type.
+\begin{lemma}\label{Lem: 13-Rou}
+    The matrix $G$ lies in $\Pi(a, b)$, and
+    \begin{equation}
+        \|G - F\|_1\le\|F\mathbf{1} - a\|_1 + 2\|F^{\top}\mathbf{1} - b\|_1.
+    \end{equation}
+    In particular, if $F$ has the column sums $b$, then $\|G - F\|_1\le\|F\mathbf{1} - a\|_1$.
+\end{lemma}
+\begin{proof}
+    Let $r = F\mathbf{1}$ and $c = F^{\top}\mathbf{1}$. We have $F''\le F'\le F$ entrywise. The first step lowers each row sum to the smaller of the two numbers $r_i$ and $a_i$. The second step lowers each column sum of $F'$ to at most $b_j$. Therefore
+    \begin{equation*}
+        A := \|F - F'\|_1 = \sum_i(r_i - a_i)_+,\qquad B := \|F' - F''\|_1\le\sum_j(c_j - b_j)_+.
+    \end{equation*}
+    Moreover, the row and column sums of $F''$ are at most $a$ and $b$. Both errors are therefore nonnegative, and both have the entry sum
+    \begin{equation*}
+        \|e_r\|_1 = \|e_c\|_1 = 1 - \sum_{i,j}F''_{ij}.
+    \end{equation*}
+    It follows that $G$ is nonnegative, with the row sums $F''\mathbf{1} + e_r = a$ and the column sums $b$.
+
+    For the error, we use $\sum_{i,j}F''_{ij} = \sum_{i,j}F_{ij} - A - B$ and $1 - \sum_{i,j}F_{ij} = \sum_i(a_i - r_i)$. Then
+    \begin{equation*}
+        \|G - F''\|_1 = \|e_r\|_1 = \sum_i(a_i - r_i) + A + B = \sum_i(a_i - r_i)_+ + B,
+    \end{equation*}
+    and therefore
+    \begin{equation*}
+        \|G - F\|_1\le\|G - F''\|_1 + A + B = \|r - a\|_1 + 2B\le\|r - a\|_1 + 2\|c - b\|_1.
+    \end{equation*}
+    If $c = b$, then $B = 0$.
+\end{proof}
+
+Now we count the iterations of Sinkhorn's algorithm. Adding a constant to all entries of the cost multiplies the kernel by a positive number, which is absorbed in the scaling $u$ and changes neither the entropic solution nor the plans $P^{(k)}$ and the vectors $v^{(k)}$. Therefore we may assume that the smallest entry of $C$ is zero, and we write $\|C\|_{\infty}$ for the largest one.
+\begin{theorem}\label{Thm: 13-Sin-Ite}
+    Let $\min_{i,j}C_{ij} = 0$, let $\delta' > 0$, and let
+    \begin{equation*}
+        \Gamma = \frac{\|C\|_{\infty}}{\eps} + \log\frac{\max_ia_i}{\min_ia_i}.
+    \end{equation*}
+    Algorithm~\ref{ALG: 13-Sin} with $v^{(0)} = \mathbf{1}$ stops after at most $2 + 4\Gamma/\delta'$ iterations. The rounded plan $\widehat{P}\in\Pi(a, b)$ of its output satisfies
+    \begin{equation}
+        \langle C, \widehat{P}\rangle\le\mathrm{OT}(a, b) + \eps\log\min(n, m) + 2\|C\|_{\infty}\delta'.
+    \end{equation}
+    Let $\min(n, m)\ge 2$, and let
+    \begin{equation*}
+        \eps = \frac{\delta}{2\log\min(n, m)},\qquad \delta' = \frac{\delta}{4\|C\|_{\infty}}.
+    \end{equation*}
+    Then the error is at most $\delta$ after
+    \begin{equation}
+        \cO\Big(\frac{\|C\|_{\infty}^2\log\min(n, m)}{\delta^2} + \frac{\|C\|_{\infty}}{\delta}\log\frac{\max_ia_i}{\min_ia_i}\Big)
+    \end{equation}
+    iterations of $\cO(nm)$ flops each.
+\end{theorem}
+\begin{proof}
+    Let $f^{(k)}$ and $g^{(k)}$ be the potentials of the iterates. Let $r^{(k)}$ be the row sums of the plan $P^{(k)}$. The plan has the column sums $b$, therefore $r^{(k)}$ is a probability vector. Let $f_{\eps}$ and $g_{\eps}$ be the potentials of the entropic solution. By Theorem~\ref{Thm: 13-Sca}, they maximize the dual function, and we write $D^{\ast}$ for the maximum.
+
+    \noindent\emph{Step 1: the potentials are bounded.} For two rows $i$ and $l$, we have
+    \begin{equation*}
+        \frac{K_{ij}}{K_{lj}} = e^{(C_{lj} - C_{ij})/\eps}\le e^{\|C\|_{\infty}/\eps},
+    \end{equation*}
+    then every positive vector $v$ satisfies
+    \begin{equation*}
+        \frac{(Kv)_i}{(Kv)_l}\le e^{\|C\|_{\infty}/\eps}.
+    \end{equation*}
+    Since $f^{(k)} = \eps\log a - \eps\log(Kv^{(k-1)})$, the difference of the largest and the smallest entries of $f^{(k)}$ is at most $\eps\Gamma$. The same holds for $f_{\eps}$, because $f_{\eps} = \eps\log a - \eps\log(Kv_{\eps})$.
+
+    \noindent\emph{Step 2: the gap is bounded by the marginal error.} Let $\Delta_k = D^{\ast} - D(f^{(k)}, g^{(k)})\ge 0$. The gradient of the dual function at the iterate is $(a - r^{(k)}, 0)$. Since the dual function is concave,
+    \begin{equation*}
+        \Delta_k\le\langle a - r^{(k)}, f_{\eps} - f^{(k)}\rangle.
+    \end{equation*}
+    The entries of $a - r^{(k)}$ sum to zero, therefore we may subtract from $f_{\eps} - f^{(k)}$ the midpoint of its range. The entries of the result are bounded by half of the range, which is at most $\eps\Gamma$ by Step 1. We obtain
+    \begin{equation*}
+        \Delta_k\le\eps\Gamma\,\|a - r^{(k)}\|_1.
+    \end{equation*}
+
+    \noindent\emph{Step 3: each iteration increases the dual function.} The next row step gives $u^{(k+1)} = u^{(k)}\ast a/r^{(k)}$, which means
+    \begin{equation*}
+        f^{(k+1)} = f^{(k)} + \eps\log\frac{a}{r^{(k)}}.
+    \end{equation*}
+    Since the new plan has the row sums $a$, its entries still sum to one. Therefore
+    \begin{equation*}
+        D(f^{(k+1)}, g^{(k)}) - D(f^{(k)}, g^{(k)}) = \eps\sum_ia_i\log\frac{a_i}{r^{(k)}_i} = \eps\,\mathrm{KL}(a\,\|\,r^{(k)}).
+    \end{equation*}
+    The column step does not decrease the dual function. By Pinsker's inequality (Problem~\ref{Prb: 13-Pin}), we obtain
+    \begin{equation*}
+        \Delta_k - \Delta_{k+1}\ge\eps\,\mathrm{KL}(a\,\|\,r^{(k)})\ge\frac{\eps}{2}\|a - r^{(k)}\|_1^2.
+    \end{equation*}
+
+    \noindent\emph{Step 4: counting.} Let $s_k = \Delta_k/\eps$, and suppose that the test fails for $k = 1, \dots, k_1$. For these $k$, the marginal error is larger than $\delta'$, and by Step 2 it is at least $s_k/\Gamma$. Step 3 gives
+    \begin{equation*}
+        s_k - s_{k+1}\ge\frac{1}{2}\max\Big(\delta'^2, \frac{s_k^2}{\Gamma^2}\Big),\quad k = 1, \dots, k_1.
+    \end{equation*}
+    The second term gives $s_{k+1}\le s_k$ and
+    \begin{equation*}
+        \frac{1}{s_{k+1}} - \frac{1}{s_k} = \frac{s_k - s_{k+1}}{s_ks_{k+1}}\ge\frac{s_k}{2\Gamma^2s_{k+1}}\ge\frac{1}{2\Gamma^2},
+    \end{equation*}
+    and summing these inequalities, we obtain
+    \begin{equation*}
+        s_{k'}\le\frac{2\Gamma^2}{k' - 1},\quad 2\le k'\le k_1 + 1.
+    \end{equation*}
+    The first term and $s_{k_1+1}\ge 0$ give
+    \begin{equation*}
+        k_1 + 1 - k'\le\frac{2s_{k'}}{\delta'^2}\le\frac{4\Gamma^2}{(k' - 1)\delta'^2}.
+    \end{equation*}
+    We choose $k' = 1 + \lceil 2\Gamma/\delta'\rceil$. If $k'\le k_1$, this gives
+    \begin{equation*}
+        k_1\le\Big\lceil\frac{2\Gamma}{\delta'}\Big\rceil + \frac{2\Gamma}{\delta'} < 1 + \frac{4\Gamma}{\delta'}.
+    \end{equation*}
+    Otherwise $k_1 < k'$, and again $k_1 < 1 + 4\Gamma/\delta'$. Therefore the test succeeds at some $k\le 2 + 4\Gamma/\delta'$.
+
+    \noindent\emph{Step 5: the error.} Let $k$ be the last iteration and $r = r^{(k)}$, then $\|r - a\|_1\le\delta'$. By Theorem~\ref{Thm: 13-Sca}, the plan $P^{(k)}$ is the entropic solution for the marginals $r$ and $b$. Let $P^{\ast}$ be optimal for the original marginals, and let $Q\in\Pi(r, b)$ be its rounding. Since $P^{\ast}$ has the column sums $b$, Lemma~\ref{Lem: 13-Rou} gives
+    \begin{equation*}
+        \|Q - P^{\ast}\|_1\le\|a - r\|_1\le\delta',
+    \end{equation*}
+    and Theorem~\ref{Thm: 13-Bia} for the marginals $r$ and $b$ gives
+    \begin{equation*}
+        \langle C, P^{(k)}\rangle\le\langle C, Q\rangle + \eps\log\min(n, m)\le\mathrm{OT}(a, b) + \|C\|_{\infty}\delta' + \eps\log\min(n, m).
+    \end{equation*}
+    By the same lemma, the rounding of $P^{(k)}$ changes the plan by at most $\delta'$ in the norm $\|\cdot\|_1$. Therefore
+    \begin{equation*}
+        \langle C, \widehat{P} - P^{(k)}\rangle\le\|C\|_{\infty}\delta'.
+    \end{equation*}
+    This proves the error bound. The iteration count follows by inserting the two parameters into $2 + 4\Gamma/\delta'$.
+\end{proof}
+The argument of Steps 2--4 is due to~\cite{13dvurechensky2018computational}, and the authors of the rounding step proved the first bound of this kind, with $\delta^{-3}$ in place of $\delta^{-2}$.
+\begin{remark}[total cost]
+    The bias bound fixes $\eps$, and the rounding lemma fixes the tolerance $\delta'$. For $n = m$ and weights that are not extremely unbalanced, the total cost is
+    \begin{equation*}
+        \cO\Big(\frac{n^2\|C\|_{\infty}^2\log n}{\delta^2}\Big)\ \text{flops}.
+    \end{equation*}
+    The linear rate in the Hilbert metric would give the factor $e^{\|C\|_{\infty}/\eps} = n^{2\|C\|_{\infty}/\delta}$ instead, which is useless for a small accuracy $\delta$. An exact solver of the linear program needs about $n^3$ operations, and the bound for Sinkhorn's algorithm is smaller when the relative accuracy $\delta/\|C\|_{\infty}$ is larger than about $(\log n/n)^{1/2}$. Therefore entropic transport is the method for large problems and moderate accuracy.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{The Log-Domain Iteration}}{The Log-Domain Iteration}}
+\begin{corrblock}
+The choice $\eps\approx\delta/(2\log n)$ for a small accuracy makes the ratios $C_{ij}/\eps$ large. In the double precision format $\mathbb{F}_{64}$ of Remark~\ref{Rem: 1-IEEE-for}, the smallest normalized number is $x_{\min} = 2^{-1022}$, then
+\begin{equation*}
+    e^{-C_{ij}/\eps} < x_{\min}\quad\text{if}\quad\frac{C_{ij}}{\eps} > 1022\log 2\approx 708.
+\end{equation*}
+The subnormal numbers move this threshold only to about $744$, and they lose relative accuracy. For example, if the costs lie in $[0, 1]$ and $\eps = 10^{-3}$, then every entry of the kernel with a cost larger than $0.75$ is zero in floating point. If a whole row of the kernel underflows, then $(Kv)_i = 0$, and the row step divides by zero.
+
+We therefore iterate on the potentials $f = \eps\log u$ and $g = \eps\log v$. For a vector $z$ with the largest entry $z^{\ast}$, let
+\begin{equation*}
+    \mathrm{LSE}(z) = \log\sum_je^{z_j} = z^{\ast} + \log\sum_je^{z_j - z^{\ast}},
+\end{equation*}
+then the two steps of Sinkhorn's algorithm become
+\begin{equation}\label{EQ: 13-Log}
+    \begin{aligned}
+        f_i &\gets\eps\log a_i - \eps\,\mathrm{LSE}_j\Big(\frac{g_j - C_{ij}}{\eps}\Big),\quad i = 1, \dots, n,\\
+        g_j &\gets\eps\log b_j - \eps\,\mathrm{LSE}_i\Big(\frac{f_i - C_{ij}}{\eps}\Big),\quad j = 1, \dots, m.
+    \end{aligned}
+\end{equation}
+In exact arithmetic, this is the same iteration, because
+\begin{equation*}
+    e^{f_i/\eps} = \frac{a_i}{\sum_jK_{ij}e^{g_j/\eps}} = \frac{a_i}{(Kv)_i}.
+\end{equation*}
+In floating point, the shifted exponents $z_j - z^{\ast}$ are nonpositive, and one of them is zero. Therefore the sum lies between $1$ and $m$, and neither overflow nor division by zero occurs. The plan is evaluated entrywise as
+\begin{equation*}
+    P_{ij} = e^{(f_i + g_j - C_{ij})/\eps},
+\end{equation*}
+where an underflow only affects entries below $x_{\min}$, and the bound~\eqref{EQ: 13-Cer} uses the potentials directly. The price is one exponential per entry and iteration instead of one multiplication, which leaves the cost at $\cO(nm)$ flops, larger by a constant factor.
+\begin{remark}[annealing]
+    For a small parameter, we may solve a sequence of problems with
+    \begin{equation*}
+        \eps_0 > \eps_1 > \cdots > \eps_L = \eps,\qquad \eps_{l+1} = \eps_l/2,
+    \end{equation*}
+    where each problem starts from the potentials of the previous one. This is the same idea as $\eps$-scaling for the auction algorithm, and it is a heuristic that we do not analyze.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Transport from Samples}}{Transport from Samples}}
+\begin{corrblock}
+In applications, the measures $\mu$ and $\nu$ are often known only through independent samples. Let $X_1, \dots, X_n$ be drawn from $\mu$, and let $Y_1, \dots, Y_n$ be drawn from $\nu$. We compute with the empirical measures
+\begin{equation*}
+    \mu_n = \frac{1}{n}\sum_{i=1}^n\delta_{X_i},\qquad \nu_n = \frac{1}{n}\sum_{j=1}^n\delta_{Y_j}.
+\end{equation*}
+For the quadratic cost, the distance between the empirical measures is a discrete problem with
+\begin{equation*}
+    a = b = \frac{1}{n}\mathbf{1},\qquad C_{ij} = |X_i - Y_j|^2,
+\end{equation*}
+and by the triangle inequality for $W_2$, its sampling error is at most $W_2(\mu_n, \mu) + W_2(\nu_n, \nu)$. The entropic problem has a version for general measures.
+\begin{definition}[entropic transport of measures]
+    For a cost $c$ and $\eps > 0$, let
+    \begin{equation*}
+        \mathrm{OT}_{\eps}(\mu, \nu) = \min_{\pi\in\Pi(\mu, \nu)}\int c\,d\pi + \eps\,\mathrm{KL}(\pi\,\|\,\mu\otimes\nu),
+    \end{equation*}
+    where the relative entropy with respect to the product measure is
+    \begin{equation*}
+        \mathrm{KL}(\pi\,\|\,\mu\otimes\nu) = \int\log\frac{d\pi}{d(\mu\otimes\nu)}\,d\pi.
+    \end{equation*}
+\end{definition}
+\begin{example}[discrete measures]
+    For discrete measures with the weights $a$ and $b$, the first entropy bound in the proof of Theorem~\ref{Thm: 13-Bia} shows
+    \begin{equation*}
+        \mathrm{KL}(P\,\|\,ab^{\top}) = -H(P) + 1 - \sum_ia_i\log a_i - \sum_jb_j\log b_j,\quad P\in\Pi(a, b).
+    \end{equation*}
+    The two objectives differ by a constant on the couplings. Therefore the minimizer is the entropic solution, and Sinkhorn's algorithm computes $\mathrm{OT}_{\eps}(\mu_n, \nu_n)$.
+\end{example}
+
+\begin{theorem}\label{Thm: 13-Emp}
+    Let $\mu$ and $\nu$ be probability measures on $\bbR^d$. Let $\mu_n$ and $\nu_n$ be their empirical measures of $n$ independent samples each.
+    \begin{enumerate}
+        \item Let $\mu$ be supported in a ball of radius $R$. There is a constant $C_d$ that depends only on $d$ such that
+        \begin{equation}
+            \bbE\,W_2(\mu_n, \mu)^2\le C_dR^2\begin{cases}
+                n^{-1/2}, & d\le 3,\\
+                n^{-1/2}\log(1 + n), & d = 4,\\
+                n^{-2/d}, & d\ge 5.
+            \end{cases}
+        \end{equation}
+        \item Let $\mu$ be the uniform distribution on $[0, 1]^d$, and let $\omega_d$ be the volume of the unit ball. Every probability measure $\nu$ with at most $N$ atoms satisfies
+        \begin{equation}
+            W_2(\mu, \nu)\ge\frac{1}{\sqrt{2}}(2\omega_dN)^{-1/d}.
+        \end{equation}
+        \item Let both measures be supported in a bounded set $\cX$. Let the cost $c$ be infinitely differentiable with the Lipschitz constant $L$ on $\cX\times\cX$, and let
+        \begin{equation*}
+            \kappa = 2L\,\mathrm{diam}(\cX) + \sup_{\cX\times\cX}|c|.
+        \end{equation*}
+        Then
+        \begin{equation}
+            \bbE\left|\mathrm{OT}_{\eps}(\mu_n, \nu_n) - \mathrm{OT}_{\eps}(\mu, \nu)\right|\le C\,e^{\kappa/\eps}\left(1 + \eps^{-\lfloor d/2\rfloor}\right)n^{-1/2},
+        \end{equation}
+        where the constant $C$ depends only on the dimension, the diameter of $\cX$ and the bounds of the derivatives of $c$ of order at most $\lfloor d/2\rfloor$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    Part 1 is the case $p = 2$ of the moment bound of~\cite{13fournier2015rate}. After a translation, the ball is centered at the origin, then the moment of order $q$ is at most $R^q$, and for a large order the additional term in that bound is of lower order. Part 3 was proved by~\cite{13genevay2019sample}.
+
+    For part 2, let $r > 0$. Let $U$ be the union of the balls of radius $r$ about the atoms of $\nu$. The volume of $U$ is at most $N\omega_dr^d$. Let $(X, Y)$ be a coupling of the two measures. If $X$ lies outside $U$, then $|X - Y|\ge r$. Therefore
+    \begin{equation*}
+        \bbE|X - Y|^2\ge r^2\,\bbP(X\notin U)\ge r^2\left(1 - N\omega_dr^d\right).
+    \end{equation*}
+    We choose $r$ with $N\omega_dr^d = 1/2$, which means $r = (2\omega_dN)^{-1/d}$. This gives
+    \begin{equation*}
+        W_2(\mu, \nu)^2\ge\frac{r^2}{2}.
+    \end{equation*}
+\end{proof}
+By Jensen's inequality, part 1 gives
+\begin{equation*}
+    \bbE\,W_2(\mu_n, \mu)\le C_d^{1/2}Rn^{-1/d},\quad d\ge 5.
+\end{equation*}
+Part 2 applies to the empirical measure, which has at most $n$ atoms. Therefore the rate $n^{-1/d}$ cannot be improved, by sampling or by any other choice of $n$ points.
+\begin{remark}[curse of dimensionality]
+    To halve the error in dimension $d$, we need $2^d$ times as many points. This is the curse of dimensionality for transport, and the same rate limits every discretization of a measure by $N$ atoms.
+\end{remark}
+Part 3 is different. For a fixed parameter, the entropic value is estimated at the rate $n^{-1/2}$ in every dimension, but the constant grows like $e^{\kappa/\eps}\eps^{-\lfloor d/2\rfloor}$ as the parameter tends to zero. Therefore $\eps$ is a statistical parameter as well as a computational one. A moderate parameter is good for both, because it needs few samples and gives fast linear convergence of Sinkhorn's algorithm, and the price is the bias bounded in Theorem~\ref{Thm: 13-Bia}.
+\end{corrblock}
+\section{\texorpdfstring{\corr{Semi-Discrete Transport}}{Semi-Discrete Transport}}
+\label{Sec: 13-Sem}
+\begin{corrblock}
+In many applications, one measure has a density and the other one is discrete. The density may be the uniform distribution on a domain or the intensity of an image, and the discrete measure may be a set of samples, the centers of a quantization, or a second image with few pixels. If we replace the density by $M$ points, we obtain a linear program with $MN$ unknowns. In this section, we keep the density exact, and then the unknowns are only $N$ numbers, one for each point of the discrete measure.
+
+We use the quadratic cost. Let $\pi$ be a coupling of a density $\rho$ and a discrete measure $\mu$, then we expand the square and obtain
+\begin{equation*}
+    \int|x - y|^2\,d\pi(x, y) = \int|x|^2\,d\rho(x) + \int|y|^2\,d\mu(y) - 2\int x\cdot y\,d\pi(x, y).
+\end{equation*}
+The first two terms depend only on the marginals, so a coupling minimizes the quadratic cost if and only if it maximizes the correlation
+\begin{equation*}
+    \int x\cdot y\,d\pi(x, y).
+\end{equation*}
+We identify a density $\rho$ with the measure $\rho\,dx$ and write $\rho(A)$ for the mass of a set $A$. The structure of the optimal coupling is described by the following theorem, which was proved by~\cite{13brenier1991polar}.
+\begin{theorem}[Brenier]\label{Thm: 13-Bre}
+    Let $\rho$ be a probability density and let $\mu$ be a probability measure on $\bbR^d$, both with compact support. Then there is a convex function $u:\bbR^d\to\bbR$ such that
+    \begin{equation*}
+        (\nabla u)_{\#}\rho = \mu.
+    \end{equation*}
+    The map $\nabla u$ is unique up to sets of zero mass, the coupling $(\mathrm{Id}, \nabla u)_{\#}\rho$ is the unique optimal coupling, and
+    \begin{equation}
+        W_2(\rho, \mu)^2 = \int|x - \nabla u(x)|^2\rho(x)\,dx.
+    \end{equation}
+\end{theorem}
+We call $\nabla u$ the \emph{Brenier map}. In the semi-discrete case, we prove this theorem below with elementary tools and by a construction that leads directly to an algorithm.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Laguerre Cells}}{Laguerre Cells}}
+\begin{corrblock}
+Let $K\subset\bbR^d$ be a compact convex set with nonempty interior, and let $\rho$ be a bounded probability density on $K$. Let $y_1, \dots, y_N\in\bbR^d$ be distinct points, and let
+\begin{equation*}
+    \mu = \sum_{i=1}^N\mu_i\delta_{y_i},\qquad\mu_i > 0,\qquad\sum_{i=1}^N\mu_i = 1.
+\end{equation*}
+For a vector $\psi\in\bbR^N$, we define the convex and piecewise affine function
+\begin{equation}
+    u_\psi(x) = \max_{1\le i\le N}\left(x\cdot y_i + \psi_i\right).
+\end{equation}
+\begin{definition}[Laguerre cell]
+    The Laguerre cells of $\psi$ are the sets
+    \begin{equation*}
+        L_i(\psi) = \left\{x\in K : x\cdot y_i + \psi_i\ge x\cdot y_j + \psi_j\ \text{ for } j = 1, \dots, N\right\},\quad i = 1, \dots, N.
+    \end{equation*}
+\end{definition}
+On the cell $L_i(\psi)$, the maximum in $u_\psi$ is attained by the index $i$. Each cell is the intersection of $K$ with $N - 1$ half-spaces, so it is convex. Two different cells $L_i(\psi)$ and $L_j(\psi)$ intersect in a subset of the hyperplane
+\begin{equation*}
+    H_{ij} = \left\{x\in\bbR^d : x\cdot(y_i - y_j) + \psi_i - \psi_j = 0\right\},
+\end{equation*}
+which has zero volume, so the cells cover $K$ and overlap only on a set of zero mass. Since $|x - y|^2 = |x|^2 - 2x\cdot y + |y|^2$, a point $x$ lies in $L_i(\psi)$ if and only if
+\begin{equation*}
+    |x - y_i|^2 - |y_i|^2 - 2\psi_i\le|x - y_j|^2 - |y_j|^2 - 2\psi_j,\quad j = 1, \dots, N.
+\end{equation*}
+\begin{example}[Voronoi cells]
+    For $\psi_i = -|y_i|^2/2$, these inequalities read $|x - y_i|\le|x - y_j|$, and the Laguerre cells are the Voronoi cells of the points $y_i$. A general vector $\psi$ shifts the boundaries between the cells.
+\end{example}
+We define the map $T_\psi$ by $T_\psi(x) = y_i$ in the interior of $L_i(\psi)$, and on the boundaries of the cells, which have zero mass, we may choose any of the neighboring points. In the interior of $L_i(\psi)$, the function $u_\psi$ is affine with the gradient $y_i$. Therefore $T_\psi = \nabla u_\psi$ almost everywhere, and it pushes $\rho$ to the discrete measure
+\begin{equation*}
+    \tilde{\mu}(\psi) = (T_\psi)_{\#}\rho = \sum_{i=1}^N\rho\left(L_i(\psi)\right)\delta_{y_i}.
+\end{equation*}
+\begin{definition}[semi-discrete problem]
+    Let $G(\psi)$ be the vector of the cell masses,
+    \begin{equation*}
+        G(\psi) = \left(\rho(L_1(\psi)), \dots, \rho(L_N(\psi))\right).
+    \end{equation*}
+    The semi-discrete problem is to find $\psi\in\bbR^N$ with $G(\psi) = \mu$.
+\end{definition}
+These are $N$ nonlinear equations for $N$ unknowns. Adding the same constant to all $\psi_i$ does not change the cells, and the masses always sum to one, which means that only $N - 1$ equations and $N - 1$ unknowns are independent. We solve these equations by minimizing the function
+\begin{equation}\label{EQ: 13-Phi}
+    \Phi(\psi) = \int_Ku_\psi(x)\rho(x)\,dx - \sum_{i=1}^N\mu_i\psi_i.
+\end{equation}
+\begin{theorem}\label{Thm: 13-Sem-Dua}
+    If $\rho$ is a bounded probability density on $K$, then the following statements hold.
+    \begin{enumerate}
+        \item For every $\psi\in\bbR^N$, the map $T_\psi$ is the optimal map to its own target $\tilde{\mu}(\psi)$. The coupling $(\mathrm{Id}, T_\psi)_{\#}\rho$ is the unique optimal coupling.
+        \item The function $\Phi$ is convex and continuously differentiable, and
+        \begin{equation}\label{EQ: 13-Grad}
+            \frac{\partial\Phi}{\partial\psi_i}(\psi) = \rho\left(L_i(\psi)\right) - \mu_i,\quad i = 1, \dots, N.
+        \end{equation}
+        \item The function $\Phi$ has a minimizer. A vector $\psi$ is a minimizer if and only if $G(\psi) = \mu$. In this case, $T_\psi$ is the optimal map from $\rho$ to $\mu$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    1. Let $\tilde{\mu}_i = \rho(L_i(\psi))$. By the definition of $u_\psi$, we have the Fenchel--Young inequality
+    \begin{equation*}
+        x\cdot y_i\le u_\psi(x) - \psi_i,\quad x\in K,\quad i = 1, \dots, N,
+    \end{equation*}
+    with equality if and only if $x\in L_i(\psi)$. Let $\pi$ be a coupling of $\rho$ and $\tilde{\mu}(\psi)$, then we integrate the inequality against $\pi$ and obtain
+    \begin{equation*}
+        \int x\cdot y\,d\pi(x, y)\le\int_Ku_\psi\rho\,dx - \sum_{i=1}^N\tilde{\mu}_i\psi_i.
+    \end{equation*}
+    Since $T_\psi(x) = y_i$ on $L_i(\psi)$, the coupling $(\mathrm{Id}, T_\psi)_{\#}\rho$ attains equality, so it maximizes the correlation and is optimal. Every other optimal coupling also attains equality, which means that it is concentrated on the pairs $(x, y_i)$ with $x\in L_i(\psi)$. Up to the boundaries of the cells, these pairs form the graph of $T_\psi$, so the coupling equals $(\mathrm{Id}, T_\psi)_{\#}\rho$.
+
+    2. For a fixed $x$, the function $\psi\mapsto u_\psi(x)$ is a maximum of affine functions, so it is convex, and so is $\Phi$. Let $\varphi, \psi\in\bbR^N$, and let $g(\psi) = G(\psi) - \mu$. For $x\in L_i(\psi)$, we have
+    \begin{equation*}
+        u_\varphi(x)\ge x\cdot y_i + \varphi_i = u_\psi(x) + \varphi_i - \psi_i.
+    \end{equation*}
+    We integrate over each cell against $\rho$, sum over $i$, and obtain
+    \begin{equation*}
+        \Phi(\varphi)\ge\Phi(\psi) + g(\psi)\cdot(\varphi - \psi).
+    \end{equation*}
+    We exchange $\varphi$ and $\psi$ and combine the two inequalities,
+    \begin{equation*}
+        0\le\Phi(\varphi) - \Phi(\psi) - g(\psi)\cdot(\varphi - \psi)\le\left(g(\varphi) - g(\psi)\right)\cdot(\varphi - \psi).
+    \end{equation*}
+    It remains to show that $g$ is continuous. Let $\delta = \|\varphi - \psi\|_\infty$, and let
+    \begin{equation*}
+        \ell_{ij}(x) = x\cdot(y_i - y_j) + \psi_i - \psi_j.
+    \end{equation*}
+    If $x$ lies in only one of the cells $L_i(\psi)$ and $L_i(\varphi)$, then the comparison with some index $j$ changes its sign. This comparison changes by at most $2\delta$, which means $|\ell_{ij}(x)|\le 2\delta$. The slab of these points has the width $4\delta/|y_i - y_j|$, and its intersection with $K$ has volume at most $4\delta\,\mathrm{diam}(K)^{d-1}/|y_i - y_j|$. Therefore
+    \begin{equation*}
+        \left|\rho(L_i(\varphi)) - \rho(L_i(\psi))\right|\le 4\|\rho\|_\infty\mathrm{diam}(K)^{d-1}\sum_{j\neq i}\frac{\|\varphi - \psi\|_\infty}{|y_i - y_j|},
+    \end{equation*}
+    and $g$ is even Lipschitz continuous. The right-hand side of the combined inequality is then $\cO(\|\varphi - \psi\|^2)$, and $\Phi$ is differentiable with the gradient $g$.
+
+    3. Since $u_{\psi + t\mathbf{1}} = u_\psi + t$ and $\sum_i\mu_i = 1$, we have $\Phi(\psi + t\mathbf{1}) = \Phi(\psi)$. Therefore we may restrict $\Phi$ to the hyperplane $\sum_i\psi_i = 0$. Let $|x|\le R$ on $K$ and $|y_i|\le S$. For an index $k$ with $\psi_k = \max_i\psi_i$, we have $u_\psi(x)\ge x\cdot y_k + \psi_k\ge\psi_k - RS$, and
+    \begin{equation*}
+        \Phi(\psi)\ge\sum_{j=1}^N\mu_j\left(\psi_k - \psi_j\right) - RS\ge\min_j\mu_j\left(\max_i\psi_i - \min_j\psi_j\right) - RS.
+    \end{equation*}
+    On the hyperplane, the maximum is nonnegative and the minimum is nonpositive, which gives $\max_i\psi_i - \min_j\psi_j\ge\|\psi\|_\infty$. Since all $\mu_j$ are positive, $\Phi$ tends to infinity on the hyperplane as $\|\psi\|_\infty\to\infty$. Therefore the continuous function $\Phi$ has a minimizer. A convex differentiable function is minimal at $\psi$ if and only if its gradient vanishes, which means $G(\psi) = \mu$. In this case $\tilde{\mu}(\psi) = \mu$, and the first statement shows that $T_\psi$ is optimal.
+\end{proof}
+The first statement means that every vector $\psi$, for example an iterate of a solver, gives the exact optimal map to a wrong target $\tilde{\mu}(\psi)$. Therefore the error of a solver is a perturbation of the target. The theorem also proves Brenier's theorem in the semi-discrete case. The optimal map is the gradient of the convex function $u_\psi$, and the optimal coupling is unique.
+\begin{remark}[dual problem]
+    The function $\Phi$ is the dual problem of Theorem~\ref{Thm: 13-Dua} in disguise. By the expansion of the square, the cost $-x\cdot y$ has the same optimal couplings as the quadratic cost, and for this cost the dual constraint reads
+    \begin{equation*}
+        f(x) + g_i\le-x\cdot y_i,\quad x\in K,\quad i = 1, \dots, N.
+    \end{equation*}
+    For a fixed $g = \psi$, the best choice is $f = -u_\psi$, which turns the dual objective into $-\Phi(\psi)$. In this way, the dual problem becomes an unconstrained convex problem with $N$ unknowns.
+\end{remark}
+The gradient of $\Phi$ is Lipschitz continuous, and we could minimize $\Phi$ by gradient descent. However, the Lipschitz constant grows when two points $y_i$ come close, and an accurate map needs a very small residual $G(\psi) - \mu$. We use Newton's method instead, since the Hessian of $\Phi$ has a simple explicit structure.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Damped Newton Method}}{Damped Newton Method}}
+\begin{corrblock}
+By~\eqref{EQ: 13-Grad}, the Hessian of $\Phi$ is the Jacobian of the cell masses, and we first compute it in one dimension, where everything is explicit.
+\begin{example}[one dimension]
+    Let $d = 1$, $K = [0, 1]$ and $y_1 < y_2 < \dots < y_N$. The affine functions $xy_i + \psi_i$ then have increasing slopes. If every cell has positive length, the cells are consecutive intervals,
+    \begin{equation*}
+        L_i(\psi) = [t_{i-1}, t_i],\qquad t_0 = 0,\quad t_N = 1,
+    \end{equation*}
+    where $t_i$ is the point where the affine functions with the indices $i$ and $i + 1$ are equal,
+    \begin{equation*}
+        t_i = \frac{\psi_i - \psi_{i+1}}{y_{i+1} - y_i},\quad i = 1, \dots, N - 1.
+    \end{equation*}
+    Let $F(t) = \int_0^t\rho(x)\,dx$, then $\rho(L_i(\psi)) = F(t_i) - F(t_{i-1})$. If $\rho$ is continuous at the points $t_i$, the chain rule gives
+    \begin{equation*}
+        \frac{\partial\rho(L_i(\psi))}{\partial\psi_{i+1}} = \frac{\partial\rho(L_{i+1}(\psi))}{\partial\psi_i} = -\frac{\rho(t_i)}{y_{i+1} - y_i},
+    \end{equation*}
+    and the derivatives for $|i - j|\ge 2$ vanish. The masses always sum to one, so every column of the Jacobian sums to zero. With
+    \begin{equation*}
+        h_i = \frac{\rho(t_i)}{y_{i+1} - y_i},\quad i = 1, \dots, N - 1,
+    \end{equation*}
+    the Hessian of $\Phi$ is the tridiagonal matrix
+    \begin{equation*}
+        \nabla^2\Phi(\psi) = \begin{pmatrix}
+            h_1 & -h_1 & & & \\
+            -h_1 & h_1 + h_2 & -h_2 & & \\
+            & \ddots & \ddots & \ddots & \\
+            & & -h_{N-2} & h_{N-2} + h_{N-1} & -h_{N-1}\\
+            & & & -h_{N-1} & h_{N-1}
+        \end{pmatrix}.
+    \end{equation*}
+    For the uniform density and equally spaced points, all $h_i$ are equal, and the matrix is a multiple of the second difference matrix, except for the first and the last row. In one dimension, the semi-discrete problem can even be solved explicitly with the quantiles of $\rho$, see Problem~\ref{Prb: 13-Sem-One}.
+\end{example}
+In the example, $h_i$ is the mass of the common face $\{t_i\}$ of two neighboring cells, divided by the distance of the two points, and this is the general rule.
+\begin{theorem}\label{Thm: 13-Hes}
+    Let $\rho$ be H\"older continuous on $K$ with an exponent $\alpha\in(0, 1]$. If every cell of $\psi$ has positive mass, then $\Phi$ is twice continuously differentiable near $\psi$, and its Hessian is
+    \begin{equation}
+        \frac{\partial^2\Phi}{\partial\psi_i\partial\psi_j}(\psi) = -h_{ij},\quad i\neq j,\qquad\frac{\partial^2\Phi}{\partial\psi_i^2}(\psi) = \sum_{j\neq i}h_{ij},
+    \end{equation}
+    where $\sigma$ is the $(d-1)$-dimensional surface measure and
+    \begin{equation*}
+        h_{ij} = \frac{1}{|y_i - y_j|}\int_{L_i(\psi)\cap L_j(\psi)}\rho\,d\sigma.
+    \end{equation*}
+\end{theorem}
+This theorem was proved by~\cite{13kitagawa2019convergence} for a class of costs that contains the quadratic cost, and we only derive the formula formally. Let $j\neq i$ and $t > 0$. If we increase $\psi_j$ by $t$, the cell $L_i(\psi)$ loses the points with
+\begin{equation*}
+    0\le x\cdot(y_i - y_j) + \psi_i - \psi_j < t.
+\end{equation*}
+This is a thin layer along the common face $L_i(\psi)\cap L_j(\psi)$, and its thickness is $t/|y_i - y_j|$. Therefore
+\begin{equation*}
+    \rho\left(L_i(\psi + te_j)\right) = \rho\left(L_i(\psi)\right) - th_{ij} + o(t),
+\end{equation*}
+where $e_j$ is the $j$-th unit vector of $\bbR^N$. Since the masses always sum to one, the columns of the Jacobian sum to zero, which gives the diagonal entries.
+
+The Hessian $H = \nabla^2\Phi(\psi)$ is the Laplacian of a weighted graph. Its vertices are the indices $1, \dots, N$, and two vertices $i, j$ are joined by an edge of weight $h_{ij}$ when this number is positive. For every $v\in\bbR^N$, we have
+\begin{equation*}
+    v^{\top}Hv = \sum_{i<j}h_{ij}(v_i - v_j)^2\ge 0,
+\end{equation*}
+therefore $H$ is positive semidefinite and $H\mathbf{1} = 0$. If the graph is connected, the quadratic form vanishes only for constant vectors, and the kernel of $H$ is spanned by $\mathbf{1}$. The graph is connected if $\rho$ is positive on $K$ and every cell has positive mass. Indeed, a generic segment between interior points of two cells crosses the cell boundaries only through faces of positive area, which means that it visits a chain of neighboring cells. In the plane, the graph is planar, and $H$ has at most $7N$ nonzero entries (why?).
+
+We fix the last component of $\psi$, which removes the last row and the last column of $H$. The remaining matrix $H'$ is a symmetric Z-matrix. If the graph is connected, then for every $v'\in\bbR^{N-1}$,
+\begin{equation*}
+    (v')^{\top}H'v' = \begin{pmatrix}v'\\0\end{pmatrix}^{\top}H\begin{pmatrix}v'\\0\end{pmatrix},
+\end{equation*}
+which vanishes only if $(v', 0)$ is constant, that is, if $v' = 0$. Therefore $H'$ is positive definite.
+\begin{remark}[discrete maximum principle]
+    The text after Theorem~\ref{Thm: 8-M-Mat-Inv} notes that the converse of its last statement holds. The symmetric positive definite Z-matrix $H'$ has positive eigenvalues, so it is an M-matrix, and $(H')^{-1}\ge 0$. This is a discrete maximum principle. If none of the first $N - 1$ cells needs less mass, then the Newton step lowers none of $\psi_1, \dots, \psi_{N-1}$.
+\end{remark}
+The Newton equation $Hd = \mu - G(\psi)$ has a right-hand side with zero sum, and we solve it by the conjugate gradient method, starting from zero. Since $H$ is symmetric and $H\mathbf{1} = 0$, all Krylov vectors stay in the subspace of vectors with zero sum, and if the graph is connected, the matrix is positive definite on this subspace. Therefore CG behaves as for a symmetric positive definite matrix, and Theorem~\ref{Thm: 8-CG-Con} applies with the ratio of the largest to the smallest positive eigenvalue of $H$.
+
+Newton's method needs a damping to stay in the region where all cells have positive mass. Algorithm~\ref{ALG: 13-New} halves the step until the smallest cell mass stays above a threshold and the residual decreases enough. In the plane, the cells are computed in $\cO(N\log N)$ operations by standard algorithms of computational geometry.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Damped Newton method for semi-discrete transport}
+    \label{ALG: 13-New}
+    \KwData{density $\rho$ on $K$, points $y_i$, masses $\mu_i > 0$, initial $\psi^0$ whose cells all have positive mass, tolerance $\eta$}
+    \KwResult{$\psi$ with $\|G(\psi) - \mu\|_1\le\eta$}
+    $\eps_0\gets\frac{1}{2}\min\left(\min_iG_i(\psi^0), \min_i\mu_i\right)$
+
+    \For{$k = 0, 1, \dots$ until $\|G(\psi^k) - \mu\|_1\le\eta$}{
+        compute the cells $L_i(\psi^k)$, the masses $G(\psi^k)$ and the Hessian $H_k$ of Theorem~\ref{Thm: 13-Hes}
+
+        solve $H_kd^k = \mu - G(\psi^k)$ with $\sum_id^k_i = 0$ by CG
+
+        $\tau\gets 1$
+
+        \While{$\min_iG_i(\psi^k + \tau d^k) < \eps_0$ or $\|G(\psi^k + \tau d^k) - \mu\|_2 > (1 - \tau/2)\|G(\psi^k) - \mu\|_2$}{
+            $\tau\gets\tau/2$
+        }
+        $\psi^{k+1}\gets\psi^k + \tau d^k$
+    }
+\end{algorithm}
+
+For a positive density and points $y_i\in K$, the Voronoi vector $\psi^0_i = -|y_i|^2/2$ is an admissible start, since each Voronoi cell contains a neighborhood of its point in $K$. The convergence of the algorithm was proved in the same paper of Kitagawa, M\'erigot and Thibert.
+\begin{theorem}\label{Thm: 13-New}
+    Let $\rho$ be H\"older continuous on $K$ with an exponent $\alpha\in(0, 1]$. Let $\rho$ satisfy the weighted Poincar\'e--Wirtinger inequality
+    \begin{equation*}
+        \int_K|f - \bar{f}|\rho\,dx\le C_{\mathrm{PW}}\int_K|\nabla f|\rho\,dx,\qquad\bar{f} = \int_Kf\rho\,dx,
+    \end{equation*}
+    for all $f\in C^1(K)$. Then the while loop of Algorithm~\ref{ALG: 13-New} terminates in every step, and there is $\tau_\ast\in(0, 1]$ with
+    \begin{equation*}
+        \|G(\psi^{k+1}) - \mu\|_2\le\left(1 - \frac{\tau_\ast}{2}\right)\|G(\psi^k) - \mu\|_2,\quad k\ge 0.
+    \end{equation*}
+    Moreover, there are constants $C$ and $k_0$ such that
+    \begin{equation*}
+        \|G(\psi^{k+1}) - \mu\|_2\le C\|G(\psi^k) - \mu\|_2^{1+\alpha},\quad k\ge k_0.
+    \end{equation*}
+\end{theorem}
+\begin{remark}
+    The Poincar\'e--Wirtinger inequality holds, for example, if $\rho$ is bounded below by a positive constant, since $K$ is convex. For the uniform density, we have $\alpha = 1$. From every admissible start, the residual then decreases first linearly and eventually quadratically, as for the Newton--Raphson method. The constants depend on $\eps_0$, on the points and on the density. The lower bound $\tau_\ast$ for the damping depends on the same constants.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Stability of Brenier Maps}}{Stability of Brenier Maps}}
+\begin{corrblock}
+The solver stops at a vector $\psi$ with a small residual. By Theorem~\ref{Thm: 13-Sem-Dua}, the map $T_\psi$ is the exact optimal map to the perturbed target $\tilde{\mu}(\psi)$. How far is it from the optimal map to $\mu$? To answer this question, we need a stability estimate of the Brenier map with respect to the target.
+
+Let $Y\subset\bbR^d$ be a nonempty compact set, and let $\mathrm{Prob}(Y)$ be the set of Borel probability measures supported in $Y$. For a target $\mu\in\mathrm{Prob}(Y)$, we denote its Brenier map by $T_\mu$ and compare two maps in the norm
+\begin{equation*}
+    \|T\|_{L^2(\rho)} = \left(\int_K|T(x)|^2\rho(x)\,dx\right)^{1/2}.
+\end{equation*}
+\begin{theorem}\label{Thm: 13-Sta}
+    Let $K\subset\bbR^d$, $d\ge 2$, be a compact convex set with nonempty interior. Let $\rho = \mathbf{1}_K/|K|$ be the uniform probability density on $K$, and let $Y\subset\bbR^d$ be a nonempty compact set. Then there is a constant $C(K, Y) < \infty$ such that
+    \begin{equation}
+        \|T_\mu - T_\nu\|_{L^2(\rho)}\le C(K, Y)\,W_2(\mu, \nu)^{1/3},\qquad\mu, \nu\in\mathrm{Prob}(Y).
+    \end{equation}
+    The exponent $1/3$ cannot be replaced by any larger exponent, even for $K = Y = [-1, 1]^d$ and targets with exactly three atoms.
+\end{theorem}
+This theorem was proved by~\cite{13openai2026brenier} in a recent manuscript. The targets may be atomic, singular, or have densities. The constant does not depend on the number of atoms, their masses or their distances.
+\begin{remark}[explicit constant]
+    The manuscript also gives an explicit constant. Let $B_r$ be the ball of radius $r$ around the origin, and choose radii $R, L\ge 1$ with
+    \begin{equation*}
+        K\subset B_R,\qquad Y\subset B_L.
+    \end{equation*}
+    Let $P_K$ be the sum of the $(d-1)$-dimensional volumes of the projections of $K$ onto the coordinate hyperplanes, then we may take
+    \begin{equation*}
+        C(K, Y) = \left(12dR^2\left(1 + \sqrt{162}\right)^2 + \frac{28L^2P_K}{|K|}\right)^{1/2}.
+    \end{equation*}
+\end{remark}
+\begin{remark}[densities bounded above and below]
+    For densities bounded above and below on a compact convex set and for targets in a compact set, an earlier result of~\cite{13delalande2023quantitative} is a stability bound of the order $W_1(\mu, \nu)^{1/6}$. Together with the inequality $W_1\le W_2$, it gives the results below for such densities, with the exponent $1/6$ in place of $1/3$.
+\end{remark}
+\begin{example}[sharpness of the exponent]
+    Let $K = Y = [-1, 1]^d$, $0 < a < 1/2$ and $b = a/2$, and compare the potentials
+    \begin{equation*}
+        u(x) = \max\{-x_1, x_1, a\},\qquad\tilde{u}(x) = \max\{-x_1, x_1, a + bx_2\}.
+    \end{equation*}
+    Both are maxima of three affine functions, so they have the form $u_\psi$. The middle cell of $u$ is the slab $|x_1| < a$. The middle cell of $\tilde{u}$ is tilted and has the same mass, but its boundary moves by $b|x_2|$ in the direction of $x_1$. The two targets differ only by moving the small mass $a$ by the small distance $b$, while the maps differ by a vector of length at least one on a set of mass $b/2$, and we obtain
+    \begin{equation*}
+        W_2(\mu, \nu) = \frac{a^{3/2}}{2},\qquad\|\nabla u - \nabla\tilde{u}\|_{L^2(\rho)} = 2^{-2/3}\left(1 + a^2\right)^{1/2}W_2(\mu, \nu)^{1/3}.
+    \end{equation*}
+    As $a\to 0$, the distance $W_2(\mu, \nu)$ tends to zero, and the ratio of the two sides of the stability estimate with any exponent larger than $1/3$ tends to infinity. The details are Problem~\ref{Prb: 13-Thr}. This disproves the exponent $1/2$ of the conjecture stated by~\cite{13letrouit2026unstable}.
+\end{example}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Error Bounds for Computed Maps}}{Error Bounds for Computed Maps}}
+\begin{corrblock}
+In this subsection, the density $\rho$ is uniform on a compact convex set $K\subset\bbR^d$ with nonempty interior, where $d\ge 2$. Let $Y$ be a compact set with the diameter $D$, and let $C = C(K, Y)$ be the constant of the stability estimate. We first compare the computed target with the true one in the total variation distance of Chapter~\ref{Ch: 12-Sam-Alg}.
+\begin{lemma}\label{Lem: 13-TV}
+    Let $\mu = \sum_i\mu_i\delta_{y_i}$ and $\nu = \sum_i\nu_i\delta_{y_i}$ be probability measures on the points $y_1, \dots, y_N\in Y$. Then
+    \begin{equation*}
+        W_2(\mu, \nu)^2\le D^2\|\mu - \nu\|_{\mathrm{TV}} = \frac{D^2}{2}\sum_{i=1}^N|\mu_i - \nu_i|.
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    Let $m_i = \min(\mu_i, \nu_i)$ and $\delta = \|\mu - \nu\|_{\mathrm{TV}}$, then
+    \begin{equation*}
+        \sum_{i=1}^N(\mu_i - m_i) = \sum_{i=1}^N(\nu_i - m_i) = \delta.
+    \end{equation*}
+    For $\delta = 0$, there is nothing to prove. Otherwise, we keep the common mass in place and distribute the rest with the matrix
+    \begin{equation*}
+        P = \diag(m) + \frac{1}{\delta}(\mu - m)(\nu - m)^{\top}.
+    \end{equation*}
+    It is easy to check that this matrix is nonnegative and has the row sums $\mu_i$ and the column sums $\nu_j$. Its diagonal part costs nothing, and every other pair is at most at the distance $D$, therefore
+    \begin{equation*}
+        W_2(\mu, \nu)^2\le\sum_{i, j}P_{ij}|y_i - y_j|^2\le\frac{D^2}{\delta}\sum_{i, j}(\mu_i - m_i)(\nu_j - m_j) = D^2\delta.
+    \end{equation*}
+\end{proof}
+For two points at the distance $D$, the bound is an equality (why?).
+\begin{corollary}[a posteriori bound]\label{Cor: 13-Pos}
+    Let $y_1, \dots, y_N\in Y$, and let $\psi\in\bbR^N$ be arbitrary. Then
+    \begin{equation}\label{EQ: 13-Pos}
+        \|T_\psi - T_\mu\|_{L^2(\rho)}\le C\,D^{1/3}\left(\frac{1}{2}\|G(\psi) - \mu\|_1\right)^{1/6}.
+    \end{equation}
+\end{corollary}
+\begin{proof}
+    By Theorem~\ref{Thm: 13-Sem-Dua}, the map $T_\psi$ is the Brenier map to $\tilde{\mu}(\psi)\in\mathrm{Prob}(Y)$, and Theorem~\ref{Thm: 13-Sta} and Lemma~\ref{Lem: 13-TV} give
+    \begin{equation*}
+        \|T_\psi - T_\mu\|_{L^2(\rho)}\le C\,W_2\left(\tilde{\mu}(\psi), \mu\right)^{1/3}\le C\left(D^2\|\tilde{\mu}(\psi) - \mu\|_{\mathrm{TV}}\right)^{1/6}.
+    \end{equation*}
+    The total variation distance is half the $\ell_1$ norm of $G(\psi) - \mu$.
+\end{proof}
+\begin{remark}[stopping rule]
+    The right-hand side of~\eqref{EQ: 13-Pos} uses only the cell masses, which the solver computes anyway, and the explicit constant. If we need $\|T_\psi - T_\mu\|_{L^2(\rho)}\le\delta$, we stop Algorithm~\ref{ALG: 13-New} as soon as
+    \begin{equation*}
+        \|G(\psi) - \mu\|_1\le\frac{2}{D^2}\left(\frac{\delta}{C}\right)^6.
+    \end{equation*}
+    Each additional digit of accuracy of the map then requires six more digits of the residual. A method whose residual decreases like $1/k$ needs a number of steps of the order $\delta^{-6}$.
+\end{remark}
+For the damped Newton method with the uniform density, the convergence is eventually quadratic by Theorem~\ref{Thm: 13-New}. If the residuals satisfy $r_{k+1}\le cr_k^2$, then
+\begin{equation*}
+    r_{k+3}\le c^7r_k^8,
+\end{equation*}
+therefore the sixth power in the stopping rule costs only a bounded number of additional Newton steps.
+\begin{remark}
+    The masses are computed in floating point arithmetic, with rounding errors proportional to the rounding unit $\mathrm{u}$ of Theorem~\ref{Thm: 1-Mac-pre}. Then the residual is known only up to a multiple of $\mathrm{u}$, and~\eqref{EQ: 13-Pos} gives no better accuracy than a multiple of $\mathrm{u}^{1/6}$. Moreover, the bound is a worst case over all targets in $\mathrm{Prob}(Y)$, and the explicit constant is large. Its value is that it holds for every target and turns the residual into an error bound for the map with an explicit rate.
+\end{remark}
+In a quantization, a general target $\nu$ is replaced by a discrete measure, and the semi-discrete problem is solved for this discrete measure.
+\begin{corollary}[quantization]\label{Cor: 13-Qua}
+    Let $\nu\in\mathrm{Prob}(Y)$ and $h > 0$. We partition $\bbR^d$ into the half-open cubes of a grid with side $h$. Let $Q_1, \dots, Q_N$ be the cubes with $\nu(Q_i) > 0$. We choose points $y_i\in Q_i\cap Y$ and let
+    \begin{equation*}
+        \mu_N = \sum_{i=1}^N\nu(Q_i)\delta_{y_i}.
+    \end{equation*}
+    Then
+    \begin{equation*}
+        W_2(\nu, \mu_N)\le\sqrt{d}\,h,\qquad\|T_{\mu_N} - T_\nu\|_{L^2(\rho)}\le C\,d^{1/6}h^{1/3}.
+    \end{equation*}
+    If $Y\subset[0, 1]^d$ and $h = 1/n$ with an integer $n$, then
+    \begin{equation*}
+        \|T_{\mu_N} - T_\nu\|_{L^2(\rho)}\le C\,(4d)^{1/6}N^{-1/(3d)}.
+    \end{equation*}
+\end{corollary}
+\begin{proof}
+    Every cube $Q_i$ meets $Y$, since it has positive mass and $\nu$ is supported in $Y$. Let $q(y) = y_i$ for $y\in Q_i$, then $q_{\#}\nu = \mu_N$. Since $|y - q(y)|$ is at most the diameter $\sqrt{d}\,h$ of a cube, the coupling $(\mathrm{Id}, q)_{\#}\nu$ gives
+    \begin{equation*}
+        W_2(\nu, \mu_N)^2\le\int|y - q(y)|^2\,d\nu(y)\le dh^2,
+    \end{equation*}
+    and Theorem~\ref{Thm: 13-Sta} gives the bound of the maps. In the case of the unit cube, at most $(n + 1)^d$ cubes meet $Y$. This gives $N\le(2n)^d$ and $h = 1/n\le 2N^{-1/d}$.
+\end{proof}
+In practice, the semi-discrete problem for $\mu_N$ is solved only approximately. Let $\psi$ be the result of Algorithm~\ref{ALG: 13-New} with the residual $r = G(\psi) - \mu_N$, then the triangle inequality in $L^2(\rho)$ and the last two corollaries give the total error bound
+\begin{equation}\label{EQ: 13-Tot}
+    \|T_\psi - T_\nu\|_{L^2(\rho)}\le C\left(D^{1/3}\left(\frac{1}{2}\|r\|_1\right)^{1/6} + d^{1/6}h^{1/3}\right).
+\end{equation}
+\begin{remark}[choice of the tolerance]
+    The first term of the total error bound is the error of the solver, and the second one is the error of the discretization. The two terms are equal for $\|r\|_1 = 2dh^2/D^2$, which is the natural tolerance $\eta$ for the damped Newton method. A much smaller tolerance improves the bound by at most a factor of two.
+\end{remark}
+The total error bound holds for every target $\nu\in\mathrm{Prob}(Y)$, which may be atomic, singular or have a density, and the density need not be smooth. Therefore the semi-discrete method is a discretization of the continuous transport problem with the rate $h^{1/3}$ for the maps.
+
+If the target is known only through samples, we replace it by the empirical measure.
+\begin{corollary}[samples]
+    Let $\nu\in\mathrm{Prob}(Y)$, let $X_1, \dots, X_n$ be independent samples from $\nu$, and let
+    \begin{equation*}
+        \nu_n = \frac{1}{n}\sum_{j=1}^n\delta_{X_j}
+    \end{equation*}
+    be the empirical measure. Then
+    \begin{equation*}
+        \bbE\|T_{\nu_n} - T_\nu\|_{L^2(\rho)}\le C\left(\bbE\,W_2(\nu_n, \nu)\right)^{1/3}.
+    \end{equation*}
+    For $d\ge 5$, Theorem~\ref{Thm: 13-Emp} gives
+    \begin{equation*}
+        \bbE\|T_{\nu_n} - T_\nu\|_{L^2(\rho)}\le C'n^{-1/(3d)},
+    \end{equation*}
+    where $C'$ depends only on $K$ and $Y$.
+\end{corollary}
+\begin{proof}
+    The measure $\nu_n$ lies in $\mathrm{Prob}(Y)$, and we apply Theorem~\ref{Thm: 13-Sta} for every sample and take the expectation. Since the function $t\mapsto t^{1/3}$ is concave, Jensen's inequality gives the first bound. For $d\ge 5$, Theorem~\ref{Thm: 13-Emp} bounds $\bbE\,W_2(\nu_n, \nu)$ by a multiple of $n^{-1/d}$.
+\end{proof}
+To compute $T_{\nu_n}$, we merge repeated samples and solve the semi-discrete problem with the points $X_j$, which means that only the target is sampled and the source is used exactly. The rate is slow and suffers from the curse of dimensionality, but it holds for every $\nu\in\mathrm{Prob}(Y)$ without any regularity. As before, the error of the solver adds the first term of~\eqref{EQ: 13-Tot}.
+
+Finally, we compare many measures at once.
+\begin{definition}[linearized distance]
+    The linearized transport distance between $\mu, \nu\in\mathrm{Prob}(Y)$ is the distance of their Brenier maps,
+    \begin{equation*}
+        \|T_\mu - T_\nu\|_{L^2(\rho)}.
+    \end{equation*}
+\end{definition}
+\begin{corollary}[linearized transport]
+    For all $\mu, \nu\in\mathrm{Prob}(Y)$,
+    \begin{equation*}
+        W_2(\mu, \nu)\le\|T_\mu - T_\nu\|_{L^2(\rho)}\le C\,W_2(\mu, \nu)^{1/3}.
+    \end{equation*}
+\end{corollary}
+\begin{proof}
+    The map $x\mapsto(T_\mu(x), T_\nu(x))$ pushes $\rho$ to a coupling of the two targets, therefore
+    \begin{equation*}
+        W_2(\mu, \nu)^2\le\int_K|T_\mu(x) - T_\nu(x)|^2\rho(x)\,dx.
+    \end{equation*}
+    The upper bound is Theorem~\ref{Thm: 13-Sta}.
+\end{proof}
+This means that the map $\mu\mapsto T_\mu$ is an embedding of $\mathrm{Prob}(Y)$ into the Hilbert space $L^2(\rho)$, which never decreases distances and increases them at most as the corollary allows. Suppose that we need all pairwise distances between $M$ discrete measures $\mu^1, \dots, \mu^M$ on $Y$. The distance $W_2$ requires $M(M-1)/2$ transport problems, while the linearized distance requires only $M$ semi-discrete problems, one for each measure.
+
+We evaluate all computed maps $T^k$ at the same points $x_1, \dots, x_Q$, which are sampled from $\rho$ as in Section~\ref{Sec: 3-Pro-Int}. Then each measure becomes a vector, and
+\begin{equation*}
+    v^k = \left(T^k(x_1), \dots, T^k(x_Q)\right)\in\bbR^{dQ},\qquad\|T^k - T^l\|_{L^2(\rho)}^2\approx\frac{1}{Q}\|v^k - v^l\|_2^2.
+\end{equation*}
+All pairwise distances cost $\cO(M^2dQ)$ operations. The exact distance of two semi-discrete maps is
+\begin{equation*}
+    \|T_\psi - T_\varphi\|_{L^2(\rho)}^2 = \sum_{i, j}\rho\left(L_i(\psi)\cap L'_j(\varphi)\right)|y_i - y'_j|^2,
+\end{equation*}
+where $L'_j(\varphi)$ are the cells of the second map with the points $y'_j$. In the Euclidean space $\bbR^{dQ}$, the standard linear tools apply, for example the principal components from the SVD (Section~\ref{SSec: 8-SVD}).
+
+The corollary tells us how to read the results. A small linearized distance always implies a small $W_2$, without any constant. A small $W_2$ implies a small linearized distance, with the exponent $1/3$. If the maps are computed with the residuals $r^k$, then Corollary~\ref{Cor: 13-Pos} and the triangle inequality bound the error of every computed distance,
+\begin{equation*}
+    \left|\|T_{\psi^k} - T_{\psi^l}\|_{L^2(\rho)} - \|T_{\mu^k} - T_{\mu^l}\|_{L^2(\rho)}\right|\le e_k + e_l,
+\end{equation*}
+where $e_k$ is the right-hand side of~\eqref{EQ: 13-Pos} for the pair $(\mu^k, \psi^k)$.
+\end{corrblock}
+
+\section{\texorpdfstring{\corr{Continuous Transport}}{Continuous Transport}}
+\label{Sec: 13-Con}
+\begin{corrblock}
+In this section, both measures have densities, the source density $\rho$ on a bounded open set $\Omega$ and the target density $\nu$ on a bounded open set $\Omega'$. By Theorem~\ref{Thm: 13-Bre}, the optimal map is the gradient of a convex function $u$. We discuss two continuous formulations that lead to algorithms, a partial differential equation for $u$ and a flow of densities that replaces the map.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Monge--Amp\`ere Equation}}{Monge--Ampere Equation}}
+\begin{corrblock}
+Suppose first that $u$ is strictly convex and twice continuously differentiable, and that its gradient is a diffeomorphism from $\Omega$ onto $\Omega'$. For a bounded continuous function $\phi$ on $\Omega'$, the change of variables $y = \nabla u(x)$ gives
+\begin{equation*}
+    \int_{\Omega'}\phi(y)\nu(y)\,dy = \int_\Omega\phi(\nabla u(x))\,\nu(\nabla u(x))\det D^2u(x)\,dx.
+\end{equation*}
+Here $D^2u$ is the Hessian of $u$. Since $u$ is convex and $\nabla u$ is a diffeomorphism, the determinant of $D^2u$ is positive. On the other hand, the condition $(\nabla u)_{\#}\rho = \nu$ means
+\begin{equation*}
+    \int_{\Omega'}\phi(y)\nu(y)\,dy = \int_\Omega\phi(\nabla u(x))\rho(x)\,dx.
+\end{equation*}
+Since $\phi\circ\nabla u$ runs through all bounded continuous functions on $\Omega$, we obtain the Monge--Amp\`ere equation with the second boundary condition
+\begin{equation}\label{EQ: 13-MA}
+    \nu(\nabla u(x))\det D^2u(x) = \rho(x),\quad x\in\Omega,\qquad\nabla u(\Omega) = \Omega'.
+\end{equation}
+The equation is fully nonlinear and elliptic only on convex functions, and the boundary condition prescribes the image of $\nabla u$ instead of the values of $u$.
+
+In the semi-discrete case, the cell $L_i(\psi)$ is the set of points that $\nabla u_\psi$ sends to $y_i$. The equations $G(\psi) = \mu$ prescribe the masses of these sets, and they are a discrete form of this equation. Algorithm~\ref{ALG: 13-New} is a Newton method for this discrete form.
+
+How accurately can we compute $u$ or $\nabla u$? For classical discretizations of a differential equation, such as finite differences, the consistency error is bounded by higher derivatives of the solution. Therefore the error analysis of such schemes for the Monge--Amp\`ere equation needs the regularity of $u$, which depends on the geometry of the target.
+\begin{theorem}[Caffarelli]\label{Thm: 13-Caf}
+    Let $\Omega, \Omega'\subset\bbR^d$ be bounded open sets, let $\Omega'$ be convex, and let the densities be bounded away from zero and infinity. Then the Brenier map $\nabla u$ is locally H\"older continuous in $\Omega$. If in addition the densities are locally H\"older continuous with an exponent $\beta\in(0, 1)$, then $\nabla u$ is continuously differentiable, and its derivatives are locally H\"older continuous with the same exponent.
+\end{theorem}
+The first statement was proved by~\cite{13caffarelli1992regularity}, and the second one follows from his interior estimates for the Monge--Amp\`ere equation. Without the convexity of the target, the map may be discontinuous even for constant densities.
+\begin{example}[a discontinuous Brenier map]
+    Let $B$ be the unit disk in $\bbR^2$, and let $B^{\pm} = B\cap\{\pm x_1 > 0\}$. Let $\rho$ be uniform on $B$, and let $\nu$ be uniform on
+    \begin{equation*}
+        \Omega' = \left(B^+ + e_1\right)\cup\left(B^- - e_1\right).
+    \end{equation*}
+    The function $u(x) = |x|^2/2 + |x_1|$ is convex, and
+    \begin{equation*}
+        \nabla u(x) = x + \mathrm{sign}(x_1)e_1,\quad x_1\neq 0.
+    \end{equation*}
+    It translates the two half-disks to the two parts of $\Omega'$ and therefore pushes $\rho$ to $\nu$. By Theorem~\ref{Thm: 13-Bre}, it is the Brenier map, and it jumps across the segment $x_1 = 0$.
+\end{example}
+The semi-discrete method needs no regularity. Let $\rho$ be uniform on a convex set $K$, and let $\nu\in\mathrm{Prob}(Y)$ be arbitrary, for example the target of the last example. Then the bound~\eqref{EQ: 13-Tot} shows that the computed maps converge in $L^2(\rho)$ to the Brenier map $T_\nu$ as $h$ and the residual tend to zero, with an explicit rate. Therefore the damped Newton method on finer and finer quantizations is a convergent discretization of~\eqref{EQ: 13-MA} in the sense of Brenier maps, even when the solution is discontinuous. The stability estimate gives a rate exactly where Theorem~\ref{Thm: 13-Caf} gives no regularity.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Dynamic Formulation}}{Dynamic Formulation}}
+\begin{corrblock}
+Instead of the map, we may compute the motion of the mass.
+\begin{definition}[displacement interpolation]
+    Let $T$ be the Brenier map between two probability densities $\rho_0$ and $\rho_1$ with compact support. The \emph{displacement interpolation} of $\rho_0$ and $\rho_1$ is
+    \begin{equation}
+        \rho_t = \left((1 - t)\mathrm{Id} + tT\right)_{\#}\rho_0,\quad 0\le t\le 1.
+    \end{equation}
+\end{definition}
+Every particle moves with constant velocity along a straight line, and the interpolation is a geodesic of constant speed for $W_2$, which means
+\begin{equation*}
+    W_2(\rho_s, \rho_t) = |t - s|\,W_2(\rho_0, \rho_1),\quad 0\le s, t\le 1.
+\end{equation*}
+\begin{example}[semi-discrete interpolation]
+    For a semi-discrete map, the interpolation is explicit. Let $\rho_0$ be uniform on $K$ and $T = T_\psi$. For $t < 1$, the density $\rho_t$ is uniform on each of the shrunken cells
+    \begin{equation*}
+        (1 - t)L_i(\psi) + ty_i,\quad i = 1, \dots, N,
+    \end{equation*}
+    with the value $|K|^{-1}(1 - t)^{-d}$. This fact and the geodesic property are proved in Problem~\ref{Prb: 13-Geo}.
+\end{example}
+If a density $\rho(t, x)$ is moved by a velocity field $v(t, x)$, the mass is conserved, which is expressed by the continuity equation
+\begin{equation*}
+    \partial_t\rho + \nabla\cdot(\rho v) = 0.
+\end{equation*}
+We consider the kinetic energy of the motion,
+\begin{equation*}
+    A(\rho, v) = \int_0^1\int\rho(t, x)|v(t, x)|^2\,dx\,dt,
+\end{equation*}
+and show formally the Benamou--Brenier formula
+\begin{equation}
+    W_2(\rho_0, \rho_1)^2 = \min_{(\rho, v)}A(\rho, v),
+\end{equation}
+where the minimum is over all pairs that satisfy the continuity equation with $\rho(0, \cdot) = \rho_0$ and $\rho(1, \cdot) = \rho_1$.
+
+The displacement interpolation moves the point $(1 - t)x + tT(x)$ with the velocity $T(x) - x$. This velocity field is well defined for $t < 1$, since $(1 - t)\mathrm{Id} + tT$ is the gradient of the strictly convex function $(1 - t)|x|^2/2 + tu$, and such a gradient is injective (why?). At every time, the kinetic energy is
+\begin{equation*}
+    \int\rho_t|v_t|^2\,dx = \int|T(x) - x|^2\rho_0(x)\,dx = W_2(\rho_0, \rho_1)^2,
+\end{equation*}
+which means $A = W_2(\rho_0, \rho_1)^2$ for this motion. Conversely, let $v$ be a smooth velocity field, and follow the particles, $\dot{X}_t = v(t, X_t)$ and $X_0 = x$. The continuity equation says $\rho(t, \cdot) = (X_t)_{\#}\rho_0$, and by the Cauchy--Schwarz inequality in time, we obtain
+\begin{equation*}
+    A(\rho, v) = \int\int_0^1|\dot{X}_t(x)|^2\,dt\,\rho_0(x)\,dx\ge\int|X_1(x) - x|^2\rho_0(x)\,dx\ge W_2(\rho_0, \rho_1)^2.
+\end{equation*}
+The last inequality holds because $X_1$ pushes $\rho_0$ to $\rho_1$.
+
+The formulation was introduced together with a numerical method by~\cite{13benamou2000computational}. In the variables $(\rho, v)$, the problem is not convex and the constraint is bilinear, but the momentum $m = \rho v$ makes the constraint linear,
+\begin{equation*}
+    \partial_t\rho + \nabla\cdot m = 0,
+\end{equation*}
+and the energy density becomes
+\begin{equation}
+    f(\rho, m) = \begin{cases}
+        |m|^2/\rho, & \rho > 0,\\
+        0, & (\rho, m) = (0, 0),\\
+        +\infty, & \text{otherwise}.
+    \end{cases}
+\end{equation}
+\begin{lemma}
+    For all $\rho\in\bbR$ and $m\in\bbR^d$,
+    \begin{equation*}
+        \frac{1}{2}f(\rho, m) = \sup\left\{a\rho + b\cdot m : a\in\bbR,\ b\in\bbR^d,\ a + \frac{|b|^2}{2}\le 0\right\}.
+    \end{equation*}
+    In particular, $f$ is convex and lower semicontinuous.
+\end{lemma}
+\begin{proof}
+    Let $\rho > 0$ and $a\le-|b|^2/2$, then we complete the square,
+    \begin{equation*}
+        a\rho + b\cdot m\le-\frac{\rho}{2}|b|^2 + b\cdot m = \frac{|m|^2}{2\rho} - \frac{\rho}{2}\left|b - \frac{m}{\rho}\right|^2\le\frac{|m|^2}{2\rho}.
+    \end{equation*}
+    Equality holds for $b = m/\rho$ and $a = -|b|^2/2$. For $\rho = 0$, the supremum of $b\cdot m$ is zero if $m = 0$ and infinite otherwise. For negative $\rho$, the choice $b = 0$ and $a\to-\infty$ makes $a\rho$ arbitrarily large. Finally, a supremum of linear functions is convex and lower semicontinuous.
+\end{proof}
+Therefore the dynamic problem is a convex problem with linear constraints. On a grid in space and time, the unknowns are the values of $\rho$ and $m$ at the grid points. The discrete problem minimizes the sum of the values of $f$ subject to a discrete continuity equation. It is large, convex and nonsmooth.
+
+Proximal splitting methods, such as the Douglas--Rachford method, alternate between two simple steps. They use the proximal map
+\begin{equation*}
+    \mathrm{prox}_g(z) = \argmin_w\left(g(w) + \frac{1}{2}|w - z|^2\right)
+\end{equation*}
+of a convex function $g$. The proximal map of the energy acts at every grid point separately and requires the largest real root of a cubic polynomial. The projection onto the linear constraints requires the solution of a Poisson equation in space and time. These schemes were developed on staggered grids by~\cite{13papadakis2014optimal}, who also showed that the original algorithm of Benamou and Brenier is one of them, on a centered grid.
+\begin{remark}
+    The two approaches are complementary. The dynamic formulation computes the whole path $\rho_t$ and can include further costs or constraints on the path. However, its unknowns live on a grid in $d + 1$ dimensions, and proximal splitting is a first order method. The semi-discrete method has only $N$ unknowns and converges quadratically, but it computes only the final map.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Transport on Manifolds}}{Transport on Manifolds}}
+\begin{corrblock}
+Many data live on curved spaces, for example directions on the sphere. Let $M$ be a smooth, connected and compact Riemannian manifold without boundary, of dimension $n\ge 2$. We denote its distance by $d_M$ and its exponential map by $\exp_x$, and the quadratic cost becomes
+\begin{equation*}
+    c(x, y) = \frac{1}{2}d_M(x, y)^2.
+\end{equation*}
+For a source with a density, \cite{13mccann2001polar} proved that the optimal map is unique and has the form
+\begin{equation*}
+    T(x) = \exp_x\left(\nabla u(x)\right),
+\end{equation*}
+where $u$ is a supremum of functions $-c(\cdot, y) - w(y)$. The continuity of $T$ depends on the curvature.
+\begin{definition}[weak MTW condition]
+    Let
+    \begin{equation*}
+        I(x) = \left\{p\in T_xM : d_M(x, \exp_x(sp)) = s|p|\ \text{ for some } s > 1\right\}
+    \end{equation*}
+    be the set of velocities whose geodesics still minimize the distance after the time one. The \emph{weak Ma--Trudinger--Wang (MTW) condition} is the inequality
+    \begin{equation*}
+        -\frac{3}{2}\frac{\partial^4}{\partial s^2\partial t^2}c\left(\exp_x(t\xi), \exp_x(p + s\eta)\right)\Big|_{s = t = 0}\ge 0
+    \end{equation*}
+    for all $x\in M$, $p\in I(x)$ and orthogonal $\xi, \eta\in T_xM$.
+\end{definition}
+It was proved by~\cite{13loeper2009regularity,13loeper2011regularity} that the condition is necessary for the optimal maps between all smooth positive densities to be continuous, that it fails if the sectional curvature is negative somewhere, and that the round sphere satisfies it.
+\begin{remark}
+    Two recent manuscripts of OpenAI study the weak MTW condition on a manifold $M$ as above. \cite{13openai2026convex} proves that the weak MTW condition implies that $I(x)$ is convex for every $x\in M$. This resolves a conjecture of Villani in this setting, where conjugate cut points are allowed and no nonfocality is assumed.
+
+    \cite{13openai2026biholder} proves the following. Let $M$ satisfy the weak MTW condition. Let $0 < \lambda\le\Lambda$, and consider the class of probability densities with respect to the volume that lie between $\lambda$ and $\Lambda$, which we assume to be nonempty. Then there are constants $\alpha\in(0, 1]$ and $C < \infty$, which depend only on $M$ and the two bounds, with the following property. For every pair of densities in this class, the optimal map has a representative $T$ that is a homeomorphism of $M$, and
+    \begin{equation*}
+        d_M(T(x), T(x'))\le C\,d_M(x, x')^\alpha,\qquad d_M(T^{-1}(y), T^{-1}(y'))\le C\,d_M(y, y')^\alpha
+    \end{equation*}
+    for all $x, x', y, y'\in M$. The densities need no regularity, and the exponent is not explicit.
+
+    What does this mean for computation? The modulus of continuity is uniform over the whole class of densities. We partition $M$ into cells of diameter at most $h$. Let $\bar{T}$ be constant on each cell, with a value of $T$ in the cell. Then $d_M(\bar{T}(x), T(x))\le Ch^\alpha$ for all $x$ and for every pair of densities in the class. This is the kind of estimate that an analysis of discretization errors needs. However, the manuscripts do not analyze a numerical method, and $\alpha$ is not explicit, so they give no convergence rate for any solver.
+\end{remark}
+\end{corrblock}
+\section{\texorpdfstring{\corr{Multi-Marginal Transport}}{Multi-Marginal Transport}}
+\label{Sec: 13-Mul}
+\begin{corrblock}
+Some problems couple more than two distributions at once, for example the positions of $N$ electrons with a common density, a moving system observed at $N$ times, or the barycenter of several measures. In this section, we compute such couplings.
+\begin{definition}[multi-marginal problem]
+    Let $\mu_1, \dots, \mu_N\in\Delta_n$ have positive entries, and let $\cC\in\bbR^{n\times\cdots\times n}$ be a cost tensor with $N$ indices. The $k$-th marginal of a tensor $\cP$ of the same size is the vector
+    \begin{equation*}
+        m_k(\cP)_i = \sum_{i_1,\dots,i_N:\ i_k = i}\cP_{i_1\cdots i_N},\quad i = 1, \dots, n,
+    \end{equation*}
+    and the couplings form the set
+    \begin{equation*}
+        \Pi(\mu_1, \dots, \mu_N) = \left\{\cP\ge 0 : m_k(\cP) = \mu_k,\ k = 1, \dots, N\right\}.
+    \end{equation*}
+    The \emph{multi-marginal transport problem} is the linear program
+    \begin{equation}\label{EQ: 13-Mul}
+        \min_{\cP\in\Pi(\mu_1, \dots, \mu_N)}\langle\cC, \cP\rangle,\qquad \langle\cC, \cP\rangle = \sum_{i_1,\dots,i_N}\cC_{i_1\cdots i_N}\cP_{i_1\cdots i_N}.
+    \end{equation}
+\end{definition}
+For $N = 2$, this is the discrete transport problem. Now there are $n^N$ unknowns and only $nN$ equality constraints. For $n = 100$ and $N = 10$, the unknown tensor cannot even be stored.
+
+For $N = 2$ and uniform weights, the Birkhoff--von Neumann theorem shows that some optimal plan is a permutation, but this fails for three marginals. Problem~\ref{Prb: 13-Mon} gives three uniform marginals on two points and a cost for which every coupling of the form $\frac{1}{n}\sum_ie_i\circ e_{\sigma(i)}\circ e_{\tau(i)}$ is far from optimal. Here $\circ$ is the outer product, and $\sigma$ and $\tau$ are permutations.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Multi-Marginal Sinkhorn}}{Multi-Marginal Sinkhorn}}
+\begin{corrblock}
+As for two marginals, we add the entropy $H(\cP) = -\sum\cP_{i_1\cdots i_N}(\log\cP_{i_1\cdots i_N} - 1)$ and minimize $\langle\cC, \cP\rangle - \eps H(\cP)$ over the couplings. The proof of Theorem~\ref{Thm: 13-Sca} carries over without change, with one potential for each marginal, and the unique solution is
+\begin{equation}
+    \cP_{\eps} = \cK\ast(u_1\circ u_2\circ\cdots\circ u_N),\qquad \cK = e^{-\cC/\eps},
+\end{equation}
+with positive vectors $u_1, \dots, u_N$. The $k$-th marginal of this tensor is $u_k\ast m_k(\cK\ast\cU_k)$, where
+\begin{equation*}
+    \cU_k = u_1\circ\cdots\circ u_{k-1}\circ\mathbf{1}\circ u_{k+1}\circ\cdots\circ u_N.
+\end{equation*}
+The multi-marginal Sinkhorn algorithm cycles through $k = 1, \dots, N$. In the step $k$, we update
+\begin{equation}\label{EQ: 13-Mul-Sin}
+    u_k\gets\frac{\mu_k}{m_k(\cK\ast\cU_k)}.
+\end{equation}
+As for two marginals, each update is the projection in the relative entropy onto the set $\{m_k(\cP) = \mu_k\}$. The proof of Theorem~\ref{Thm: 13-Bia} also carries over. The entries of a coupling satisfy $\cP_{i_1\cdots i_N}\le\mu_k(i_k)$ for every $k$, and $\mathrm{KL}(\cP\,\|\,\mu_1\circ\cdots\circ\mu_N)\ge 0$. The same computation then gives the bias bound
+\begin{equation*}
+    0\le\langle\cC, \cP_{\eps}\rangle - \min_{\cP\in\Pi(\mu_1, \dots, \mu_N)}\langle\cC, \cP\rangle\le\eps(N - 1)\log n.
+\end{equation*}
+
+Each update contracts the tensor $\cK$ with $N - 1$ vectors. For a general cost, every entry of $\cK$ enters, and one update costs $\cO(n^N)$ flops. The cost becomes polynomial when $\cK$ is a tensor network with small bonds. The simplest case is a cost that couples only neighbors on a path,
+\begin{equation}\label{EQ: 13-Pat}
+    \cC_{i_1\cdots i_N} = \sum_{k=1}^{N-1}C^{(k)}_{i_ki_{k+1}},\qquad C^{(k)}\in\bbR^{n\times n},
+\end{equation}
+which appears when $\mu_k$ is the distribution of a moving system at the time $t_k$ and $C^{(k)}$ is the cost of one time step.
+\begin{example}[path cost]
+    Let $K^{(k)} = e^{-C^{(k)}/\eps}$. The kernel of the path cost is
+    \begin{equation*}
+        \cK_{i_1\cdots i_N} = \prod_{k=1}^{N-1}K^{(k)}_{i_ki_{k+1}}.
+    \end{equation*}
+    This is a tensor network on a path, in which the bond between the vertices $k$ and $k + 1$ has the dimension $n$. The core at the vertex $k$ has the entries
+    \begin{equation*}
+        \delta_{\gamma_{k-1}i_k}K^{(k)}_{i_k\gamma_k},
+    \end{equation*}
+    where the factors with $\gamma_0$ or $\gamma_N$ are omitted. By Theorem~\ref{Thm: 9-Cut}, every unfolding of $\cK$ that separates the indices $1, \dots, k$ from the others has rank at most $n$.
+\end{example}
+The marginals of a tensor with this kernel are computed by two sweeps along the path.
+\begin{theorem}\label{Thm: 13-Pat}
+    Let $\cK$ be the kernel of the path cost~\eqref{EQ: 13-Pat}, and let $\cP = \cK\ast(u_1\circ\cdots\circ u_N)$. Define the vectors
+    \begin{equation*}
+        \begin{aligned}
+            \alpha_1 &= \mathbf{1}, & \alpha_{k+1} &= (K^{(k)})^{\top}(\alpha_k\ast u_k), & k &= 1, \dots, N - 1,\\
+            \beta_N &= \mathbf{1}, & \beta_k &= K^{(k)}(u_{k+1}\ast\beta_{k+1}), & k &= N - 1, \dots, 1.
+        \end{aligned}
+    \end{equation*}
+    Then
+    \begin{equation}
+        m_k(\cP) = \alpha_k\ast u_k\ast\beta_k,\quad k = 1, \dots, N.
+    \end{equation}
+    All $N$ marginals cost $2(N - 1)$ matrix-vector products, which is $\cO(Nn^2)$ flops.
+\end{theorem}
+\begin{proof}
+    Fix $k$ and $i_k = i$. The entry of $\cP$ is a product of factors that involve only the indices $i_1, \dots, i_k$ and factors that involve only $i_k, \dots, i_N$. Therefore the sum over the other indices factorizes,
+    \begin{equation*}
+        m_k(\cP)_i = u_k(i)\Big[\sum_{i_1,\dots,i_{k-1}}\prod_{l<k}u_l(i_l)K^{(l)}_{i_li_{l+1}}\Big]\Big[\sum_{i_{k+1},\dots,i_N}\prod_{l>k}K^{(l-1)}_{i_{l-1}i_l}u_l(i_l)\Big],
+    \end{equation*}
+    where $i_k = i$ inside both brackets. We call the two brackets $\alpha_k(i)$ and $\beta_k(i)$. For $k = 1$, the first bracket has no summation index and is an empty product, which is one. In $\alpha_{k+1}(j)$, we first sum over $i_1, \dots, i_{k-1}$ and then over $i_k$, which gives the forward recursion
+    \begin{equation*}
+        \alpha_{k+1}(j) = \sum_{i}\alpha_k(i)\,u_k(i)\,K^{(k)}_{ij}.
+    \end{equation*}
+    The backward recursion for $\beta_k$ follows in the same way.
+\end{proof}
+In the Sinkhorn sweep $k = 1, \dots, N$, we first compute all $\beta_k$ from the current vectors. During the sweep, $\beta_k$ depends only on $u_{k+1}, \dots, u_N$, which are not yet updated. After the update of $u_k$, one product gives $\alpha_{k+1}$. Therefore one sweep costs $\cO(Nn^2)$ flops instead of $\cO(Nn^N)$. This is the contraction of a tensor train from both ends, which is the cheap contraction order for a train. For a cost that is a sum over the edges of a tree, we run the same computation from the leaves to a root and back (Problem~\ref{Prb: 13-Tre}). Trees in the form of a star appear in the computation of Wasserstein barycenters.
+\begin{remark}[complexity]
+    The structure of the cost decides the complexity. \cite{13altschuler2021hardness} proved that, unless P $=$ NP, no algorithm solves~\eqref{EQ: 13-Mul} in time polynomial in $n$ and $N$ for all costs of the form
+    \begin{equation*}
+        \cC_{i_1\cdots i_N} = \sum_{1\le k<l\le N}g_{kl}(i_k, i_l).
+    \end{equation*}
+    The Coulomb cost below has this form, with interactions between all pairs. They conjectured that the Coulomb problem itself is NP-hard, and they proved this for a related potential of ionic crystals.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Coulomb Cost}}{Coulomb Cost}}
+\begin{corrblock}
+In density functional theory, the state of $N$ electrons in $\bbR^3$ is described by their one-electron density. We normalize it to a probability density $\rho$ and let $\mu = \rho\,dx$. In the limit of strong interaction, the electrons are strictly correlated, and their joint distribution minimizes the expected Coulomb repulsion among all distributions whose marginals are all equal to $\mu$.
+\begin{definition}[Coulomb problem]
+    The multi-marginal problem with the Coulomb cost is
+    \begin{equation}
+        E_N(\mu) = \inf_{\pi\in\Pi(\mu, \dots, \mu)}\int c\,d\pi,\qquad c(x_1, \dots, x_N) = \sum_{1\le i<j\le N}\frac{1}{|x_i - x_j|},
+    \end{equation}
+    with $c = +\infty$ if two points coincide.
+\end{definition}
+On a grid with $M$ points in $\bbR^3$, a coupling has $M^N$ entries. A solver can therefore use the Monge ansatz, also called the co-motion ansatz,
+\begin{equation*}
+    \pi = (\mathrm{Id}, T_2, \dots, T_N)_{\#}\mu,\qquad (T_k)_{\#}\mu = \mu.
+\end{equation*}
+The unknowns are then $N - 1$ maps, which are $3(N - 1)M$ numbers on the grid. The question is whether a minimizer has this form.
+
+For two electrons, the answer is positive. \cite{13cotar2013density} proved that the optimal coupling is then unique and is given by a map, for absolutely continuous marginals in every dimension. For three electrons in $\bbR^3$, the answer is negative in general, and~\cite{13openai2026coulomb} proved the following theorem in a recent manuscript.
+\begin{theorem}\label{Thm: 13-Cou}
+    There is a nonnegative density $\rho$ on $\bbR^3$ with
+    \begin{equation*}
+        \int_{\bbR^3}\rho(x)\,dx = 1,\qquad \rho\in C_c^{\infty}(\bbR^3),\qquad \sqrt{\rho}\in C_c^{\infty}(\bbR^3),
+    \end{equation*}
+    such that $\mu = \rho\,dx$ and $N = 3$ have the following properties.
+    \begin{enumerate}
+        \item The value $E_3(\mu)$ is finite and is attained by a coupling in $\Pi(\mu, \mu, \mu)$.
+        \item Every pair of Borel maps $T_2, T_3:\bbR^3\to\bbR^3$ with $(T_2)_{\#}\mu = (T_3)_{\#}\mu = \mu$ satisfies
+        \begin{equation}
+            \int_{\bbR^3}c\left(x, T_2(x), T_3(x)\right)d\mu(x) > E_3(\mu),
+        \end{equation}
+        where the left-hand side may be infinite.
+        \item The infimum of the left-hand side over all such pairs equals $E_3(\mu)$, and pairs with finite cost approach it.
+    \end{enumerate}
+    Moreover, let $d\ge 2$ be an integer and $s > 0$ a real number. Then the same holds on $\bbR^d$ for the cost
+    \begin{equation*}
+        c_s(x_1, x_2, x_3) = \sum_{1\le i<j\le 3}|x_i - x_j|^{-s},
+    \end{equation*}
+    with a density $\rho$ that depends on $d$ and $s$.
+\end{theorem}
+\begin{remark}[the mechanism]
+    The proof is long, but the mechanism is simple. The density lives on five small disjoint balls. A ball $B$ about the origin carries the mass $1/3$. Four balls about the points $\pm e_1$ and $\pm e_2$ carry the mass $1/6$ each. The proof constructs four diffeomorphisms $Y_1, W_1, Y_2, W_2$ from $B$ onto the outer balls and a bounded function $u$ on the five balls with
+    \begin{equation*}
+        c(x_1, x_2, x_3)\ge u(x_1) + u(x_2) + u(x_3)
+    \end{equation*}
+    for all triples of points in the balls. Equality holds exactly at the permutations of the triples $(x, Y_k(x), W_k(x))$ with $x\in B$ and $k\in\{1, 2\}$. This is the complementary slackness of Theorem~\ref{Thm: 13-Dua} for three marginals, with the same potential $u$ for each marginal, and every optimal coupling is concentrated on the equality set.
+
+    We now see why no map is optimal. Let $\nu$ be the probability measure on $B$ that equals $3\mu$ there. Each outer ball carries the image of $\nu/6$ under its diffeomorphism, and the optimal coupling of the proof chooses $k$ at random, which splits the mass at $x$ between two branches. A map cannot split mass. Suppose that $T_2$ equals one of the four maps, say $Y_1$, on a set $S\subset B$. Then
+    \begin{equation*}
+        \mu\left(T_2^{-1}(Y_1(S))\right)\ge\mu(S) = \frac{\nu(S)}{3} > \frac{\nu(S)}{6} = \mu\left(Y_1(S)\right)
+    \end{equation*}
+    whenever $\nu(S) > 0$, which contradicts $(T_2)_{\#}\mu = \mu$. The discrete version of this obstruction is Problem~\ref{Prb: 13-Mon}.
+\end{remark}
+
+For a computation, the theorem means that a sequence of better and better maps does not converge.
+\begin{corollary}\label{Cor: 13-Cou}
+    Let $\mu$ be the measure of Theorem~\ref{Thm: 13-Cou}, and let $(T^{(k)}_2, T^{(k)}_3)$ be pairs of Borel maps that preserve $\mu$ with
+    \begin{equation*}
+        \int c\left(x, T^{(k)}_2(x), T^{(k)}_3(x)\right)d\mu(x)\to E_3(\mu),\quad k\to\infty.
+    \end{equation*}
+    Then no subsequence of the pairs converges $\mu$-almost everywhere. In particular, no subsequence converges in measure.
+\end{corollary}
+\begin{proof}
+    Suppose that a subsequence converges $\mu$-almost everywhere to $(T_2, T_3)$. For a bounded continuous function $\varphi$, dominated convergence gives
+    \begin{equation*}
+        \int\varphi(T_2(x))\,d\mu(x) = \lim_{k\to\infty}\int\varphi(T^{(k)}_2(x))\,d\mu(x) = \int\varphi\,d\mu,
+    \end{equation*}
+    therefore $(T_2)_{\#}\mu = \mu$, and in the same way $(T_3)_{\#}\mu = \mu$. The cost $c$ is lower semicontinuous with values in $[0, \infty]$. Therefore, for almost every $x$,
+    \begin{equation*}
+        c\left(x, T_2(x), T_3(x)\right)\le\liminf_{k\to\infty}c\left(x, T^{(k)}_2(x), T^{(k)}_3(x)\right).
+    \end{equation*}
+    Fatou's lemma gives $\int c(x, T_2(x), T_3(x))\,d\mu\le E_3(\mu)$, which contradicts part 2 of the theorem.
+\end{proof}
+A solver that parametrizes the coupling by maps can drive the cost to the optimal value by part 3 of the theorem. However, by the corollary, its maps do not converge as the discretization is refined, therefore we have to compute the minimizer as a coupling. On a grid, we compute it by the linear program or by its entropic version with the multi-marginal Sinkhorn algorithm.
+\begin{example}[three electrons on a grid]
+    For $N = 3$, the kernel is $\cK_{ijk} = K_{ij}K_{ik}K_{jk}$ with the matrix $K_{ij} = e^{-1/(\eps|x_i - x_j|)}$. The first marginal in the update~\eqref{EQ: 13-Mul-Sin} is then
+    \begin{equation*}
+        m_1(\cK\ast\cU_1) = \left(K\ast(K\diag(u_3)K^{\top})\right)u_2,
+    \end{equation*}
+    which means that one update costs one product of $M\times M$ matrices, and the fast algorithms of Section~\ref{Sec: 9-MM} apply.
+\end{example}
+\begin{remark}[from couplings to maps]
+    Even the approximating maps of part 3 are built from a coupling. The proof cuts the five components into cells of diameter $\delta$, and each cell is split into pieces whose masses are the masses that an optimal coupling gives to the products of three cells. Each piece is mapped into the two corresponding target cells. Since the components stay a positive distance apart, the cost of these maps exceeds $E_3(\mu)$ by $\cO(\delta)$. The computation therefore goes from the coupling to the maps, and not the other way around.
+\end{remark}
+\end{corrblock}
+\section{\texorpdfstring{\corr{Exercises}}{Exercises}}
+\begin{corrblock}
+\subsection{\texorpdfstring{\corr{Theoretical Part}}{Theoretical Part}}
+\begin{problem}[splitting the atoms]
+\label{Prb: 13-Spl}
+    Let $C\in\bbR^{n\times m}$ be a cost matrix, and let the weights $a\in\Delta_n$ and $b\in\Delta_m$ be rational,
+    \begin{equation*}
+        a_i = \frac{\alpha_i}{N},\qquad b_j = \frac{\beta_j}{N},\qquad\alpha_i, \beta_j, N\in\bbN.
+    \end{equation*}
+    We split every row $i$ into $\alpha_i$ copies and every column $j$ into $\beta_j$ copies. This gives a square cost matrix $\hat{C}$ of size $N$, whose entries at the copies of the row $i$ and the column $j$ equal $C_{ij}$.
+    \begin{enumerate}
+        \item Let $\sigma$ be a permutation of $\{1,\dots,N\}$. We count the copies of the row $i$ that $\sigma$ maps to copies of the column $j$, and we divide this number by $N$. Show that the resulting matrix $P$ is a coupling and
+        \begin{equation*}
+            \langle C, P\rangle = \frac{1}{N}\sum_{k=1}^N\hat{C}_{k\sigma(k)}.
+        \end{equation*}
+        \item Let $(F, G)$ be optimal potentials for the assignment problem with the cost $\hat{C}$. They exist by Step 1 in the proof of the strong duality, and we average them over the copies,
+        \begin{equation*}
+            \begin{aligned}
+                f_i &= \text{mean of } F \text{ over the copies of the row } i,\\
+                g_j &= \text{mean of } G \text{ over the copies of the column } j.
+            \end{aligned}
+        \end{equation*}
+        Show that $(f, g)$ is feasible for the dual problem~\eqref{EQ: 13-Dua} and
+        \begin{equation*}
+            \langle f, a\rangle + \langle g, b\rangle = \frac{1}{N}\Big(\sum_{k=1}^NF_k + \sum_{k=1}^NG_k\Big).
+        \end{equation*}
+        \item Conclude that $(f, g)$ is optimal for the dual problem and that its objective equals $\mathrm{OT}(a, b)$.
+        \item Explain why this reduction is useful for the proof, but not as an algorithm.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[sparse optimal plans]
+\label{Prb: 13-Ver}
+    Let $C\in\bbR^{n\times m}$, $a\in\Delta_n$ and $b\in\Delta_m$. To a coupling $P\in\Pi(a, b)$ we associate the bipartite graph whose vertices are the rows and the columns, where a row and a column are joined by an edge if their common entry of $P$ is positive.
+    \begin{enumerate}
+        \item Suppose that the graph contains a cycle. Construct a matrix $D\neq 0$ with zero row and column sums that vanishes outside the edges of the cycle, as in the proof of the Birkhoff--von Neumann theorem. Conclude that $P$ is not an extreme point of the set of couplings.
+        \item A graph without cycles on $n + m$ vertices has at most $n + m - 1$ edges. Conclude that every extreme point of the set of couplings has at most $n + m - 1$ nonzero entries.
+        \item Let $P$ be an optimal plan with the least number of nonzero entries among all optimal plans. Show that $P$ has at most $n + m - 1$ nonzero entries. Hint: if the graph contains a cycle, then $P\pm\delta D$ is a coupling for small $\delta > 0$. Show that $\langle C, D\rangle = 0$, and choose $\delta$ such that an entry vanishes.
+        \item Show directly from the north-west corner rule that the graph of $P^{\mathrm{NW}}$ contains no cycle.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[the dual as an unconstrained problem]
+\label{Prb: 13-c-Dua}
+    Let $C\in\bbR^{n\times m}$, $a\in\Delta_n$ and $b\in\Delta_m$. With the $c$-transform, we define
+    \begin{equation*}
+        J(g) = \langle g^c, a\rangle + \langle g, b\rangle = \sum_{i=1}^na_i\min_{1\le j\le m}(C_{ij} - g_j) + \sum_{j=1}^mb_jg_j,\qquad g\in\bbR^m.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that $J$ is concave and piecewise linear. Show that $J$ does not change if a constant is added to all entries of $g$.
+        \item Use Lemma~\ref{Lem: 13-c-Tra} and the strong duality to show that
+        \begin{equation*}
+            \max_{g\in\bbR^m}J(g) = \mathrm{OT}(a, b).
+        \end{equation*}
+        \item Suppose that every row $i$ attains the minimum in $(g^c)_i$ at a single index $j(i)$. Show that $J$ is differentiable at $g$ with
+        \begin{equation*}
+            \frac{\partial J}{\partial g_j}(g) = b_j - \sum_{i : j(i) = j}a_i.
+        \end{equation*}
+        The sum is the mass that the map $x_i\mapsto y_{j(i)}$ sends to $y_j$. Interpret the gradient ascent on $J$ as a correction of this map.
+        \item Let the points lie in $\bbR^d$. Show that the costs
+        \begin{equation*}
+            -x_i^{\top}y_j,\qquad\frac{1}{2}|x_i - y_j|^2
+        \end{equation*}
+        have the same optimal plans. For the first cost, show that
+        \begin{equation*}
+            -J(g) = \sum_{i=1}^na_i\max_{1\le j\le m}\big(x_i^{\top}y_j + g_j\big) - \sum_{j=1}^mb_jg_j.
+        \end{equation*}
+        Compare with the dual function $\Phi$ of the semi-discrete problem, where the source is a density instead of a discrete measure.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[transport on the line]
+\label{Prb: 13-One-D}
+    Let $\mu$ and $\nu$ be probability measures on the line with finitely many atoms, and let $F$ and $G$ be their distribution functions. Their quantile functions $F^{-1}$ and $G^{-1}$ are defined as in Theorem~\ref{Thm: 13-One}.
+    \begin{enumerate}
+        \item Show that
+        \begin{equation*}
+            F^{-1}(t)\le x\quad\Longleftrightarrow\quad t\le F(x),\qquad 0 < t\le 1,\quad x\in\bbR.
+        \end{equation*}
+        Write the distance of the two quantiles as the integral over $x$ of an indicator function, and use Fubini's theorem and the quantile formula~\eqref{EQ: 13-Qua} to show that
+        \begin{equation*}
+            W_1(\mu, \nu) = \int_{\bbR}|F(x) - G(x)|\,dx.
+        \end{equation*}
+        Derive an algorithm that computes this distance with $\cO(n + m)$ operations after sorting the atoms.
+        \item Let $h(t) = |t|^{1/2}$, and let both measures have two atoms with equal weights,
+        \begin{equation*}
+            x_1 = 0,\quad x_2 = 1,\qquad y_1 = 1,\quad y_2 = 2.
+        \end{equation*}
+        Show that the plan $P^{\mathrm{NW}}$ is not optimal for the cost $h(x_i - y_j)$. Which step of the proof that the sorted matching is optimal fails?
+        \item Assume that the quantile formula with $h(t) = t^2$ holds for all probability measures on the line with finite second moments. Show that two Gaussian measures satisfy
+        \begin{equation*}
+            W_2\big(\cN(m_1, s_1^2), \cN(m_2, s_2^2)\big)^2 = (m_1 - m_2)^2 + (s_1 - s_2)^2.
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[Pinsker's inequality]
+\label{Prb: 13-Pin}
+    Let $p, q\in\Delta_n$ with $q > 0$. Show that
+    \begin{equation*}
+        \|p - q\|_1^2\le 2\,\mathrm{KL}(p\,\|\,q),\qquad \mathrm{KL}(p\,\|\,q) = \sum_{i=1}^np_i\log\frac{p_i}{q_i}.
+    \end{equation*}
+    \begin{enumerate}
+        \item Let
+        \begin{equation*}
+            A = \{i : p_i\ge q_i\},\qquad x = \sum_{i\in A}p_i,\qquad y = \sum_{i\in A}q_i.
+        \end{equation*}
+        Show that $\|p - q\|_1 = 2(x - y)$.
+        \item Apply Corollary~\ref{Cor: 11-Rel-Ent} to the normalized restrictions of $p$ and $q$ to $A$ and to its complement. Show that
+        \begin{equation*}
+            \mathrm{KL}(p\,\|\,q)\ge x\log\frac{x}{y} + (1 - x)\log\frac{1 - x}{1 - y}.
+        \end{equation*}
+        \item For a fixed $x\in[0, 1]$, let
+        \begin{equation*}
+            \varphi(y) = x\log\frac{x}{y} + (1 - x)\log\frac{1 - x}{1 - y} - 2(x - y)^2,\quad 0 < y < 1.
+        \end{equation*}
+        Show that
+        \begin{equation*}
+            \varphi'(y) = (y - x)\Big(\frac{1}{y(1 - y)} - 4\Big),
+        \end{equation*}
+        and conclude that $\varphi\ge 0$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[trees]
+\label{Prb: 13-Tre}
+    Let $(V, E)$ be a tree with the vertices $V = \{1, \dots, N\}$. Each edge $\{k, l\}\in E$ carries a matrix $C^{(kl)}\in\bbR^{n\times n}$, and we set
+    \begin{equation*}
+        C^{(lk)} = (C^{(kl)})^{\top},\qquad K^{(kl)} = e^{-C^{(kl)}/\eps}.
+    \end{equation*}
+    Let
+    \begin{equation*}
+        \cC_{i_1\cdots i_N} = \sum_{\{k, l\}\in E}C^{(kl)}_{i_ki_l},\qquad \cP = e^{-\cC/\eps}\ast(u_1\circ\cdots\circ u_N)
+    \end{equation*}
+    with positive vectors $u_1, \dots, u_N\in\bbR^n$.
+    \begin{enumerate}
+        \item Choose a root and orient every edge toward it. For an edge from a vertex $l$ to its parent $k$, define the message
+        \begin{equation*}
+            m_{l\to k} = K^{(kl)}\Big(u_l\ast\prod_{j\to l}m_{j\to l}\Big),
+        \end{equation*}
+        where the product is entrywise over the children $j$ of $l$, and it equals $\mathbf{1}$ for a leaf. Show that the marginal of $\cP$ at the root $r$ is
+        \begin{equation*}
+            m_r(\cP) = u_r\ast\prod_{l\to r}m_{l\to r}.
+        \end{equation*}
+        \item Pass messages back from the root to the leaves, and show that all $N$ marginals of $\cP$ cost $2(N - 1)$ matrix-vector products. Compare with Theorem~\ref{Thm: 13-Pat}.
+        \item Write the messages explicitly for the star with the center $1$ and the leaves $2, \dots, N$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[three marginals]
+\label{Prb: 13-Mon}
+    Let $n = 2$, $N = 3$ and $\mu_1 = \mu_2 = \mu_3 = (\frac{1}{2}, \frac{1}{2})$ in the multi-marginal problem~\eqref{EQ: 13-Mul}.
+    \begin{enumerate}
+        \item For permutations $\sigma$ and $\tau$ of $\{1, 2\}$, let
+        \begin{equation*}
+            \cP_{\sigma, \tau} = \frac{1}{2}\sum_{i=1}^2e_i\circ e_{\sigma(i)}\circ e_{\tau(i)}.
+        \end{equation*}
+        Show that these four Monge couplings lie in $\Pi(\mu_1, \mu_2, \mu_3)$.
+        \item Let $\cP_{ijk} = \frac{1}{4}$ if $i + j + k$ is even and $\cP_{ijk} = 0$ otherwise. Show that $\cP\in\Pi(\mu_1, \mu_2, \mu_3)$. Show that every Monge coupling has exactly one nonzero entry with $i + j + k$ odd, and conclude that $\cP$ is not a convex combination of Monge couplings.
+        \item Let $\cC_{ijk} = 0$ if $i + j + k$ is even and $\cC_{ijk} = 1$ otherwise. Show that $\cP$ is the unique minimizer, with the value $0$, while every Monge coupling has the cost $\frac{1}{2}$.
+        \item Compare with Theorem~\ref{Thm: 13-Bir} for two marginals.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[sharpness of the exponent]\label{Prb: 13-Thr}
+    Let $\rho$ be the uniform probability density on the cube $K = [-1, 1]^d$, where $d\ge 2$. For $0 < a < 1/2$ and $b = a/2$, we consider the potentials
+    \begin{equation*}
+        u(x) = \max\{-x_1, x_1, a\},\qquad\tilde{u}(x) = \max\{-x_1, x_1, a + bx_2\},
+    \end{equation*}
+    and the targets
+    \begin{equation*}
+        \mu = (\nabla u)_{\#}\rho,\qquad\nu = (\nabla\tilde{u})_{\#}\rho.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that
+        \begin{equation*}
+            \mu = \frac{1 - a}{2}\left(\delta_{-e_1} + \delta_{e_1}\right) + a\delta_0,\qquad\nu = \frac{1 - a}{2}\left(\delta_{-e_1} + \delta_{e_1}\right) + a\delta_{be_2},
+        \end{equation*}
+        and use Theorem~\ref{Thm: 13-Sem-Dua} to show that $\nabla u$ and $\nabla\tilde{u}$ are the optimal maps to these targets.
+        \item Show that $W_2(\mu, \nu) = a^{3/2}/2$. For the lower bound, compare the second coordinates of the atoms.
+        \item Let $A$ and $B$ be the middle cells of the two potentials. Show that, almost everywhere,
+        \begin{equation*}
+            |\nabla u(x) - \nabla\tilde{u}(x)|^2 = \mathbf{1}_{A\triangle B}(x) + b^2\mathbf{1}_B(x),
+        \end{equation*}
+        and deduce that
+        \begin{equation*}
+            \|\nabla u - \nabla\tilde{u}\|_{L^2(\rho)}^2 = \frac{b}{2} + ab^2.
+        \end{equation*}
+        \item Show that for every $\theta > 1/3$,
+        \begin{equation*}
+            \sup\frac{\|T_\mu - T_\nu\|_{L^2(\rho)}}{W_2(\mu, \nu)^\theta} = \infty,
+        \end{equation*}
+        where the supremum is over all pairs of different probability measures with three atoms in $K$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[semi-discrete transport on an interval]\label{Prb: 13-Sem-One}
+    Let $\rho$ be a continuous and positive probability density on $K = [0, 1]$ with the distribution function $F$. Let $y_1 < y_2 < \dots < y_N$, and let
+    \begin{equation*}
+        \mu = \sum_{i=1}^N\mu_i\delta_{y_i},\qquad\mu_i > 0,\qquad\sum_{i=1}^N\mu_i = 1.
+    \end{equation*}
+    We define the partial sums of the masses and their quantiles,
+    \begin{equation*}
+        s_i = \mu_1 + \dots + \mu_i,\qquad t_i = F^{-1}(s_i),\qquad i = 0, 1, \dots, N.
+    \end{equation*}
+    \begin{enumerate}
+        \item Let the vector $\psi$ be defined by the recursion
+        \begin{equation*}
+            \psi_1 = 0,\qquad\psi_{i+1} = \psi_i - t_i(y_{i+1} - y_i),\quad i = 1, \dots, N - 1.
+        \end{equation*}
+        Show that the Laguerre cells of $\psi$ are the intervals $[t_{i-1}, t_i]$, and conclude that $\psi$ minimizes the function $\Phi$ in~\eqref{EQ: 13-Phi}.
+        \item Show that $T_\psi(x) = y_i$ for $s_{i-1} < F(x) < s_i$. Compare this map with the quantile formula of Theorem~\ref{Thm: 13-One}.
+        \item Show that the computation of $\psi$ needs $N - 1$ evaluations of the inverse distribution function and $\cO(N)$ further operations.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[displacement interpolation]\label{Prb: 13-Geo}
+    Let $T$ be the Brenier map between two probability densities $\rho_0$ and $\rho_1$ with compact support, and let
+    \begin{equation*}
+        \rho_t = \left((1 - t)\mathrm{Id} + tT\right)_{\#}\rho_0,\quad 0\le t\le 1.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that for all $0\le s, t\le 1$,
+        \begin{equation*}
+            W_2(\rho_s, \rho_t)\le|t - s|\,W_2(\rho_0, \rho_1).
+        \end{equation*}
+        \item Use the triangle inequality for $W_2$ to show that equality holds.
+        \item Let $K\subset\bbR^d$ be a compact convex set with nonempty interior, let $\rho_0 = \mathbf{1}_K/|K|$, and let $T = T_\psi$ be the map of Theorem~\ref{Thm: 13-Sem-Dua}. For $0\le t < 1$, show that the map $(1 - t)\mathrm{Id} + tT_\psi$ is, almost everywhere, the gradient of the strictly convex function
+        \begin{equation*}
+            \frac{1 - t}{2}|x|^2 + tu_\psi(x),
+        \end{equation*}
+        and that it is injective on the union of the interiors of the cells. Deduce that the shrunken cells
+        \begin{equation*}
+            (1 - t)L_i(\psi) + ty_i,\quad i = 1, \dots, N,
+        \end{equation*}
+        overlap only on sets of zero volume, and that $\rho_t$ has the density $|K|^{-1}(1 - t)^{-d}$ on each of them.
+    \end{enumerate}
+\end{problem}
+\subsection{\texorpdfstring{\corr{Computational Part}}{Computational Part}}
+\samplecodes
+\begin{problem}
+    Implement Sinkhorn's algorithm in the log domain~\eqref{EQ: 13-Log} with $\eps$-annealing. Round the output onto $\Pi(a, b)$ as in Lemma~\ref{Lem: 13-Rou}, and stop as soon as the duality gap~\eqref{EQ: 13-Cer} is below a tolerance.
+\end{problem}
+
+\begin{problem}
+    Implement the auction algorithm with $\eps$-scaling for integer costs, and return the duality gap of the computed permutation and potentials as an error bound.
+\end{problem}
+
+\begin{problem}
+    Implement the one-dimensional transport by sorting and the north-west corner rule, and the sliced Wasserstein distance~\eqref{EQ: 13-SW} with random directions.
+\end{problem}
+\end{corrblock}
+\bibliographystyle{apalike}
+\bibliography{chap13}

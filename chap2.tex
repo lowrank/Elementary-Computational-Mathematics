@@ -7,21 +7,21 @@ The interpolation solves problems of the following type:
     Given a set of predefined functions $\cK$, find an element $f: \mathbb{I}\mapsto \bbR$ in $\cK$ such that
     $y_j = f(x_j)$ for all $j=0,\dots, n$.
 \end{quotation}
-Here, $\mathbb{I}$ denotes a finite or infinite interval such that $x_1,\dots x_n\in \mathbb{I}$. One of the important applications for interpolation is computer-assisted design (CAD), which is used extensively in the manufacturing industry. Generally speaking, the interpolation provides a closed form of the function to determine the value of $y$ where the parameter $x$ is not accessible.
+Here, $\mathbb{I}$ denotes a finite or infinite interval such that $x_0,\dots, x_n\in \mathbb{I}$. One of the important applications for interpolation is computer-assisted design (CAD), which is used extensively in the manufacturing industry. Generally speaking, the interpolation provides a closed form of the function to determine the value of $y$ where the parameter $x$ is not accessible.
 
 \section{Polynomial Interpolation}
 \label{Sec: 2-Pol-Int}
-The polynomial interpolation considers the set $\cK = \Pi_m$, where the set $\Pi_m$ represents the polynomials of degree $ \le m$. We will seek for a polynomial $f(x)$ with the constraints that
+The polynomial interpolation considers the set $\cK = \Pi_m$, where the set $\Pi_m$ represents the polynomials of degree $ \le m$. We will seek a polynomial $f(x)$ with the constraints that
 \begin{equation}\nonumber
     \begin{cases}
-        f\in \cK = \Pi_n,&\\
+        f\in \cK = \Pi_m,&\\
         f(x_k) = y_k &\text{ for } k = 0, 1,\dots, n.
     \end{cases}
 \end{equation}
-The points $x_k$ are called \emph{interpolation nodes}, if $m > n$ (resp. $m < n$), the problem is underdetermined (resp. overdetermined). For the case that $ m = n$, we have
+The points $x_k$ are called \emph{interpolation nodes}. If $m > n$ (resp. $m < n$), the problem is underdetermined (resp. overdetermined). For the case that $ m = n$, we have
 \begin{theorem}
 \label{Thm: 2-Uni-Exi}
-    There exists a unique polynomial function $f\in \Pi_n$ such that $f(x_j) = y_j$ for $j=0,\dots, n$.
+    For distinct nodes $x_0, \dots, x_n$, there exists a unique polynomial function $f\in \Pi_n$ such that $f(x_j) = y_j$ for $j=0,\dots, n$.
 \end{theorem}
 \begin{proof}
    \noindent \emph{Existence: }In order to construct the polynomial $f$, it is straightforward to consider the general form of polynomial $f(x) = \sum_{j=0}^n a_j x^j$, then we can formulate a linear system for the coefficients $a_j$, $j=0,\dots, n$, which is 
@@ -47,7 +47,7 @@ The points $x_k$ are called \emph{interpolation nodes}, if $m > n$ (resp. $m < n
     is called \emph{Vandermonde matrix}.
     To determine the coefficients $a_j$, the matrix $V$ must be invertible. Its determinant can be computed (try to prove it) as
     \begin{eqnarray}
-        \det(V) = \prod_{0\le i\le j\le n}(x_j - x_i).
+        \det(V) = \prod_{0\le i< j\le n}(x_j - x_i).
     \end{eqnarray}
     When $\{x_j\}_{j=0}^n$ are distinct, the determinant is nonzero.
 
@@ -93,24 +93,42 @@ Therefore these polynomials are linearly independent, which form a basis of the 
     It is straightforward to check the interpolation conditions are satisfied.
 \end{proof}
 \begin{remark}
-    We introduce a preliminary procedure to compute the value of the interpolating polynomial $f$ at a point $x$. Let the constants $k_j$ and $q(x)$ be defined as 
+\label{Rem: 2-Bary}
+    We introduce a preliminary procedure to compute the value of the interpolating polynomial $f$ at a point $x$. Let the constants $k_j$ and $q(x)$ be defined as
     \begin{equation}
-        k_j = \prod_{s= 0, s\neq j}\frac{1}{x_j - x_s},\quad q(x) = \prod_{j=0}^n (x - x_j),
+        k_j = \prod_{s= 0, s\neq j}^n\frac{1}{x_j - x_s},\quad q(x) = \prod_{j=0}^n (x - x_j),
     \end{equation}
-    then 
-    \begin{equation}
+    then
+    \begin{equation}\label{EQ: BARY-1}
         f(x) = \sum_{j=0}^n y_j L_j(x) = q(x)  \sum_{j=0}^n k_j y_j \frac{1}{x - x_j}.
     \end{equation}
+    \corr{This formula is called the \emph{first barycentric form} (or the modified Lagrange formula), and the constants $k_j$ are called the \emph{barycentric weights}.}
     One can first compute $k_j$ with $\cO(n^2)$ flops, then $f(x)$ can be computed with $\cO(n)$ flops. The advantage of the above scheme is the constants $k_j$ are independent of $y_j$, therefore evaluating another instance of the interpolating polynomial will not need to re-compute them. The disadvantage is that if we add a new node, the constants $k_j$ must be updated with an additional cost of $\cO(n)$ flops. Later we will see if Newton's form can overcome this issue.
+    \begin{corrblock}
+
+    We apply~\eqref{EQ: BARY-1} to the data $y_j\equiv 1$, whose interpolating polynomial is $f\equiv 1$, then
+    \begin{equation*}
+        1 = q(x)\sum_{j=0}^n \frac{k_j}{x - x_j}.
+    \end{equation*}
+    Dividing~\eqref{EQ: BARY-1} by this identity, we obtain the \emph{second (true) barycentric form}
+    \begin{equation}
+        f(x) = \frac{\sum_{j=0}^n \frac{k_j y_j}{x - x_j}}{\sum_{j=0}^n \frac{k_j}{x - x_j}},\quad x\neq x_j.
+    \end{equation}
+    The weights appear in both the numerator and the denominator, therefore a common factor of all $k_j$ can be dropped. For instance, we can take
+    \begin{equation*}
+        k_j = (-1)^j\binom{n}{j}\quad\text{and}\quad k_j = (-1)^j\sin\frac{(2j+1)\pi}{2(n+1)}
+    \end{equation*}
+    for the equally spaced nodes and for the Chebyshev nodes of Section~\ref{Sec: 2-Che-Int}, respectively. In the presence of rounding errors,~\cite{higham2004numerical} proved that the first form is backward stable for any set of nodes, and the second form is forward stable when the Lebesgue constant (see Section~\ref{SSec: 2-Sta-Pol-Int}) is small.
+    \end{corrblock}
 \end{remark}
 \subsection{Interpolation Error}
 \label{SSec: 2-Int-Err}
 When the data pairs $(x_j, y_j)$, $j=0,1,\dots, n$ are generated by a sufficiently smooth function $h(x)$, it is possible to quantify the error between the interpolating polynomial $f(x)$ and $h(x)$. 
 \begin{theorem}
 \label{Thm: 2-Int-err}
-    Let $h: [a, b]\mapsto \bbR$ be a $(n+1)$-times differentiable function. If $f(x)\in\Pi_n$ is the interpolating polynomial that 
+    Let $h: [a, b]\mapsto \bbR$ be an $(n+1)$-times differentiable function. If $f(x)\in\Pi_n$ is the interpolating polynomial such that 
     $$f(x_j) = h(x_j),$$
-    for $j=0,1,\dots, n$. Then, for each $\overline{x}\in [a, b]$, the error can be represented by 
+    for $j=0,1,\dots, n$, then for each $\overline{x}\in [a, b]$, the error can be represented by 
     \begin{equation}
         h(\overline{x}) - f(\overline{x}) = \frac{\omega(\overline{x})}{(n+1)!} h^{(n+1)}(\xi),
     \end{equation}
@@ -142,7 +160,7 @@ It is interesting to think about the converse: under what condition does the int
     \item The function $\omega(x) = \prod_{j=0}^n (x - x_j)$, such a product, could be large if $x$ and the nodes $x_j$ are not so close.
     \item The term $\frac{1}{(n+1)!}$, which decays fast.
 \end{enumerate}
-We can see that for the function $h(x) = x^{-\sfrac{1}{2}}$ on $[\sfrac{1}{2}, \sfrac{3}{2}]$, it is not trivial to show the interpolating polynomial could converge to $h$ anymore (although it is still true for certain choices of $x_j$, see Exercise~\ref{Prb: 2-Theo-2}). 
+We can see that for the function $h(x) = x^{-\sfrac{1}{2}}$ on $[\sfrac{1}{2}, \sfrac{3}{2}]$, it is not trivial to show the interpolating polynomial could converge to $h$ anymore (although it is still true for certain choices of $x_j$, see \corr{Problem}~\ref{Prb: 2-Theo-2}). 
 
 Next, we try to provide a better estimate of $\omega$ for the special choice: equally spaced nodes.  Let the nodes $x_j = a + j\Delta$, where $\Delta = \frac{b-a}{n}$. It is not difficult (prove it) to see $\omega(x)$ will be the worst if $x$ is located on the end sub-intervals, $[x_0, x_1]$ and $[x_{n-1}, x_n]$. Without loss of generality, we assume $x$ is located on $[x_0, x_1]$, then 
 $$|x - x_j|\le j \Delta$$
@@ -157,14 +175,18 @@ Such an estimate is useful to derive uniform convergence.
 \begin{example}
     Consider $h(x) = x^{-1}$ on $[\sfrac{1}{2}, \sfrac{3}{2}]$. Then $h^{(n+1)}(x) = \frac{(n+1)!(-1)^{n+1}}{x^{n+2}}$, hence 
     \begin{equation}
-        \frac{| h^{(n+1)}(x) |}{4(n+1)}  \frac{(b-a)^{n+1}}{n^{n+1}} \le \frac{1}{4n^{n+1}}\max_{x\in[\sfrac{1}{2}, \sfrac{3}{2}]} \left| \frac{1}{x^{n+2}} \right| = \frac{1}{2} \left(\frac{2}{n}\right)^{n+1},
+        \frac{| h^{(n+1)}(x) |}{4(n+1)}  \frac{(b-a)^{n+1}}{n^{n+1}} \le \frac{n!}{4n^{n+1}}\max_{x\in[\sfrac{1}{2}, \sfrac{3}{2}]} \left| \frac{1}{x^{n+2}} \right| = \frac{n!}{2} \left(\frac{2}{n}\right)^{n+1},
     \end{equation}
     therefore, the interpolation error converges to zero exponentially. It is important to notice that the above method only works for intervals away from the origin. 
 \end{example} 
 
 \subsection{Runge's Phenomenon}
 \label{SSec: 2-Run-Phe}
-From the above discussion, we can see there is a possibility that $\max_{x\in[a,b]}|h^{n+1}(x)|$ grows much faster than $n^{n+2}$, which would lead to divergence. Hence, increasing the number of interpolation nodes (at least for equally spaced nodes) is not guaranteed for better approximation. The most famous example is the one made by Carl Runge. 
+From the above discussion, we can see there is a possibility that
+\begin{equation*}
+\max_{x\in[a,b]}|h^{(n+1)}(x)|
+\end{equation*}
+grows much faster than $n^{n+2}$, which would lead to divergence. Hence, increasing the number of interpolation nodes (at least for equally spaced nodes) is not guaranteed for better approximation. The most famous example is the one made by Carl Runge. 
 \begin{equation}
 \label{EQ: RUNGE-EXAMPLE}
     h(x) = \frac{1}{1+x^2},\quad x\in [-5, 5].
@@ -174,10 +196,10 @@ From the above discussion, we can see there is a possibility that $\max_{x\in[a,
     \includegraphics[scale=0.7]{runge.png}
     \caption{Runge's phenomenon. Interpolation with 11 equally spaced nodes. }
 \end{figure}
-It can be shown that the interpolation will diverge at around $3.63$ as $n\to \infty$ and the maximum error $\max_{x\in[-5, 5]} |f_n(x) - h(x) |$ grows exponentially, where $f_n$ is the interpolating polynomial with $n+1$ equally spaced nodes. In the next section, we outline the idea of briefly explaining the phenomenon. 
+It can be shown that the interpolation \corr{diverges for $|x| > 3.63$} as $n\to \infty$ and the maximum error $\max_{x\in[-5, 5]} |f_n(x) - h(x) |$ grows exponentially, where $f_n$ is the interpolating polynomial with $n+1$ equally spaced nodes. In the next section, we outline the idea of briefly explaining the phenomenon. 
 \subsection{Interpolation Remainder Theory}
 \label{SSec: 2-Int-Rem-The}
-Let $f_n$ be the degree-$n$ polynomial interpolates $h$ at nodes $\{x_j\}_{j=0}^n$. If $h$ is analytic in a domain $T$ (possibly contains holes),  then the interpolation (Lagrange interpolant) can be written as 
+Let $f_n$ be the degree-$n$ polynomial that interpolates $h$ at nodes $\{x_j\}_{j=0}^n$. If $h$ is analytic in a domain $T$ (possibly containing holes),  then the interpolation (Lagrange interpolant) can be written as 
 \begin{eqnarray}
     f_n(z) = \sum_{j=0}^n \frac{\omega(z) h(x_j)}{(z - x_j) \omega'(x_j)}
 \end{eqnarray}
@@ -209,23 +231,23 @@ Let $\sigma_n(z):= |\omega(z)|^{\frac{1}{n+1}}$ and define the contour $C_{\rho}
     Suppose the interpolation nodes $\{x_j\}_{j=0}^n$ are enclosed by $C_{\rho}$ and $h$ is analytic inside $C_{\rho}$. Let $z\in C_{\rho'}$ be such that $\rho'<\rho$, then $f_n\to h$ uniformly as $n\to\infty$. 
 \end{lemma}
 \begin{proof}
-    Using the maximum modulus principle, the analytic function $h - f_n$ must attain its maximum modulus at the boundary $C_{\rho}$, thus 
+    Using the maximum modulus principle, the analytic function $h - f_n$ must attain its maximum modulus at the boundary $C_{\rho'}$, thus 
     \begin{equation}
-        |h(z) - f_n(z)| = \frac{1}{2\pi}\sup_{z\in C_{\rho'}} \left|\int_{C_{\rho}} \frac{\omega(z)}{\omega(\xi)} \frac{h(\xi)}{(\xi - z)} d\xi\right| \le C(\rho, \rho') \sup_{\xi\in C_{\rho}} \frac{|\omega(z)|}{|\omega(\xi)|},
+        |h(z) - f_n(z)| \le \frac{1}{2\pi}\sup_{z\in C_{\rho'}} \left|\int_{C_{\rho}} \frac{\omega(z)}{\omega(\xi)} \frac{h(\xi)}{(\xi - z)} d\xi\right| \le C(\rho, \rho') \sup_{\xi\in C_{\rho}} \frac{|\omega(z)|}{|\omega(\xi)|},
     \end{equation}
     where $C(\rho, \rho')$ is a positive constant independent of $n$. For $n$ sufficiently large, we can find $0 < \delta < \frac{1}{3}(\rho - \rho')$ sufficiently small such that 
     \begin{equation}
         \sup_{\xi\in C_{\rho}} \frac{|\omega(z)|}{|\omega(\xi)|} \le \left|\frac{\rho' + \delta}{\rho - \delta}\right|^{n+1} \to 0\; \text{ as }n\to \infty. 
     \end{equation}
 \end{proof}
-When $h$ is not analytic inside $C_{\rho}$, let us consider a generic situation in which there exist isolated simple poles $z_k\in C_{\rho_k}$, $k\in [m]$ with $\rho_k < \rho$, then we select a contour $C_{\rho'}$ that $\rho_k <\rho'<\rho$ for all $k$. For $z\in C_{\rho'}$, we have
+When $h$ is not analytic inside $C_{\rho}$, let us consider a generic situation in which there exist isolated simple poles $z_k\in C_{\rho_k}$, $k\in [m]$ with $\rho_k < \rho$, then we select a contour $C_{\rho'}$ such that $\rho_k <\rho'<\rho$ for all $k$. For $z\in C_{\rho'}$, we have
 \begin{equation}
 \begin{aligned}
     h(z) - f_n(z) &= \frac{1}{2\pi i} \int_{C_{\rho} - \bigcup_{k=1}^m \Gamma_k} \frac{\omega(z)h(\xi)}{(\xi - z) \omega(\xi)} d\xi \\
     &= \frac{1}{2\pi i} \int_{C_{\rho}} \frac{\omega(z)h(\xi)}{(\xi - z) \omega(\xi)} d\xi - \frac{1}{2\pi i}\sum_{k=1}^m \int_{\Gamma_k}  \frac{\omega(z)h(\xi)}{(\xi - z) \omega(\xi)} d\xi, 
 \end{aligned}
 \end{equation}
-where $\Gamma_k$ is a small path surrounding $z_k$. The first term can be estimated using the lemma~\ref{Lem: 2-Ana-Uni-Con} whose limit goes to zero as $n\to \infty$. The second term is the summation
+where $\Gamma_k$ is a small path surrounding $z_k$. The first term can be estimated using Lemma~\ref{Lem: 2-Ana-Uni-Con} whose limit goes to zero as $n\to \infty$. The second term is the summation
 \begin{equation}
     \sum_{k=1}^m \frac{\omega(z)}{\omega(z_k)}\frac{\mathrm{Res}(h, z_k)}{z_k - z}.
 \end{equation}
@@ -277,18 +299,18 @@ $\max_{x\in [a, b]} \prod_{j=0}^n |x-x_j|$. We first restrict our analysis to th
         \item $T_0 \equiv 1$, $T_1(x) = x$ and 
         $$T_{k+1}(x) = 2 x T_{k}(x) - T_{k-1}(x), \quad k\ge 1.$$
         \item $\max_{x\in[-1,1]} |T_k(x)| = 1$.
-        \item The leading coefficient of $T_k(x)$ is $2^{k-1}$.
-        \item $T_k$ has a total of $(k+1)$ extrema $s_j = \cos(\frac{j\pi}{k}), j = 0, 1,\dots, n$ in the interval $[-1,1]$ such that $T_k(s_j) = (-1)^j$.
+        \item The leading coefficient of $T_k(x)$ is $2^{k-1}$ for $k\ge 1$.
+        \item $T_k$ has a total of $(k+1)$ extrema $s_j = \cos(\frac{j\pi}{k}), j = 0, 1,\dots, k$ in the interval $[-1,1]$ such that $T_k(s_j) = (-1)^j$.
     \end{enumerate}
 \end{theorem}
 \begin{proof}
     The first three statements are straightforward after replacing the variable $x = \cos\theta$. The fourth statement is an immediate result, with induction through the recursion formula 
-    $T_{k+1}(x) = 2 x T_k(x) - T_{k-1}$. The last statement is trivial.
+    $T_{k+1}(x) = 2 x T_k(x) - T_{k-1}(x)$. The last statement is trivial.
 \end{proof}
 More importantly, the Chebyshev polynomial has the following optimality property. 
 \begin{theorem}
 \label{Thm: 2-Che-opt}
-    The optimal choice of interpolation nodes $\{x_j\}_{j=0}^{n}$ that minimize $\max |\omega(x)|$ is the extrema of Chebyshev polynomial $T_{{n+1}}$.
+    The optimal choice of interpolation nodes $\{x_j\}_{j=0}^{n}$ that minimize $\max |\omega(x)|$ are the zeros of Chebyshev polynomial $T_{{n+1}}$.
     \begin{equation}\label{EQ: CHEBY}
         \min_{x_j\in[-1,1]} \max_{x\in[-1,1]} |\omega(x)| =   \max_{x\in[-1,1]} \frac{1}{2^n}|T_{n+1}(x)|  = \frac{1}{2^n}
     \end{equation}
@@ -298,7 +320,7 @@ More importantly, the Chebyshev polynomial has the following optimality property
     $$T_{n+1} = 2^{n}(x - z_0)(x-z_1)\dots (x - z_{n}),$$
     therefore $\frac{1}{2^n} T_{n+1}(x)$ is a polynomial with leading coefficient as $1$. Since $$\max_{x\in[-1,1]} |T_{n+1}(x)| = 1,$$ it is clear that $\max_{x\in [-1,1]} \frac{1}{2^n}|T_{n+1}(x)| = \frac{1}{2^n}$, which is the second equality in~\eqref{EQ: CHEBY}. For the first equality, we try to prove it by contradiction. Let $x_0, x_1, \dots, x_n\in [-1, 1]$, such that 
     $$\max_{x\in[-1,1]}|\omega(x)| < \frac{1}{2^n},$$
-    then we define the polynomial $\psi(x) = \frac{1}{2^n}T_{n+1}(x)- \omega(x)$, its degree is at most $n$ due to cancellation, therefore at most have $n$ zeros. On the other side, because $\frac{1}{2^n}T_{n+1}(s_j) = \frac{1}{2^n}(-1)^j$ achieves the extrema at $s_j = \cos(\frac{j\pi}{n+1})$, $j=0,\dots, (n+1)$, the polynomial $\psi(s_j)$ must share the same sign of $\frac{1}{2^n}T_{n+1}(s_j)$. This means $\psi(x)$ changes sign $(n+1)$ times, hence $(n+1)$ zeros. It is a contradiction.
+    then we define the polynomial $\psi(x) = \frac{1}{2^n}T_{n+1}(x)- \omega(x)$, its degree is at most $n$ due to cancellation, therefore it has at most $n$ zeros. On the other side, because $\frac{1}{2^n}T_{n+1}(s_j) = \frac{1}{2^n}(-1)^j$ achieves the extrema at $s_j = \cos(\frac{j\pi}{n+1})$, $j=0,\dots, (n+1)$, the polynomial $\psi(s_j)$ must share the same sign of $\frac{1}{2^n}T_{n+1}(s_j)$. This means $\psi(x)$ changes sign $(n+1)$ times, hence $(n+1)$ zeros. It is a contradiction.
 \end{proof}
 \begin{definition}
     The interpolation nodes $z_j = \cos(\frac{(2j+1)\pi}{2(n+1)})$, $j = 0, 1, \dots, n$ are called ``\textit{Chebyshev nodes}''. These nodes are the zeros of Chebyshev polynomial $T_{n+1}$.
@@ -306,7 +328,7 @@ More importantly, the Chebyshev polynomial has the following optimality property
 We can generalize the above theorem to any interval $[a, b]$. One can define the affine transformation $\phi$ mapping $[-1,1]$ to $[a, b]$ by $\phi(x) = \frac{1}{2} (a + b + (b-a)x)$. It is not difficult to prove the following.
 \begin{corollary}
 \label{Cor: 2-Che-err-any}
-    The optimal choice of interpolation nodes that minimize $\max |\omega(x)|$ on $[a, b]$ are, $\phi(z_j)$ and 
+    The optimal choice of interpolation nodes that minimize $\max |\omega(x)|$ on $[a, b]$ are $\phi(z_j)$, and 
    $$\min_{x_j\in [a, b]} \max_{x\in [a, b]} |\omega(x)| = \frac{(b-a)^{n+1}}{2\cdot 4^n}.$$
    This bound is much smaller than the bound for equally spaced nodes.
 \end{corollary}
@@ -344,56 +366,100 @@ For the equally spaced nodes, this Lebesgue constant grows exponentially. In fac
     \begin{equation}
         p_n(x) = \sum_{k=0}^n \binom{nx}{k}  (-2)^k.
     \end{equation}
-    Let $x_{\ast} = \frac{1}{n \log n}$ and set $\mu = n x_{\ast}\in(0, \sfrac{1}{\log(3)})$. Then, for $k\ge 1$, we have 
+    Let $x_{\ast} = \frac{1}{n \log n}$ and set $\mu = n x_{\ast}\in(0, \sfrac{1}{\log(3)}]$. Then, for $k\ge 1$, we have 
     \begin{equation}
         \frac{ \binom{\mu}{k}  (-2)^k  }{ \binom{\mu}{k + 1}  (-2)^{k + 1} } = \frac{k+1}{2(k - \mu)} > \frac{1}{2}.
     \end{equation}
-    Therefore, 
+    \begin{corrblock}
+    Since $0<\mu<1$, the product $\mu(\mu-1)\cdots(\mu-k+1)$ has exactly $k-1$ negative factors. Therefore all the terms
+    \begin{equation*}
+        a_k := \binom{\mu}{k}(-2)^k = -\left|\binom{\mu}{k}\right|2^k,\quad k\ge 1,
+    \end{equation*}
+    are negative, and the above ratio bound gives $|a_k| > 2^{k-n}|a_n|$ for $1\le k<n$. Then
+    \begin{equation*}
+        |p_n(x_\ast)| = \left|1 - \sum_{k=1}^n|a_k|\right| \ge \sum_{k=1}^n|a_k| - 1 \ge |a_n|\sum_{k=1}^{n}2^{k-n} - 1.
+    \end{equation*}
+    \end{corrblock}
+    Therefore,
     \begin{equation}
     \begin{aligned}
-         \Lambda_n &\ge  |p_n(x_{\ast})| \ge \binom{\mu}{n}  (-2)^n \left(2 - \frac{1}{2^n}\right) - 1 \\
-         &=\exp\left( \log\mu - \log n + \sum_{k=1}^{n-1} \log\left(1 - \frac{\mu}{k}\right) \right) (2^{n+1} - 1) - 1.
+         \Lambda_n &\ge  |p_n(x_{\ast})| \ge \corr{\left|\binom{\mu}{n}\right|  2^n \left(2 - \frac{1}{2^{n-1}}\right)} - 1 \\
+         &=\exp\left( \log\mu - \log n + \sum_{k=1}^{n-1} \log\left(1 - \frac{\mu}{k}\right) \right) \corr{(2^{n+1} - 2)} - 1.
     \end{aligned}
     \end{equation}
-    Denote the positive constant $C = 2(1 - \sfrac{1}{\log(3)})$ and notice $\log(1 - x) \ge -x - \frac{x^2}{C}$ for all $x\in (0, \sfrac{1}{\log(3)})$, then 
+    Denote the positive constant $C = 2(1 - \sfrac{1}{\log(3)})$ and notice $\log(1 - x) \ge -x - \frac{x^2}{C}$ for all $x\in (0, \sfrac{1}{\log(3)}]$, then 
     \begin{equation}
     \begin{aligned}
-        \Lambda_n &\ge \frac{\mu}{n} \exp\left(- \mu\sum_{k=1}^{n-1}\frac{1}{k}\right) \exp\left(-\frac{\mu^2}{C} \sum_{k=1}^{n-1}\frac{1}{k^2}\right)(2^{n+1} - 1) - 1 \\
-        & \ge \frac{\mu}{n} \exp(-\mu (\log n + \gamma))\exp\left(-\frac{\pi^2\mu^2}{6C}\right)(2^{n+1} - 1) - 1 \\
-        & =\frac{2^{n+1}}{e n \log n} \left(1 + o(1)\right).
+        \Lambda_n &\ge \frac{\mu}{n} \exp\left(- \mu\sum_{k=1}^{n-1}\frac{1}{k}\right) \exp\left(-\frac{\mu^2}{C} \sum_{k=1}^{n-1}\frac{1}{k^2}\right)\corr{(2^{n+1} - 2)} - 1 \\
+        & \ge \frac{\mu}{n} \exp(-\mu (\log n + \gamma))\exp\left(-\frac{\pi^2\mu^2}{6C}\right)\corr{(2^{n+1} - 2)} - 1 \\
+        & =\frac{2^{n+1}}{e n \log n} \left(1 + o(1)\right)\corr{,}
     \end{aligned}
     \end{equation}
-    We notice that if $\|f\|_{\infty}\le 1$,  then $\|\delta_{+} f\|_{\infty}\le 2$, using~\eqref{EQ: NEWTON-FORM-EQUI}, the upper bound of $\Lambda_n$ can be estimated by
+    \corr{where we have used $\sum_{k=1}^{n-1}\frac{1}{k} < \log n + \gamma$ with Euler's constant $\gamma$, $\sum_{k\ge 1}\frac{1}{k^2} = \frac{\pi^2}{6}$, $\frac{\mu}{n} = \frac{1}{n\log n}$ and $e^{-\mu\log n} = e^{-1}$.}
+    We notice that if $\|f\|_{\infty}\le 1$,  then $\|\delta_{+} f\|_{\infty}\le 2$\corr{. More precisely, if $|f(x_j)|\le 1$ for all $j$, then
+    \begin{equation*}
+        |\delta_+^kf(0)| = \left|\sum_{i=0}^k\binom{k}{i}(-1)^{k-i}f(x_i)\right|\le 2^k.
+    \end{equation*}
+    Since $\lambda_n(x) = \max\{|p_n(x)| : |f(x_j)|\le 1,\ j = 0,\dots, n\}$,} using~\eqref{EQ: NEWTON-FORM-EQUI}, the upper bound of $\Lambda_n$ can be estimated by
     \begin{equation}
         \Lambda_n \le \sup_{x\in (0, 1)}\sum_{k=0}^n \left|\binom{nx}{k}\right| 2^k.
     \end{equation}
-    By symmetry, it is sufficient to consider $x\le \sfrac{1}{2}$, otherwise, a similar bound can be derived with the backward difference operator $\delta_{-}$. Hence, 
+    By symmetry \corr{of the nodes, $\lambda_n(x) = \lambda_n(1-x)$, so} it is sufficient to consider $x\le \sfrac{1}{2}$\corr{, which means $z = nx\in[0, \frac{n}{2}]$. Let $m = \lceil\frac{n}{2}\rceil$.} Hence,
     \begin{equation}
     \begin{aligned}
-        \Lambda_n &\le \sum_{k=0}^{\lceil \sfrac{n}{2} \rceil} \binom{\lceil \sfrac{n}{2} \rceil}{k} 2^k + \sup_{z\in (0, \sfrac{n}{2})}  \sum_{k=\lceil \sfrac{n}{2} \rceil + 1}^{n} \binom{z}{k} 2^k \\
-        &= 3^{ \lceil \sfrac{n}{2} \rceil } + \sum_{k = \lceil\sfrac{n}{2} \rceil + 1}^n  \frac{2^k}{e k \log k}\left(1 + o(1)\right),
+        \Lambda_n &\le \sum_{k=0}^{\lceil \sfrac{n}{2} \rceil} \binom{\lceil \sfrac{n}{2} \rceil}{k} 2^k + \sup_{z\in \corr{[0, \sfrac{n}{2}]}}  \sum_{k=\lceil \sfrac{n}{2} \rceil + 1}^{n} \left|\binom{z}{k}\right| 2^k \\
+        &\le 3^{ \lceil \sfrac{n}{2} \rceil } + \sum_{k = \lceil\sfrac{n}{2} \rceil + 1}^n  \corr{\frac{2^k}{e k \log k}},
     \end{aligned}
     \end{equation}
-    where the following inequalities are applied:  
+    where the following inequalities are applied:
     \begin{equation}
         \begin{aligned}
             &\left|\binom{z}{k}\right|\le \binom{\lceil \sfrac{n}{2} \rceil}{k},\quad \forall z,k\le \lceil \sfrac{n}{2} \rceil
         \end{aligned}
-    \end{equation} 
-    and $\forall k \ge \lceil\sfrac{n}{2} \rceil + 1$, 
-    \begin{equation}
-        \begin{aligned}
-            \sup_{z\in (0, \sfrac{n}{2})}\left|\binom{z}{k}\right| &=  \sup_{z\in (0, \sfrac{n}{2})} \frac{\sin(\pi(z - l))}{\pi k!} \Gamma(z+1)\Gamma(k - z) \\
-            &=\sup_{z\in (0, 1)} \frac{\sin(\pi(z - l))}{\pi k!} \Gamma(z+1)\Gamma(k - z) \quad (\text{by comparison})\\&\le \sup_{z\in (0, 1)}\frac{z}{k}\left(\frac{z+1}{k - z}\right)^z \quad (\text{by Gautschi's inequality})\\
-            &= \frac{1}{e k \log k}\left(1 + o(1)\right).
-        \end{aligned}
     \end{equation}
-    Therefore,  
+    and $\forall k \ge \lceil\sfrac{n}{2} \rceil + 1$,
     \begin{equation}
-        \Lambda_n \le 3^{\lceil \sfrac{n}{2}\rceil}+  \frac{1}{e \log n} \left( \sum_{k=\lceil \sfrac{n}{2}\rceil+1}^n \frac{2^k}{k}\right) (1 + o(1)) =  \frac{2^{n+1}}{e n \log n}  (1 + o(1)).
+        \corr{\sup_{z\in [0, \sfrac{n}{2}]}\left|\binom{z}{k}\right| \le \frac{1}{e k \log k}.}
     \end{equation}
+    \begin{corrblock}
+    We first prove the first inequality. Let $0\le z\le m$, $k\le m$ and $l = \lfloor z\rfloor$. If $k\le l$, the factors of $z(z-1)\cdots(z-k+1)$ are positive and bounded by $m, m-1,\dots, m-k+1$, respectively. If $k > l$, then
+    \begin{equation*}
+        |z(z-1)\cdots(z-k+1)| = \prod_{i=0}^{l}(z - i)\prod_{i=l+1}^{k-1}(i - z)\le (l+1)!\,(k-1-l)!\le k!,
+    \end{equation*}
+    which means $|\binom{z}{k}|\le 1\le\binom{m}{k}$.
+
+    For the second inequality, let $g_k(z) = |\binom{z}{k}|$ for $z\in[0, k-1]$, and notice that $z\le \frac{n}{2}\le m\le k-1$. Reversing the order of the factors, we see that $g_k(z) = g_k(k-1-z)$. Moreover,
+    \begin{equation*}
+        \frac{g_k(z+1)}{g_k(z)} = \frac{z+1}{k-1-z}\le 1\quad\text{for } 0\le z\le \frac{k-2}{2}.
+    \end{equation*}
+    After replacing $z$ by $k-1-z$ if $z>\frac{k-1}{2}$, we can decrease $z$ by integer steps without decreasing $g_k$ until $z\in[0,1)$. Therefore $\sup_{z\in[0,k-1]}g_k(z) = \sup_{\theta\in[0,1]}g_k(\theta)$. Using $1 - t\le e^{-t}$ and $\sum_{i=1}^{k-1}\frac{1}{i}\ge\int_1^k\frac{dt}{t} = \log k$, we obtain
+    \begin{equation*}
+    \begin{aligned}
+        g_k(\theta) = \frac{\theta}{k}\prod_{i=1}^{k-1}\left(1 - \frac{\theta}{i}\right)&\le \frac{\theta}{k}\exp\left(-\theta\sum_{i=1}^{k-1}\frac{1}{i}\right)\\
+        &\le\frac{\theta\, e^{-\theta\log k}}{k}\le \frac{1}{ek\log k},
+    \end{aligned}
+    \end{equation*}
+    since $\theta e^{-\theta L}$ attains its maximum $\frac{1}{eL}$ at $\theta = \frac{1}{L}$.
+
+    Finally, we compare $k\log k$ with $n\log n$. For $3\le k\le n$, we have $\log n\le\log k + \frac{n}{k} - 1$ and $\log k\ge 1$, therefore $\frac{\log n}{\log k}\le\frac{n}{k}$. Let $i = n - k\le\frac{n}{2}$, then the convexity of $t\mapsto(1-t)^{-2}$ on $[0,\frac{1}{2}]$ gives
+    \begin{equation*}
+        \frac{n\log n}{k\log k}\le\left(1 - \frac{i}{n}\right)^{-2}\le 1 + \frac{6i}{n}.
+    \end{equation*}
+    Writing $k = n - i$ in the second sum and using $m+1\ge 3$ and $\sum_{i\ge 0}2^{-i} = \sum_{i\ge 0}i2^{-i} = 2$, we obtain
+    \end{corrblock}
+    \begin{equation}
+    \begin{aligned}
+        \Lambda_n &\le 3^{\lceil \sfrac{n}{2}\rceil}+  \corr{\frac{2^n}{e n\log n}\sum_{i\ge 0}2^{-i}\left(1 + \frac{6i}{n}\right) = 3^{\lceil \sfrac{n}{2}\rceil} + \frac{2^{n+1}}{e n\log n}\left(1 + \frac{6}{n}\right)}\\
+        &=  \frac{2^{n+1}}{e n \log n}  (1 + o(1))\corr{,}
+    \end{aligned}
+    \end{equation}
+    \corr{because $3^{\lceil n/2\rceil}\le\sqrt{3}\,(\sqrt{3})^n$ and $(\sqrt{3}/2)^n\, n\log n\to 0$.}
 \end{proof}
-For the general case, it has been proved by Paul Erd{\"{o}}s (1964) that for any set of interpolation nodes, 
+For the general case, \corr{\cite{erdHos1964problems} proved that there is an absolute constant $C$ such that $\Lambda_n > \frac{2}{\pi}\log n - C$ for any set of interpolation nodes. Later,~\cite{brutman1978lebesgue} made the constant explicit,
+\begin{equation}
+    \Lambda_n > \frac{2}{\pi}\log(n+1) + 0.5212,\quad n\ge 2.
+\end{equation}
+Together with $\Lambda_n\ge 1$, we obtain}
 \begin{equation}
     \Lambda_n > \frac{2}{\pi}\log(n+1) + \frac{1}{2},\quad  n\ge 0.
 \end{equation}
@@ -401,13 +467,13 @@ As the number of nodes $n\to \infty$, $\Lambda_n \to \infty$. This leads to the 
 \begin{equation}
     \Lambda_{n, \textrm{Chebyshev}} < \frac{2}{\pi}\log(n+1) + 1.
 \end{equation}
-The set of nodes that minimizes $\Lambda_n$ is difficult to compute. A slightly better set of nodes than Chebyshev nodes are the \emph{ extended Chebyshev nodes}:
+The set of nodes that minimizes $\Lambda_n$ is difficult to compute. A slightly better set of nodes than Chebyshev nodes are the \emph{extended Chebyshev nodes}:
 \begin{equation}
-    \tilde{x}_j = \frac{\cos\left(\frac{2j+1}{2(n+1)\pi}\right)}{\cos\left(\frac{\pi}{2(n+1)}\right)}.
+    \tilde{x}_j = \frac{\cos\left(\frac{(2j+1)\pi}{2(n+1)}\right)}{\cos\left(\frac{\pi}{2(n+1)}\right)}.
 \end{equation}
 \subsection{Newton Form}
 \label{SSec: 2-New-For}
-The Newton form is useful when we dynamically add interpolation nodes. Consider the following scenario: we have already found an interpolation polynomial $f_k$ through the data $(x_0, y_0)$, $(x_1, y_1)$,$\dots$, $(x_k, y_k)$, then if an addition pair $(x_{k+1}, y_{k+1})$ is provided, how can we effectively transform $f_k$ to $f_{k+1}$? If we write, 
+The Newton form is useful when we dynamically add interpolation nodes. Consider the following scenario: we have already found an interpolation polynomial $f_k$ through the data $(x_0, y_0)$, $(x_1, y_1)$,$\dots$, $(x_k, y_k)$, then if an additional pair $(x_{k+1}, y_{k+1})$ is provided, how can we effectively transform $f_k$ to $f_{k+1}$? If we write, 
 $$f_{k+1}(x) = f_k(x) + c_{k+1} (x - x_0)(x - x_1)\dots (x - x_{k}), $$
 then $f_{k+1}(x_j) = f_k(x_j)$, $j = 0, 1,\dots, k$. Therefore, we only need to take care of the equality $f_{k+1}(x_{k+1}) = y_{k+1}$, which means that 
 \begin{equation}\label{EQ: CK}
@@ -415,9 +481,9 @@ then $f_{k+1}(x_j) = f_k(x_j)$, $j = 0, 1,\dots, k$. Therefore, we only need to 
 \end{equation}
 Such an inductive procedure produces the Newton form: 
 \begin{equation}\label{EQ: NEWTON}
-    f_n(x) = c_0 + c_1 ( x - x_0) + c_2 (x - x_0)(x - x_1)+\dots+c_{n}(x-x_0)\dots (x - x_{n-1}).
+    f_n(x) = c_0 + c_1 ( x - x_0) + c_2 (x - x_0)(x - x_1)+\dots+c_{n}(x-x_0)\dots (x - x_{n-1}),
 \end{equation}
-where the constant $c_j$ depends on $x_0, x_1, \dots, x_{j}$ only. Polynomials $\prod_{j=0}^k (x - x_j)$ are called \emph{Newton polynomials}. When the coefficients $c_k$ are known, the Newton form~\eqref{EQ: NEWTON} can be evaluated by the famous ``Horner's scheme'' (see Exercise~\ref{Prb: 1-Theo-3}), which is
+where the constant $c_j$ depends on $x_0, x_1, \dots, x_{j}$ only. Polynomials $\prod_{j=0}^k (x - x_j)$ are called \emph{Newton polynomials}. When the coefficients $c_k$ are known, the Newton form~\eqref{EQ: NEWTON} can be evaluated by the famous ``Horner's scheme'' (see \corr{Problem}~\ref{Prb: 1-Theo-3}), which is
 \begin{equation}\label{EQ: HORNER}
     f_n(x) = c_0 + (x-x_0)(c_1 + (x-x_1)(c_2 + (x-x_2)(c_3 + \dots))),
 \end{equation}
@@ -438,7 +504,7 @@ the evaluation order starts from the innermost part $c_n (x -x_{n-1})$. This for
 \end{definition}
 The following example graph helps to understand the relationships among the divided differences. 
 
-\begin{tcolorbox}
+\begin{tcolorbox}[left=2mm,right=2mm,fontupper=\small]
     \begin{equation}\label{EQ: ALG NEWTON}
     \begin{aligned}
         f[x_0] &               &\\ 
@@ -458,7 +524,7 @@ Calculating all the divided differences requires $\sfrac{3n^2}{2} +\cO(n)$ flops
 \label{Thm: 2-New-for}
     The interpolation polynomial $f_n$ in Newton form is given by, 
     \begin{equation}
-        f_n(x) = f[x_0] + f[x_0, x_1](x-x_0) + \dots + f[x_0, \dots, x_n](x - x_0)(x - x_1)\dots (x - x_{n-1}).
+        \begin{aligned}f_n(x) &= f[x_0] + f[x_0, x_1](x-x_0) + \dots \\&\quad + f[x_0, \dots, x_n](x - x_0)(x - x_1)\dots (x - x_{n-1}).\end{aligned}
     \end{equation}
     In other words, $c_k = f[x_0, \dots, x_k]$.
 \end{theorem}
@@ -477,7 +543,7 @@ Calculating all the divided differences requires $\sfrac{3n^2}{2} +\cO(n)$ flops
 \begin{remark}
     The divided difference $f[x_j, \dots, x_{j+k}]$ is the coefficient of leading power of the interpolating polynomial through $(x_j, f[x_j]), \dots, (x_{j+k}, f[x_{j+k}])$. It can be shown that 
     $$f[x_j, \dots, x_{j+k}] = \frac{1}{k!}f^{(k)}(\xi)$$
-    for some $\xi\in [a, b]$. See Exercise~\ref{Prb: 2-Theo-4}.
+    for some $\xi\in [a, b]$. See \corr{Problem}~\ref{Prb: 2-Theo-4}.
 \end{remark}
 \begin{remark}
 \label{Rem: 2-New-err}
@@ -495,7 +561,7 @@ Calculating all the divided differences requires $\sfrac{3n^2}{2} +\cO(n)$ flops
 \end{remark}
 \begin{remark}
     The algorithm to compute the divided difference can be more efficient with a single column to store diagonal elements. $\leadsto$ represents the number that is not changing.
-    \begin{tcolorbox}
+    \begin{tcolorbox}[left=2mm,right=2mm,fontupper=\small]
         \begin{equation}
         \begin{aligned}
             \color{red}{f[x_0]} &    \leadsto  \color{green}{f[x_0]}          & \leadsto& \color{cyan}{f[x_0]} &\leadsto& \color{blue}{f[x_0]} &\leadsto& \color{black}{f[x_0]}\\ 
@@ -511,17 +577,90 @@ Calculating all the divided differences requires $\sfrac{3n^2}{2} +\cO(n)$ flops
     \end{equation}
     \end{tcolorbox}
 \end{remark}
-% \subsection{Berstein Polynomial Interpolation}
-% The Berstein basis polynomial is defined by 
-% \begin{equation}
-%     b_{\nu, n}(x) = \binom{n}{\nu} x^{\nu}(1-x)^{n-\nu},\quad  \nu = 0,\dots, n
-% \end{equation}
+\begin{corrblock}
+\subsection{Bernstein Polynomials}
+\label{SSec: 2-Ber-Pol}
+Interpolation is not the only way to approximate a function by polynomials. In this subsection, we consider the Bernstein polynomials. They converge for every continuous function, although slowly, and they are the basis of the B\'ezier curves used in CAD. The Bernstein basis polynomials of degree $n$ on $[0, 1]$ are defined by
+\begin{equation}
+    b_{\nu, n}(x) = \binom{n}{\nu} x^{\nu}(1-x)^{n-\nu},\quad  \nu = 0,\dots, n.
+\end{equation}
+It is easy to see that they are nonnegative on $[0,1]$ and form a partition of unity,
+\begin{equation*}
+    \sum_{\nu=0}^n b_{\nu,n}(x) = (x + 1 - x)^n = 1.
+\end{equation*}
+They also satisfy the recursion
+\begin{equation*}
+    b_{\nu,n}(x) = (1-x)\,b_{\nu,n-1}(x) + x\, b_{\nu-1,n-1}(x)
+\end{equation*}
+with the convention $b_{-1,n-1} = b_{n,n-1} = 0$.
+\begin{definition}
+    For $f\in C([0,1])$, the Bernstein polynomial of degree $n$ is
+    \begin{equation}
+        (B_n f)(x) = \sum_{\nu=0}^n f\left(\frac{\nu}{n}\right) b_{\nu,n}(x).
+    \end{equation}
+\end{definition}
+The operator $B_n$ is linear and positive, that is, $f\ge 0$ implies $B_nf\ge 0$. It keeps the end values, $B_nf(0) = f(0)$ and $B_nf(1) = f(1)$. However, $B_nf(\frac{\nu}{n})\neq f(\frac{\nu}{n})$ for $0<\nu<n$ in general, therefore $B_nf$ is not an interpolating polynomial. Let $e_i(t) = t^i$ be the monomials. Using $\nu\binom{n}{\nu} = n\binom{n-1}{\nu-1}$ and $\nu(\nu-1)\binom{n}{\nu} = n(n-1)\binom{n-2}{\nu-2}$, it is not difficult to find
+\begin{equation}\label{EQ: BERN-MOM}
+    B_ne_0 = 1,\quad B_ne_1 = x,\quad B_ne_2 = x^2 + \frac{x(1-x)}{n},
+\end{equation}
+which means
+\begin{equation*}
+    \sum_{\nu=0}^n\left(x - \frac{\nu}{n}\right)^2 b_{\nu,n}(x) = B_ne_2 - 2xB_ne_1 + x^2B_ne_0 = \frac{x(1-x)}{n}.
+\end{equation*}
+\begin{theorem}
+\label{Thm: 2-Ber-Con}
+    Let $f\in C([0,1])$ and let $\omega(f;\delta) = \sup_{|x-y|\le\delta}|f(x) - f(y)|$ be its modulus of continuity. Then
+    \begin{equation}
+        \|f - B_nf\|_{\infty}\le\frac{5}{4}\,\omega\left(f; \frac{1}{\sqrt{n}}\right).
+    \end{equation}
+    In particular, $B_nf\to f$ uniformly on $[0,1]$, and every continuous function on $[0,1]$ is a uniform limit of polynomials (Weierstrass approximation theorem).
+\end{theorem}
+\begin{proof}
+    Let $\delta>0$. A segment of length $\lambda\delta$ can be split into $\lceil\lambda\rceil$ segments of length at most $\delta$, therefore
+    \begin{equation*}
+        \omega(f;\lambda\delta)\le\lceil\lambda\rceil\,\omega(f;\delta)\le(1 + \lambda^2)\,\omega(f;\delta),\quad \lambda\ge 0.
+    \end{equation*}
+    Let $\lambda = |x - t|/\delta$, then $|f(x) - f(t)|\le\left(1 + \frac{(x-t)^2}{\delta^2}\right)\omega(f;\delta)$. By the partition of unity, the positivity of $b_{\nu,n}$ and~\eqref{EQ: BERN-MOM}, we obtain
+    \begin{equation*}
+    \begin{aligned}
+        |f(x) - B_nf(x)|&\le\sum_{\nu=0}^n\left|f(x) - f\left(\frac{\nu}{n}\right)\right|b_{\nu,n}(x)\\
+        &\le\left(1 + \frac{x(1-x)}{n\delta^2}\right)\omega(f;\delta)\le\left(1 + \frac{1}{4n\delta^2}\right)\omega(f;\delta).
+    \end{aligned}
+    \end{equation*}
+    We choose $\delta = n^{-1/2}$. The last statement follows since $\omega(f;\delta)\to 0$ as $\delta\to 0$ by uniform continuity.
+\end{proof}
+For $f\in C^1([0,1])$, we have $\omega(f;\delta)\le\delta\|f'\|_{\infty}$, so the error is $\cO(n^{-1/2})$. Even for smooth $f$, the convergence is slow. In fact, $B_ne_2 - e_2 = \frac{x(1-x)}{n}$ exactly, and more generally, for $f\in C^2([0,1])$,
+\begin{equation}
+    \lim_{n\to\infty} n\left(B_nf(x) - f(x)\right) = \frac{1}{2}x(1-x)f''(x).
+\end{equation}
+This is Voronovskaya's theorem. It follows from the Taylor expansion of $f$ at $x$ together with~\eqref{EQ: BERN-MOM} and $\sum_{\nu}(x - \frac{\nu}{n})^4b_{\nu,n}(x) = \cO(n^{-2})$. Therefore, unlike Chebyshev interpolation, $B_nf$ cannot exploit higher smoothness of $f$.
+
+What the Bernstein polynomial offers instead is shape preservation. Since $b_{\nu,n}' = n(b_{\nu-1,n-1} - b_{\nu,n-1})$, summation by parts gives
+\begin{equation*}
+\begin{aligned}
+    (B_nf)'(x) &= n\sum_{\nu=0}^{n-1}\left[f\left(\tfrac{\nu+1}{n}\right) - f\left(\tfrac{\nu}{n}\right)\right]b_{\nu,n-1}(x),\\
+    (B_nf)''(x) &= n(n-1)\sum_{\nu=0}^{n-2}\left[f\left(\tfrac{\nu+2}{n}\right) - 2f\left(\tfrac{\nu+1}{n}\right) + f\left(\tfrac{\nu}{n}\right)\right]b_{\nu,n-2}(x).
+\end{aligned}
+\end{equation*}
+Therefore, if $f$ is nondecreasing (resp. convex), then so is $B_nf$. The interpolating polynomial does not have this property in general.
+\begin{remark}[B\'ezier curves]
+    In CAD, a polynomial curve is described by \emph{control points} $P_0,\dots, P_n\in\bbR^2$ through the B\'ezier curve
+    \begin{equation*}
+        C(t) = \sum_{\nu=0}^n P_\nu\, b_{\nu,n}(t),\quad t\in[0,1],
+    \end{equation*}
+    which is the Bernstein polynomial with the data $P_\nu$ in place of $f(\frac{\nu}{n})$. By the properties above, $C(0) = P_0$, $C(1) = P_n$, $C'(0) = n(P_1 - P_0)$, $C'(1) = n(P_n - P_{n-1})$, and the curve lies in the convex hull of the control points. The recursion of $b_{\nu,n}$ gives the \emph{de Casteljau algorithm}. We set $P_\nu^{(0)} = P_\nu$ and
+    \begin{equation}
+        P_\nu^{(r)} = (1-t)\,P_\nu^{(r-1)} + t\,P_{\nu+1}^{(r-1)},\quad\nu = 0,\dots, n-r,\quad r = 1,\dots, n,
+    \end{equation}
+    then $C(t) = P_0^{(n)}$, because $\sum_{\nu=0}^{n-r}P_\nu^{(r)}b_{\nu,n-r}(t)$ does not depend on $r$. The algorithm takes $\cO(n^2)$ flops and only forms convex combinations, which makes it numerically stable.
+\end{remark}
+\end{corrblock}
 
 \subsection{Hermite Polynomial Interpolation}
 \label{SSec: 2-Her-Pol-Int}
 The Lagrange polynomial interpolation only requires the values of the data function $h$ at each node. It can be generalized when the derivative values of $h$ are also available. 
 
-Let the tuple $(h(x_j), h^{(1)}(x_j), \dots, h^{(m_j)}(x_j))$ be the provided derivative values at the interpolation node $x_j$, $j=0,\dots, n$ and $m_j\ge 0$. $N = \sum_{j=0}^n (m_j + 1)$ is the total number of constraints. It can be shown that there exists a unique polynomial $H_{N-1}\in \Pi_{N-1}$ satisfies 
+Let the tuple $(h(x_j), h^{(1)}(x_j), \dots, h^{(m_j)}(x_j))$ be the provided derivative values at the interpolation node $x_j$, $j=0,\dots, n$ and $m_j\ge 0$. $N = \sum_{j=0}^n (m_j + 1)$ is the total number of constraints. It can be shown that there exists a unique polynomial $H_{N-1}\in \Pi_{N-1}$ that satisfies 
 $$H_{N-1}^{(k)}(x_j) = y_j^k:= h^{(k)}(x_j),\quad j=0,\dots, n,\quad 0\le k\le m_j.$$
 This polynomial is called \emph{Hermite interpolation polynomial}. The idea to construct the Hermite interpolation polynomial borrows from the Lagrange polynomials, which is to find a basis $L_{jk}$ such that 
 \begin{equation}\label{EQ: HERMITE CONSTRUCTION}
@@ -549,13 +688,13 @@ Periodic functions occur in many applications, that is, $f(x + T) = f(x)$, $x\in
 \subsection{Fourier Series}
 \label{SSec: 2-Fou-Ser}
 \begin{definition}
-    For $n\ge 0$, we defined $F_n$ the space of trigonometric polynomials 
+    For $n\ge 0$, we define $F_n$ as the space of trigonometric polynomials 
     \begin{equation}
         F_n := \{f(x) \mid f(x) = \frac{a_0}{2} + \sum_{k=1}^n a_k \cos kx + \sum_{k=1}^n b_k \sin kx,\; a_k, b_k\in\bbR\}.
     \end{equation}
     The coefficients $a_0,\dots, a_n$, $b_1,\dots, b_n$ can be also chosen as complex numbers. $f\in F_n$ is said to be of degree $n$ if $|a_n| + |b_n| > 0$.
 \end{definition}
-The concept of ``degree'' here can be validated by the addition theorem of trigonometric functions. For instance, if $f_1\in F_k$, $f_2\in F_l$, then $f_1 f_2 \in F_{k+l}$. In the next, we discuss the uniqueness of the interpolation with the trigonometric polynomial.
+The concept of ``degree'' here can be validated by the addition theorem of trigonometric functions. For instance, if $f_1\in F_k$, $f_2\in F_l$, then $f_1 f_2 \in F_{k+l}$. In the \corr{following}, we discuss the uniqueness of the interpolation with the trigonometric polynomial.
 \begin{lemma}
 \label{Lem: 2-Tri-pl-zer}
     A trigonometric polynomial $f\in F_n$ that has more than $2n$ zeros in $[0, 2\pi)$ must vanish identically.
@@ -563,7 +702,7 @@ The concept of ``degree'' here can be validated by the addition theorem of trigo
 \begin{proof}
     Rewrite the trigonometric function in the form of 
     \begin{equation}\label{EQ: COMPLEX}
-        f_n(x) = \sum_{k=-n}^{n} \gamma_k e^{ik x}. 
+        f_n(x) = \sum_{k=-n}^{n} \gamma_k e^{ik x}, 
     \end{equation}
     where $\gamma_0 = \frac{1}{2}a_0$ and $\gamma_{k} = \frac{1}{2}(a_k - ib_k)$ and $\gamma_{-k} = \frac{1}{2}(a_k + i b_k)$, $k=1,\dots, n$. Then substitute $z = e^{ix}$ and set 
     \begin{eqnarray}
@@ -572,14 +711,14 @@ The concept of ``degree'' here can be validated by the addition theorem of trigo
     one can rewrite $f_n(x) = z^{-n} p(z)$. If $f_n(x)$ has more than $2n$ zeros, then $p(z)$ has more than $2n$ zeros, which is a contradiction since $p(z)$ is a polynomial of degree $2n$.
 \end{proof}
 \begin{remark}
-    Since $\sin nx\in F_n$ has $2n$ zeros $\frac{\pi j}{n}$, $j=0,\dots, 2n-1$, it means to uniquely determine a trigonometric polynomial in $F_n$, exactly $2n+1$ values are needed. This is also known as the ``Nyquist-Shanon sampling theorem''.
+    Since $\sin nx\in F_n$ has $2n$ zeros $\frac{\pi j}{n}$, $j=0,\dots, 2n-1$, it means to uniquely determine a trigonometric polynomial in $F_n$, exactly $2n+1$ values are needed. This is also known as the ``Nyquist\corr{--}Shannon sampling theorem''.
 \end{remark}
-A direct corollary is the linear independence of the functions $1$, $\cos k x$ and $\sin k x$, $k = 1, \dots n$, these $(2n+1)$ functions form a natural basis for the trigonometric polynomial space $F_n$. 
+A direct corollary is the linear independence of the functions $1$, $\cos k x$ and $\sin k x$, $k = 1, \dots, n$, these $(2n+1)$ functions form a natural basis for the trigonometric polynomial space $F_n$. 
 \begin{corollary}
 \label{Cor: 2-Fou-bas-ind}
     The functions $1, \cos kx, \sin kx$, $k=1,\dots, n$ are linearly independent on $C [0, 2\pi]$, hence $F_n$ is a $(2n+1)$ dimensional space.
 \end{corollary}
-To determine the coefficients $a_k, b_k$ from $(2n+1)$ data pairs $(x_j, y_j)$, $j=0, \dots, 2n$. We follow the idea of Lagrange polynomials by creating the basis polynomial $l_k(x)$ such that
+To determine the coefficients $a_k, b_k$ from $(2n+1)$ data pairs $(x_j, y_j)$, $j=0, \dots, 2n$, we follow the idea of Lagrange polynomials by creating the basis polynomial $l_k(x)$ such that
 \begin{eqnarray}
     l_k(x_j) = \begin{cases}
         1, &j = k,\\
@@ -587,7 +726,7 @@ To determine the coefficients $a_k, b_k$ from $(2n+1)$ data pairs $(x_j, y_j)$, 
     \end{cases} 
 \end{eqnarray}
 \begin{remark}
-    A natural idea is replacing $x - x_j$ in the Lagrange basis by $\sin(x - x_j)$ and produce something like 
+    A natural idea is replacing $x - x_j$ in the Lagrange basis by $\sin(x - x_j)$ and producing something like 
 $$\prod_{j=0, j\neq k}^{2n}\frac{\sin(x - x_j)}{\sin(x_k - x_j)}$$
 but $\sin(x - x_j)$ has two roots on $[0, 2\pi)$, therefore we need to rescale it to $[0, \pi)$.
 \end{remark}
@@ -606,7 +745,11 @@ but $\sin(x - x_j)$ has two roots on $[0, 2\pi)$, therefore we need to rescale i
         \sin(\frac{x-x_0}{2})\sin(\frac{x-x_1}{2}) = \frac{1}{2}\cos\left( \frac{x_0 - x_1}{2}\right) - \frac{1}{2}\cos\left(\frac{2x - x_0 - x_1}{2}\right)\in F_1.
     \end{eqnarray}
 \end{proof}
-Computationally, we can reuse the previously known barycentric form, but there exist better methods. For simplicity, we consider the equal space nodes in the following (non-uniform nodes could achieve the same complexity though). 
+Computationally, we can reuse the \corr{barycentric form of Remark~\ref{Rem: 2-Bary}. The constant function $1\in F_n$ is interpolated exactly, which means $\sum_{k=0}^{2n}l_k\equiv 1$. Dividing $f_n = \sum_k y_kl_k$ by this identity, we obtain
+\begin{equation}
+    f_n(x) = \frac{\sum_{k=0}^{2n} w_ky_k\big/\sin\frac{x - x_k}{2}}{\sum_{k=0}^{2n} w_k\big/\sin\frac{x - x_k}{2}},\quad w_k = \prod_{j=0, j\neq k}^{2n}\frac{1}{\sin\frac{x_k - x_j}{2}}.
+\end{equation}
+For the equally spaced nodes below, $w_k\propto(-1)^k$. Once the weights are known, the evaluation costs $\cO(n)$ flops per point}, but there exist better methods. For simplicity, we consider the equally spaced nodes in the following (non-uniform nodes could achieve the same complexity though). 
 \begin{eqnarray}
     x_j = \frac{2\pi j}{2n + 1}, \quad j = 0, \dots, 2n. 
 \end{eqnarray}
@@ -616,7 +759,7 @@ We will try to locate the coefficients $\gamma_k$ in the complex form (see~\eqre
 \end{equation}
 Use the property of the functions $e^{ikx_j}$ that 
 \begin{equation}
-    \sum_{k=0}^{2n} e^{ik x_j} = \begin{cases}
+    \sum_{j=0}^{2n} e^{ik x_j} = \begin{cases}
         2n+1, & k = 0\\
         0, &\text{otherwise}.
     \end{cases}
@@ -631,7 +774,7 @@ Therefore, we can compute
 \end{equation}
 When the coefficients $\gamma_m$ are known, Horner's scheme can be employed to evaluate the trigonometric polynomial in $\cO(n)$ time complexity.  However, naive computing of all the coefficients $\gamma_k$ will cost $\cO(n^2)$ flops. The fast Fourier transform can reduce the time complexity to $\cO(n\log n)$.
 \begin{remark}
-    For an even number of equally spaced nodes $x_j = \frac{j\pi}{n}$, $0\le j\le 2n-1$, the basis $\sin( n x)$ equals to zero constantly. There are $2n$ coefficients to be determined only. We can derive a similar formula as~\eqref{EQ: GAMMA} by replacing $(2n+1)$ with $2n$.
+    For an even number of equally spaced nodes $x_j = \frac{j\pi}{n}$, $0\le j\le 2n-1$, the basis $\sin( n x)$ equals zero at all the nodes. There are $2n$ coefficients to be determined only. We can derive a similar formula as~\eqref{EQ: GAMMA} by replacing $(2n+1)$ with $2n$.
 \end{remark}
 
 \subsection{Fast Fourier Transform}
@@ -639,7 +782,7 @@ When the coefficients $\gamma_m$ are known, Horner's scheme can be employed to e
 The discrete Fourier transform $\textup{\texttt{DFT}}$ of a vector $\ba = (a_0, \dots, a_{n-1})$ is to evaluate the following vector:
 $$\textup{\texttt{DFT}}(\ba)_{k} := \frac{1}{n}\sum_{j=0}^{n-1} a_je^{-2\pi i jk/n},\quad k = 0,\dots, n-1.$$
 This is the exact formula to compute the coefficients for the trigonometric interpolation polynomial. Such transform is most efficiently calculated through the fast Fourier transform (\texttt{fft}).
-The fast Fourier transform exploits the symmetry in $e^{2\pi i j/n}$ when $n$ is the power of two using divide-and-conquer. Let $\omega = e^{-2\pi i/n}$ and define $c_k$ as 
+The fast Fourier transform exploits the symmetry in $e^{2\pi i j/n}$ when $n$ is a power of two using divide-and-conquer. Let $\omega = e^{-2\pi i/n}$ and define $c_k$ as 
 \begin{equation}
     c_k = \frac{1}{n}\sum_{j=0}^{n-1} y_j\omega^{jk},\quad k = 0,\dots, n-1.
 \end{equation}
@@ -663,14 +806,14 @@ The second term includes $2m$ multiplications and $2m$ additions in~\eqref{EQ: C
         f(n)& = 2f(\frac{n}{2}) + 2n \\
 &= 4f(\frac{n}{4}) + 2 n + 2n \\ 
 &=\dots \\
-&= n f(1) + \underbrace{2n + \dots + 2n}_{\log_2 n \text{ times}} = 2n \log_2 n.
+&= n f(1) + \underbrace{2n + \dots + 2n}_{\log_2 n \text{ times}} = 2n \log_2 n\corr{,}
     \end{aligned}
 \end{equation}
 since $f(1) = 0$, no computation is needed in this case.  The \texttt{fft} is usually a standard routine in modern scientific computing software. 
 
 \subsection{Interpolation Error of Trigonometric Polynomial}
 \label{SSec: 2-Int-Err-Tri-Pol}
-The $L^2$ error estimate will be discussed at a later point. This part only focuses on the $L^{\infty}$ error estimate. We will need the following lemma, the proof is left as an exercise (see Exercise~\ref{Prb: 2-Theo-6}).
+\corr{We first discuss the $L^{\infty}$ error estimate.} We will need the following lemma, the proof is left as an exercise (see \corr{Problem}~\ref{Prb: 2-Theo-6}).
 \begin{lemma}
 \label{Lem: 2-Dir-Ker}
     Let $g(x)$ be the truncated Fourier series of $f(x)$
@@ -686,12 +829,12 @@ The $L^2$ error estimate will be discussed at a later point. This part only focu
 \end{lemma}
 \begin{theorem}[Uniform convergence for H\"older continuous functions]
 \label{Thm: 2-Uni-Conv-C2}
-    If $f\in C^{0,\alpha}(\bbR)$ is a $2\pi$-period function, then the trigonometric interpolation polynomial with $2n+1$ equally spaced nodes converges uniformly as the number of nodes tends to infinity.
+    If $f\in C^{0,\alpha}(\bbR)$ is a $2\pi$-periodic function, then the trigonometric interpolation polynomial with $2n+1$ equally spaced nodes converges uniformly as the number of nodes tends to infinity.
 \end{theorem}
 \begin{proof}
-    Since $f\in C^{0,\alpha}(\bbR)$, there exists a constant $K > 0$ that $|f(x) - f(y) |\le K |x - y|^{\alpha}$. Let $g(x)$ be the truncated Fourier series
+    Since $f\in C^{0,\alpha}(\bbR)$, there exists a constant $K > 0$ such that $|f(x) - f(y) |\le K |x - y|^{\alpha}$. Let $g(x)$ be the truncated Fourier series
     $$g(x) = \sum_{s = -n}^n \gamma_s e^{is x},\quad \gamma_s = \frac{1}{2\pi}\int_{0}^{2\pi} f(x) e^{-isx} dx$$
-   and denote $h(x) = f(x)- g(x) = \sum_{|s| > n} \gamma_s e^{isx}$ the reminder. The interpolation polynomial satisfies
+   and denote $h(x) = f(x)- g(x) = \sum_{|s| > n} \gamma_s e^{isx}$ the remainder. The interpolation polynomial satisfies
     \begin{equation}
         \begin{aligned}
             f_n(x)& = \sum_{m=-n}^n \left(\frac{1}{2n+1}\sum_{j=0}^{2n} y_j e^{-im x_j}\right) e^{im x}  \\
@@ -726,30 +869,98 @@ The $L^2$ error estimate will be discussed at a later point. This part only focu
     \begin{equation}
          \int_{\frac{(2k-1)\pi}{2n+1}}^{\frac{(2k+1)\pi}{2n+1}} \sin\left(\frac{(2n+1) y}{2}\right) dy = 0,
     \end{equation}
-    then for any $y'\in \cI_k:= \left(\frac{(2k-1)\pi}{2n+1}, \frac{(2k+1)\pi}{2n+1}\right)$, we have 
+    then for \corr{$k\neq 0$ and} any $y'\in \cI_k:= \left(\frac{(2k-1)\pi}{2n+1}, \frac{(2k+1)\pi}{2n+1}\right)$, we have 
     \begin{equation}
     \label{EQ: CANCELLATION F}
     \begin{aligned}
     &\left| \int_{\frac{(2k-1)\pi}{2n+1}}^{\frac{(2k+1)\pi}{2n+1}} \frac{\sin((2n+1) y/2)}{\sin(y/2)}  (f(x) - f(x - y) ) dy \right| \\
     &= \left| \int_{\frac{(2k-1)\pi}{2n+1}}^{\frac{(2k+1)\pi}{2n+1}} \sin((2n+1) y/2)  \left( \frac{(f(x) - f(x - y) )}{\sin(y/2)} - \frac{(f(x) - f(x - y') )}{\sin(y'/2)} \right) dy \right| \\
     &\le \frac{4}{2n+1}\sup_{y,y'\in \cI_k} \left| \frac{(f(x) - f(x - y) )}{\sin(y/2)} - \frac{(f(x) - f(x - y') )}{\sin(y'/2)} \right|\\
-    &\le \frac{4K}{2n+1}\left(\frac{\frac{\pi}{2n+1}\left|\frac{(2|k|+1)\pi}{2n+1}\right|^{\alpha}+ \frac{(2|k|+1)\pi}{4n+2}\left|\frac{2\pi}{2n+1}\right|^{\alpha}}{\left|\frac{(2|k|-1)\pi}{4n+2}\right|^2}\right)\\
-    &=\frac{8K\pi^{\alpha-1}}{(2n+1)^{\alpha}} \left( \frac{2(2|k|+1)^{\alpha}}{(2|k|-1)^2}+ 2^{\alpha}\frac{2|k|+1}{(2|k|-1)^2} \right),
+    &\le \frac{4K}{2n+1}\left(\frac{\frac{\pi}{2n+1}\left|\frac{(2|k|+1)\pi}{2n+1}\right|^{\alpha}+ \frac{(2|k|+1)\pi}{4n+2}\left|\frac{2\pi}{2n+1}\right|^{\alpha}}{\corr{\left|\frac{2|k|-1}{2n+1}\right|^2}}\right)\\
+    &=\corr{\frac{2K\pi^{\alpha+1}}{(2n+1)^{\alpha}}} \left( \frac{2(2|k|+1)^{\alpha}}{(2|k|-1)^2}+ 2^{\alpha}\frac{2|k|+1}{(2|k|-1)^2} \right),
     \end{aligned}
     \end{equation}
+    \corr{where we have used $|\sin\frac{y}{2} - \sin\frac{y'}{2}|\le\frac{|y - y'|}{2}\le\frac{\pi}{2n+1}$, $|\sin\frac{y}{2}|\le\frac{|y|}{2}$ and $|f(x) - f(x-y)|\le K|y|^\alpha$. In the denominator, we have used $|\sin\frac{y}{2}|\ge\frac{|y|}{\pi}\ge\frac{2|k|-1}{2n+1}$ for $y\in\cI_k$, which follows from $\sin t\ge\frac{2t}{\pi}$ on $[0,\frac{\pi}{2}]$. For $k = 0$, the interval $\cI_0$ contains $y = 0$, and we use $|D_n(y)|\le 2n+1$ instead:
+    \begin{equation*}
+    \begin{aligned}
+        \left|\int_{\cI_0}D_n(y)(f(x) - f(x-y))\,dy\right|&\le(2n+1)K\int_{-\frac{\pi}{2n+1}}^{\frac{\pi}{2n+1}}|y|^{\alpha}dy\\
+        &= \frac{2K\pi^{\alpha+1}}{(\alpha+1)(2n+1)^{\alpha}}.
+    \end{aligned}
+    \end{equation*}}
     Because $\left|\frac{2|k|-1}{2|k|+1}\right|\ge \frac{1}{3}$ for all $k\in\bbN$, we obtain the bound for $h$:
     \begin{equation}
     \begin{aligned}
-        |h(x)| &\le  \frac{4K\pi^{\alpha-2}}{(2n+1)^{\alpha}} \sum_{k=-n}^{n}  \left( \frac{2(2|k|+1)^{\alpha}}{(2|k|-1)^2}+ 2^{\alpha}\frac{2|k|+1}{(2|k|-1)^2} \right)\\&
-        \le  \frac{36K\pi^{\alpha-2}}{(2n+1)^{\alpha}} \sum_{k=-n}^{n}  \left( \frac{2}{(2|k|+1)^{2-\alpha}}+ \frac{ 2^{\alpha}}{(2|k|+1)} \right)\\
+        |h(x)| &\le  \corr{\frac{K\pi^{\alpha}}{(\alpha+1)(2n+1)^{\alpha}}}\\&\quad\corr{+ \frac{K\pi^{\alpha}}{(2n+1)^{\alpha}} \sum_{0<|k|\le n}}  \left( \frac{2(2|k|+1)^{\alpha}}{(2|k|-1)^2}+ 2^{\alpha}\frac{2|k|+1}{(2|k|-1)^2} \right)\\&
+        \le  \corr{\frac{K\pi^{\alpha}}{(\alpha+1)(2n+1)^{\alpha}}}\\&\quad\corr{+ \frac{9K\pi^{\alpha}}{(2n+1)^{\alpha}} \sum_{0<|k|\le n}}  \left( \frac{2}{(2|k|+1)^{2-\alpha}}+ \frac{ 2^{\alpha}}{(2|k|+1)} \right)\\
         &= \cO(n^{-\alpha} \log n).
     \end{aligned}
     \end{equation}
     Therefore $|f - f_n|=\cO( n^{-\alpha} |\log n|^2 )$.
 \end{proof}
 \begin{remark}
-    The uniform convergence of trigonometric polynomial interpolation be further extended to general continuous functions with \emph{modulus of continuity} $\omega(f;\tau)$ satisfying $$\omega(f;\frac{1}{n})|\log n|^2 \to 0$$ as $n\to\infty$. The estimate of $\|h\|_{\infty}$ matches the work of Dunham Jackson (1913). More related topics are discussed in Chapter~\ref{Ch: 4-App}.
+    The uniform convergence of trigonometric polynomial interpolation can be further extended to general continuous functions with \emph{modulus of continuity} $\omega(f;\tau)$ satisfying $$\omega(f;\frac{1}{n})|\log n|^2 \to 0$$ as $n\to\infty$. The estimate of $\|h\|_{\infty}$ matches the work of Dunham Jackson (1913). More related topics are discussed in Chapter~\ref{Ch: 4-App}.
 \end{remark}
+\begin{corrblock}
+In the $L^2$ norm, the analysis only involves the Fourier coefficients. Let $f(x) = \sum_{k\in\bbZ}\gamma_ke^{ikx}$ with $\sum_k|\gamma_k|<\infty$. Then $f$ is continuous and its Fourier series converges at every point. Let
+\begin{equation*}
+    I_nf := f_n = \sum_{|m|\le n}\tilde\gamma_me^{imx}
+\end{equation*}
+be its trigonometric interpolant at the nodes $x_j = \frac{2\pi j}{2n+1}$, where $\tilde\gamma_m$ is given by~\eqref{EQ: GAMMA} with $y_j = f(x_j)$. We insert the Fourier series of $f$ into~\eqref{EQ: GAMMA} and use
+\begin{equation*}
+    \sum_{j=0}^{2n}e^{i(k-m)x_j} = \begin{cases}
+        2n+1, & k - m\in(2n+1)\bbZ,\\
+        0, & \text{otherwise},
+    \end{cases}
+\end{equation*}
+then we obtain the \emph{aliasing formula}
+\begin{equation}\label{EQ: ALIASING}
+    \tilde\gamma_m = \sum_{l\in\bbZ}\gamma_{m+l(2n+1)},\quad |m|\le n.
+\end{equation}
+In other words, on the grid the frequency $m + l(2n+1)$ cannot be distinguished from $m$. Therefore,
+\begin{equation*}
+    f - I_nf = \sum_{|k|>n}\gamma_ke^{ikx} - \sum_{|m|\le n}\Big(\sum_{l\neq 0}\gamma_{m+l(2n+1)}\Big)e^{imx},
+\end{equation*}
+and Parseval's identity gives
+\begin{equation}\label{EQ: TRI-L2-ERR}
+    \|f - I_nf\|_{L^2(0,2\pi)}^2 = 2\pi\sum_{|k|>n}|\gamma_k|^2 + 2\pi\sum_{|m|\le n}\Big|\sum_{l\neq 0}\gamma_{m+l(2n+1)}\Big|^2.
+\end{equation}
+The first term is the error of the truncated Fourier series. The second (aliasing) term cannot be bounded by the first one in general, but it can be under a mild smoothness assumption. For $s\ge 0$, we define
+\begin{equation*}
+    |f|_{H^s}^2 := 2\pi\sum_{k\in\bbZ}|k|^{2s}|\gamma_k|^2.
+\end{equation*}
+For integer $s$, we have $|f|_{H^s} = \|f^{(s)}\|_{L^2(0,2\pi)}$.
+\begin{theorem}[$L^2$ error]
+\label{Thm: 2-Tri-L2}
+    Let $s>\frac{1}{2}$ and let $f$ be $2\pi$-periodic with $|f|_{H^s}<\infty$. Then
+    \begin{equation}
+    \begin{aligned}
+        \|f - I_nf\|_{L^2(0,2\pi)}&\le\sqrt{1 + 2\zeta(2s)}\; n^{-s}\Big(2\pi\sum_{|k|>n}|k|^{2s}|\gamma_k|^2\Big)^{1/2}\\
+        &\le\sqrt{1 + 2\zeta(2s)}\; n^{-s}|f|_{H^s},
+    \end{aligned}
+    \end{equation}
+    where $\zeta(2s) = \sum_{l\ge 1}l^{-2s}$.
+\end{theorem}
+\begin{proof}
+    By the Cauchy--Schwarz inequality,
+    \begin{equation*}
+        \sum_{k\neq 0}|\gamma_k|\le\Big(\sum_{k\neq 0}|k|^{-2s}\Big)^{1/2}\Big(\sum_{k}|k|^{2s}|\gamma_k|^2\Big)^{1/2}<\infty,
+    \end{equation*}
+    so~\eqref{EQ: TRI-L2-ERR} applies. Its first term is at most $2\pi(n+1)^{-2s}\sum_{|k|>n}|k|^{2s}|\gamma_k|^2$. For $|m|\le n$ and $l\neq 0$, we have
+    \begin{equation*}
+        |m + l(2n+1)|\ge|l|(2n+1) - n\ge\frac{|l|(2n+1)}{2}>|l|\,n,
+    \end{equation*}
+    then by the Cauchy--Schwarz inequality again,
+    \begin{equation*}
+        \Big|\sum_{l\neq 0}\gamma_{m+l(2n+1)}\Big|^2\le\frac{2\zeta(2s)}{n^{2s}}\sum_{l\neq 0}|m + l(2n+1)|^{2s}|\gamma_{m+l(2n+1)}|^2.
+    \end{equation*}
+    As $m$ runs over $|m|\le n$ and $l$ over $\bbZ\setminus\{0\}$, the index $m + l(2n+1)$ runs exactly once over $\{k\in\bbZ: |k|>n\}$. Summing over $m$ and adding the first term, we prove the claim.
+\end{proof}
+For example, let $f\in C^2$ be $2\pi$-periodic. Since $2\zeta(4) = \frac{\pi^4}{45}$, we have
+\begin{equation*}
+    \|f - I_nf\|_{L^2}\le\sqrt{1 + \frac{\pi^4}{45}}\;n^{-2}\|f''\|_{L^2}.
+\end{equation*}
+If $f$ is analytic and periodic, then $|\gamma_k|$ decays exponentially, and so does the error. Compared with the bound $\cO(n^{-\alpha}\log^2n)$ in the proof of Theorem~\ref{Thm: 2-Uni-Conv-C2}, there is no logarithmic factor, and the rate improves with the smoothness of $f$.
+\end{corrblock}
 
 \section{Spline Interpolation}
 \label{Sec: 2-Spl-Int}
@@ -762,16 +973,17 @@ It has been seen that increasing the number of interpolation nodes will not alwa
     \end{equation}
     The spline function $s_k$ is $(k-1)$-times continuously differentiable and piecewise polynomial of degree $k$.
 \end{definition}
-Then the space of splines $s_k$ will be $(n + k)$ dimension: each interval has $(k+1)$ dimensions, each interface imposes $k$ constraints, therefore $n (k+ 1) - (n-1) k = n + k$ dimensions. This shows that to determine a spline on the nodes uniquely, we will require $n+1$ interpolation values and $k-1$ additional constraints. Usual choices are
+Then the space of splines $s_k$ will be $(n + k)$-dimensional: each interval has $(k+1)$ dimensions, each interface imposes $k$ constraints, therefore $n (k+ 1) - (n-1) k = n + k$ dimensions. This shows that to determine a spline on the nodes uniquely, we will require $n+1$ interpolation values and $k-1$ additional constraints. Usual choices are
 \begin{enumerate}
     \item periodic splines. $s_k^{(m)}(a) = s_k^{(m)}(b)$ for $m = 0, 1, \dots, k-1$.
     \item natural splines. $s_k^{(l+j)}(a) = s_k^{(l+j)}(b) = 0$, $j = 0, 1,\dots, l-2$ and $k = 2l-1$ with $l\ge 2$.
+    \item \corr{complete (clamped) splines, if the derivatives of the underlying function $f$ are available. $s_k^{(j)}(a) = f^{(j)}(a)$ and $s_k^{(j)}(b) = f^{(j)}(b)$, $j = 1,\dots, l-1$, where $k = 2l-1$ with $l\ge 2$.}
 \end{enumerate}
 In the following, we discuss some useful examples of spline. 
 \subsection{Linear Splines}
 The linear splines are a special case of splines. It uses piecewise linear polynomials on each subinterval and does not impose any derivative continuity. Let $y_j$ be the interpolation values at nodes $x_j$, respectively. The interpolation has an explicit form:
 \begin{equation}
-    s_1(x) = y_{j-1} + \frac{x - x_{j-1}}{x_j - x_{j-1}} y_j
+    s_1(x) = y_{j-1} + \frac{x - x_{j-1}}{x_j - x_{j-1}} (y_j - y_{j-1})
 \end{equation}
 on the interval $[x_{j-1}, x_j]$. It can be represented as a linear combination of the ``hat'' basis function $\theta_j(x)$, defined by
 \begin{equation}
@@ -785,7 +997,7 @@ then $s_1(x)$ can be written as
 $$s_1(x) = \sum_{j=0}^n \theta_j(x) y_j.$$
 The interpolation error can be derived directly from the previous theory for two interpolation nodes. Let $f\in C^2([a, b])$, then on $[x_{j-1}, x_j]$, the interpolation error is 
 \begin{equation}
-    \frac{1}{2!}f''(\xi) (x - x_{j-1})(x - x_j) \le \frac{1}{8} \|f''\|_{\infty} |x_j - x_{j-1}|^2.
+    \left|\frac{1}{2!}f''(\xi) (x - x_{j-1})(x - x_j)\right| \le \frac{1}{8} \|f''\|_{\infty} |x_j - x_{j-1}|^2.
 \end{equation}
 Therefore, the interpolation error on $[a, b]$ is $\frac{1}{8} \|f''\|_{\infty} h^2$, where $h = \max|x_j - x_{j-1}|$. Once $f''$ is not uniformly bounded or even $f'$ is not well-defined somewhere, e.g., $f\in C^{0,\alpha}[a, b]$, the interpolation error will be replaced by the modulus of continuity. On $x\in [x_j, x_{j+1}]$, we have 
 \begin{equation}
@@ -804,7 +1016,7 @@ where $h_j = x_j - x_{j-1}$, $M_j = \dd{s_3}(x_j)$. Integrating the above formul
 \begin{equation}
     s_3(x) = M_{j-1} \frac{(x_j - x)^3}{6 h_j} + M_j \frac{(x - x_{j-1})^3}{6h_j} + A_j (x - x_{j-1}) + B_j
 \end{equation}
-The additional constants $A_j, B_j$ can be determined by imposing $f(x_{j-1}) = y_{j-1}$ and $f(x_j) = y_j$. That is 
+The additional constants $A_j, B_j$ can be determined by imposing $s_3(x_{j-1}) = y_{j-1}$ and $s_3(x_j) = y_j$. That is 
 \begin{equation}
     A_j = \frac{y_j - y_{j-1}}{h_j} - \frac{h_j}{6}(M_j - M_{j-1}),\quad 
     B_j = y_{j-1}-  M_{j-1} \frac{h_j^2}{6}.
@@ -823,7 +1035,8 @@ That is equivalent to $j=1,\dots, n-1$,
 \end{equation}
 We can write the corresponding equations into a tridiagonal linear system 
 \begin{equation}
-    \begin{pmatrix}
+    \begin{aligned}
+    &\begin{pmatrix}
         \frac{h_1}{6} & \frac{h_1 + h_{2}}{3} & \frac{h_{2}}{6} & \\\\
         &\frac{h_2}{6} & \frac{h_2 + h_{3}}{3} & \frac{h_{3}}{6} & \\\\
         &&\ddots &  \ddots & \ddots & \\ \\
@@ -831,16 +1044,18 @@ We can write the corresponding equations into a tridiagonal linear system
     \end{pmatrix} \begin{pmatrix}
         M_0 \\\\M_1\\\\ \vdots\\\\ M_n
     \end{pmatrix} 
-    = \begin{pmatrix}
+    \\&\quad= \begin{pmatrix}
         \frac{y_{2} - y_{1}}{h_{2}} - \frac{y_{1} - y_{0}}{h_1} \\\\
         \frac{y_{3} - y_{2}}{h_{3}} - \frac{y_{2} - y_{1}}{h_2} \\\\
         \vdots \\\\
         \frac{y_{n} - y_{n-1}}{h_{n}} - \frac{y_{n-1} - y_{n-2}}{h_{n-1}} 
     \end{pmatrix}
+    \end{aligned}
 \end{equation}
 In practice, the system will be rescaled for numerical stability. 
 \begin{equation}\nonumber
-    \begin{pmatrix}
+    \begin{aligned}
+    &\begin{pmatrix}
         \frac{h_1}{2(h_1 + h_{2})} & 1 & \frac{h_{2}}{2(h_1 + h_{2})} & \\\\
         &\frac{h_2}{2(h_2 + h_{3})} & 1 & \frac{h_{3}}{2(h_2 + h_{3})} & \\\\
         &&\ddots &  \ddots & \ddots & \\ \\
@@ -848,14 +1063,15 @@ In practice, the system will be rescaled for numerical stability.
     \end{pmatrix} \begin{pmatrix}
         M_0 \\\\M_1\\\\ \vdots\\\\ M_n
     \end{pmatrix} 
-    = \begin{pmatrix}
+    \\&\quad= \begin{pmatrix}
        d_1 \\\\
         d_2 \\\\
         \vdots \\\\
        d_{n-1}
     \end{pmatrix}
+    \end{aligned}
 \end{equation}
-where $d_j = \frac{3}{h_{j-1} + h_{j}}\left[ \frac{y_{j} - y_{j-1}}{h_{j}} - \frac{y_{j-1} - y_{j-2}}{h_{j-1}}\right]$. 
+where $d_j = \frac{3}{h_{j} + h_{j+1}}\left[ \frac{y_{j+1} - y_{j}}{h_{j+1}} - \frac{y_{j} - y_{j-1}}{h_{j}}\right]$. 
 The above system still lacks 2 more constraints, since the matrix is of size $(n-1)\times (n+1)$. Then we can apply the periodic spline or natural spline conditions. For example, if the natural constraint is applied: $\dd{s_3}(a) = \dd{s_3}(b) = 0$. We should have two more equations: 
 \begin{equation}
     M_{0} = M_{n} = 0.
@@ -863,40 +1079,51 @@ The above system still lacks 2 more constraints, since the matrix is of size $(n
 Then we can simply ignore the first and last columns of the matrix (also $M_0$ and $M_n$). 
 If the periodic constraint is imposed, then we can add two more constraints: $M_0 = M_{n}$ and 
 $$-M_0 \frac{h_{1}}{3} - M_1 \frac{h_1}{6} + \frac{y_1 - y_0}{h_1} = M_n \frac{h_n}{3} + M_{n-1} \frac{h_n}{6} + \frac{y_n - y_{n-1}}{h_n}.$$
-In both cases, the resulting linear system is still tridiagonal and the solution takes $\cO(n)$ time complexity with the Thomas algorithm. 
+In both cases, the resulting linear system is \corr{tridiagonal, except for two additional corner entries in the periodic case (cyclic tridiagonal),} and the solution takes $\cO(n)$ time complexity with the Thomas algorithm\corr{. In the periodic case, the corner entries are handled by the Sherman--Morrison formula}.
 
 Another popular choice to complete the matrix is to impose the constraints in the similar form on $x_0$ and $x_n$: 
 \begin{equation}
 \label{EQ: EXTENSION}
-    2M_0 + \frac{h_1}{h_0 + h_1} M_1 = d_0,\quad  \frac{h_n}{h_{n} + h_{n+1}} M_{n-1} + 2M_n = d_n,
+    \corr{M_0 + \frac{h_1}{2(h_0 + h_1)} M_1} = d_0,\quad  \corr{\frac{h_n}{2(h_{n} + h_{n+1})} M_{n-1} + M_n} = d_n,
 \end{equation}
-where $h_0 = h_{n+1} = 0$ and $d_0 = d_1$, $d_{n} = d_{n-1}$ are assumed. 
+where $h_0 = h_{n+1} = 0$ and $d_0 = d_1$, $d_{n} = d_{n-1}$ are assumed\corr{. This means
+\begin{equation*}
+    M_0 + \frac{1}{2}M_1 = d_1,\quad \frac{1}{2}M_{n-1} + M_n = d_{n-1},
+\end{equation*}
+which are the rows of the rescaled system above with $j = 0$ and $j = n$. If the end slopes are known, we can choose instead
+\begin{equation*}
+    d_0 = \frac{3}{h_1}\left[\frac{y_1 - y_0}{h_1} - f'(a)\right],\quad d_n = \frac{3}{h_n}\left[f'(b) - \frac{y_n - y_{n-1}}{h_n}\right].
+\end{equation*}
+This is the formula for $d_j$ with the divided differences $\frac{y_0 - y_{-1}}{h_0}$ and $\frac{y_{n+1} - y_n}{h_{n+1}}$ replaced by $f'(a)$ and $f'(b)$. Using the expressions for $s_3'(x_0^+)$ and $s_3'(x_n^-)$ as in~\eqref{EQ: CUB-SPL-DER}, it is not difficult to check that~\eqref{EQ: EXTENSION} is then equivalent to the clamped conditions $s_3'(a) = f'(a)$ and $s_3'(b) = f'(b)$}.
 \begin{remark}
-The Jacobi and Gauss-Seidel iterations are suitable for solving the system. The iteration will converge to system accuracy within $\cO(\log_2 \textup{u})$ iterations. Related topics are discussed in Chapter~\ref{Ch: 8-Mat-Com}.
+The Jacobi and Gauss\corr{--}Seidel iterations are suitable for solving the system. The iteration will converge to system accuracy within $\cO(|\log_2 \textup{u}|)$ iterations. \corr{The system is strictly diagonally dominant, and the convergence of both iterations for such systems is proved in Theorem~\ref{Thm: 8-SDD}.}
 \end{remark}
 The error estimate for the cubic spline can be derived in a way similar to the Lagrange polynomial interpolation. The following result is attributed to Charles Hall (1968).
 \begin{theorem}\label{THM: ERROR CUBIC SPLINE}
-    Let $f\in C^4([a, b])$ and $a = x_0 < \dots < x_n = b$ be a set of nodes. Then the natural cubic spline $s_3$ interpolating $f$ satisfies 
+    Let $f\in C^4([a, b])$ and $a = x_0 < \dots < x_n = b$ be a set of nodes. Then the cubic spline $s_3$ interpolating $f$ \corr{with the complete (clamped) end conditions} $s_3'(a) = f'(a)$ and $s_3'(b) = f'(b)$ satisfies 
     \begin{equation}
         \|f - s_3\|_{\infty} \le \frac{5}{384}\|f^{(4)}\|_{\infty} h^4,
     \end{equation}
     where $h = \max_j |x_j - x_{j-1}|$.
 \end{theorem}
 \begin{proof}
-    Here we only state the rough idea to prove the error bound. Let $u(x)$ be the piecewise Hermite interpolation polynomial that 
+    \corr{We compare $s_3$ with the piecewise cubic Hermite interpolant.} Let $u(x)$ be the piecewise Hermite interpolation polynomial that
     \begin{equation}
         u(x_j)=f(x_j), \quad u'(x_j) = f'(x_j),
     \end{equation}
-    then one can estimate 
+    then \corr{by the error formula of Hermite interpolation with the double nodes $x_j, x_j, x_{j+1}, x_{j+1}$ (see Remark~\ref{Rem: 2-New-err} and \corr{Problem}~\ref{Prb: 2-Theo-4}),} one can estimate
     \begin{equation}
-        \max_{x\in [x_j, x_{j+1}]} |u-f|\le  \frac{1}{24}\|f^{(4)}\|_{\infty} (x - x_j)^2 (x - x_{j+1})^2 \le \frac{1}{384}\|f^{(4)}\|_{\infty} h^4.
+        \begin{aligned}|u(x)-f(x)|&\le  \frac{1}{24}\|f^{(4)}\|_{\infty} (x - x_j)^2 (x - x_{j+1})^2 \\&\le \frac{1}{384}\|f^{(4)}\|_{\infty} h^4,\quad x\in [x_j, x_{j+1}].\end{aligned}
     \end{equation}
-    On the subinterval $[x_i, x_{i+1}]$, $s_3$ and $u$ are both cubic polynomial interpolations, thus 
+    On the subinterval $[x_i, x_{i+1}]$, $s_3$ and $u$ are both cubic polynomial\corr{s interpolating $f$ at $x_i$ and $x_{i+1}$, so $u - s_3$ is the cubic polynomial that vanishes at $x_i, x_{i+1}$ and has the derivatives $f'(x_i) - s_3'(x_i) = e'(x_i)$ and $e'(x_{i+1})$ there}, thus
     \begin{equation}
-         u(x) - s_3(x) = \frac{(x - x_i)(x_{i+1} - x)}{(x_{i+1} - x_i)} \left( e'(x_i) \frac{x_{i+1} - x}{x_{i+1} - x_i}  - e'(x_{i+1})\frac{x - x_i}{x_{i+1} - x_i}\right), 
+         u(x) - s_3(x) = \frac{(x - x_i)(x_{i+1} - x)}{(x_{i+1} - x_i)} \left( e'(x_i) \frac{x_{i+1} - x}{x_{i+1} - x_i}  - e'(x_{i+1})\frac{x - x_i}{x_{i+1} - x_i}\right),
     \end{equation}
-    where $e(x) = f(x) - s_3(x)$. 
-    Therefore, 
+    where $e(x) = f(x) - s_3(x)$. \corr{Let $x = x_i + \theta(x_{i+1} - x_i)$ with $\theta\in[0,1]$, then the right-hand side is bounded by
+    \begin{equation*}
+        (x_{i+1} - x_i)\,\theta(1-\theta)\left((1-\theta) + \theta\right)\max_{0\le i\le n}|e'(x_i)|\le\frac{h}{4}\max_{0\le i\le n}|e'(x_i)|.
+    \end{equation*}}
+    Therefore,
     \begin{equation}
     \label{EQ: CUB-SPL-ERR-EST-KEY}
     \begin{aligned}
@@ -904,25 +1131,55 @@ The error estimate for the cubic spline can be derived in a way similar to the L
         &\le \frac{h}{4} \max_{0\le i\le n} |e'(x_i)| + \frac{1}{384}\|f^{(4)}\|_{\infty} h^4. 
     \end{aligned}
     \end{equation}
-    Using~\eqref{EQ: CUB-SPL-DER}, we find that
+    \begin{corrblock}
+    It remains to bound $e'(x_i)$. Let $m_j = s_3'(x_j)$. On $[x_{j-1}, x_j]$, $s_3$ is the cubic Hermite interpolant of the values $y_{j-1}, y_j$ and the slopes $m_{j-1}, m_j$. It is not difficult to compute
+    \begin{equation*}
+    \begin{aligned}
+        s_3''(x_j^-) &= \frac{2(m_{j-1} + 2m_j)}{h_j} - \frac{6(y_j - y_{j-1})}{h_j^2},\\
+        s_3''(x_j^+) &= -\frac{2(2m_j + m_{j+1})}{h_{j+1}} + \frac{6(y_{j+1} - y_j)}{h_{j+1}^2}.
+    \end{aligned}
+    \end{equation*}
+    Then the continuity of $s_3''$ at $x_j$, $j = 1,\dots, n-1$, gives after dividing by $2$
+    \end{corrblock}
 \begin{equation}
-    \frac{1}{h_j}\left[ 2 s'_3(x_j) + s'_3(x_{j-1}) \right] + \frac{1}{h_{j+1}}\left[2 s'_3(x_j) + s'_3(x_{j+1})\right] =\frac{3(y_j - y_{j-1})}{h_j^2} + \frac{3(y_{j+1} - y_j)}{h_{j+1}^2}, 
+    \begin{aligned} &\frac{1}{h_j}\left[ 2 s'_3(x_j) + s'_3(x_{j-1}) \right] + \frac{1}{h_{j+1}}\left[2 s'_3(x_j) + s'_3(x_{j+1})\right] \\&\quad=\frac{3(y_j - y_{j-1})}{h_j^2} + \frac{3(y_{j+1} - y_j)}{h_{j+1}^2}\corr{.}\end{aligned}
 \end{equation}
-Using Taylor expansion locally at $x_j$, there exist $\zeta\in (x_{j-1}, x_j)$ and $\xi\in (x_j, x_{j+1})$ that
+\begin{corrblock}
+The same expression for $f$ in place of $s_3$ does not vanish, but it is small. Let $\eta  = h_{j+1}$ and $g(t) = f(x_j + t)$. We apply Taylor's theorem with integral remainder to $g(\eta)$ and $g'(\eta)$ at $t = 0$, then
+\begin{equation*}
+\begin{aligned}
+    \frac{2g'(0) + g'(\eta)}{\eta} - \frac{3(g(\eta) - g(0))}{\eta^2} &= -\frac{g''(0)}{2} + \int_0^\eta \frac{t(\eta-t)^2}{2\eta^2}\,g^{(4)}(t)\,dt \\
+    &= -\frac{f''(x_j)}{2} + \frac{h_{j+1}^2}{24}f^{(4)}(\xi)
+\end{aligned}
+\end{equation*}
+for some $\xi\in(x_j, x_{j+1})$. Here we have used the mean value theorem for integrals, since $t(\eta-t)^2\ge 0$ and $\int_0^ht(\eta-t)^2\,dt = \frac{\eta^4}{12}$. The same computation for $t\mapsto f(x_j - t)$ on $[0, h_j]$ gives
+\begin{equation*}
+    \frac{f'(x_{j-1}) + 2f'(x_j)}{h_j} - \frac{3(f(x_j) - f(x_{j-1}))}{h_j^2} = \frac{f''(x_j)}{2} - \frac{h_j^2}{24}f^{(4)}(\zeta)
+\end{equation*}
+for some $\zeta\in(x_{j-1}, x_j)$. We add these two identities and subtract the relation for $s_3$ above, recalling $y_j = f(x_j)$. Then we obtain, for $j = 1,\dots, n-1$,
+\end{corrblock}
 \begin{equation}
     \frac{2 e'(x_j) + e'(x_{j-1})}{h_j} + \frac{2 e'(x_j) + e'(x_{j+1})}{h_{j+1}}= \frac{1}{24}\left[-h_j^2 f^{(4)}(\zeta)+ h_{j+1}^2 f^{(4)}(\xi)\right].
 \end{equation}
-Suppose 
-$\max_{0 \le i\le n}|e'(x_i)|$ attains its maximum at node $x_{k}$, then 
+Suppose
+$\max_{0 \le i\le n}|e'(x_i)|$ attains its maximum at node $x_{k}$\corr{. If the maximum is zero, there is nothing to prove. Otherwise $1\le k\le n-1$, because the clamped end conditions give $e'(x_0) = e'(x_n) = 0$. Then the identity above holds with $j = k$, and since $|e'(x_{k\pm 1})|\le|e'(x_k)|$, we have}
 \begin{equation}
-    \left| \frac{2 e'(x_k) + e'(x_{k-1})}{h_j} + \frac{2 e'(x_k) + e'(x_{k+1})}{h_{k+1}} \right| \ge \frac{h_j+h_{j+1}}{h_j h_{j+1}} |e'(x_k)|.
+    \left| \frac{2 e'(x_k) + e'(x_{k-1})}{h_k} + \frac{2 e'(x_k) + e'(x_{k+1})}{h_{k+1}} \right| \ge \frac{h_k+h_{k+1}}{h_k h_{k+1}} |e'(x_k)|.
 \end{equation}
-Therefore, by AM-GM inequality,
+Therefore, by \corr{the AM--HM inequality $\frac{h_kh_{k+1}}{h_k + h_{k+1}}\le\frac{h_k + h_{k+1}}{4}\le\frac{h}{2}$ and $h_k^2 + h_{k+1}^2\le 2h^2$},
 \begin{equation}
-    \max_{0 \le i\le n}|e'(x_i)| \le \frac{h_{j}h_{j+1}}{24 (h_j + h_{j+1}) } (h_j^2 + h_{j+1}^2) \|f^{(4)}\|_{\infty} \le \frac{1}{24}h^3 \|f^{(4)}\|_{\infty}. 
+    \max_{0 \le i\le n}|e'(x_i)| \le \frac{h_{k}h_{k+1}}{24 (h_k + h_{k+1}) } (h_k^2 + h_{k+1}^2) \|f^{(4)}\|_{\infty} \le \frac{1}{24}h^3 \|f^{(4)}\|_{\infty}.
 \end{equation}
-Finally, combined with the estimate~\eqref{EQ: CUB-SPL-ERR-EST-KEY} will arrive at the desired bound.
+Finally, combining with the estimate~\eqref{EQ: CUB-SPL-ERR-EST-KEY}, we arrive at the desired bound\corr{
+\begin{equation*}
+    \|f - s_3\|_{\infty}\le\left(\frac{1}{4}\cdot\frac{1}{24} + \frac{1}{384}\right)\|f^{(4)}\|_{\infty}h^4 = \frac{5}{384}\|f^{(4)}\|_{\infty}h^4.
+\end{equation*}}
 \end{proof}
+\begin{corrblock}
+\begin{remark}
+    The clamped end conditions are essential for the rate $h^4$ up to the boundary. For the natural spline, $s_3''(a) = s_3''(b) = 0$ forces an error of order $h^2$ near the endpoints unless $f''(a) = f''(b) = 0$.
+\end{remark}
+\end{corrblock}
 \subsection{B-Spline Representation}
 The definition of B-spline (short for basis spline) was initially proposed by~\cite{curry1947spline}. Let $\bt:= \{t_j\}_{j\in \cJ}$ be a nondecreasing sequence; the index set $\cJ$ consists of consecutive integers which may be finite or infinite. The sequence is called ``knots''. The B-splines are defined in the following recurrence relation. 
 \begin{definition}[Cox–de Boor]
@@ -936,7 +1193,7 @@ The B-splines of order one $B_{j, 1}$ consist of the characteristic functions of
 and for $k > 1$, the B-spline of order $k$ satisfies
     $$B_{j,k}(x) = \frac{x - t_j}{t_{j+k-1} - t_j} B_{j, k-1}(x) + \frac{t_{j+k} - x}{t_{j+k} - t_{j+1}} B_{j+1, k-1}(x).$$
 \end{definition}
-Using induction, we can show the following property of the B-spline (see Exercise~\ref{Prb: 2-B-SPL-NON-SUP}).
+Using induction, we can show the following property of the B-spline (see \corr{Problem}~\ref{Prb: 2-B-SPL-NON-SUP}).
 \begin{lemma}[Property I]
 \label{Lem: 2-B-SPL-NON-SUP}
     Each spline $B_{j,k}$ is a non-negative piecewise polynomial of degree $k-1$ supported on $(t_j, t_{j+k})$.
@@ -956,12 +1213,13 @@ Using induction, we can show the following property of the B-spline (see Exercis
         &=1. 
     \end{aligned}
     \end{equation}
+\end{proof}
     As an extension of Lemma~\ref{Lem: 2-B-SPL-PAR-UNI}, we actually can show B-spline can represent any polynomials.
     \begin{lemma}[Marsden]
     For $k \ge 1$, the B-splines of order $k$ can represent the polynomial
     \begin{equation}
     \label{EQ: MARSDEN}
-        (x - \mu)^{k-1} = \sum_{j=1}^n \phi_{jk}(\mu) B_{jk}(x),\quad x\in (t_{k}, t_{+1}), 
+        (x - \mu)^{k-1} = \sum_{j=1}^n \phi_{jk}(\mu) B_{jk}(x),\quad x\in (t_{k}, t_{n+1}), 
     \end{equation}
     where $\phi_{jk}(\mu) = \prod_{l=j+1}^{j+k-1} (t_{l} - \mu)$ if $k > 1$, otherwise $\phi_{jk}(\mu) = 1$.
     \end{lemma}
@@ -969,10 +1227,10 @@ Using induction, we can show the following property of the B-spline (see Exercis
     The equality can be proved by induction as well. For the induction step, by the recursive definition, we have
         \begin{equation}\nonumber
         \begin{aligned}
-            \sum_{j=1}^n \phi_{j,l+1}(\mu) B_{j, l+1}(x) &= \sum_{j=1}^n  \frac{x - t_j}{t_{j+l} - t_j} \phi_{j,l+1}(\mu) B_{j, l}(x) +   \sum_{j=1}^n\frac{t_{j+l+1} - x}{t_{j+l+1} - t_{j+1}} \phi_{j,l+1}(\mu) B_{j+1, l}(x)\\
+            \sum_{j=1}^n \phi_{j,l+1}(\mu) B_{j, l+1}(x) &= \sum_{j=1}^n  \frac{x - t_j}{t_{j+l} - t_j} \phi_{j,l+1}(\mu) B_{j, l}(x) \\&\quad +   \sum_{j=1}^n\frac{t_{j+l+1} - x}{t_{j+l+1} - t_{j+1}} \phi_{j,l+1}(\mu) B_{j+1, l}(x)\\
             &=  \sum_{j=1}^n  \frac{x - t_j}{t_{j+l} - t_j}(t_{j+l}-\mu) \phi_{j,l}(\mu) B_{j, l}(x) \\&\quad +  \sum_{j=2}^{n+1} \frac{t_{j+l} - x}{t_{j+l} - t_{j}} (t_{j-1+l}-\mu)\phi_{j-1, l}(\mu)  B_{j, l}(x) \\
             &=  \sum_{j=1}^n  \frac{x - t_j}{t_{j+l} - t_j}(t_{j+l}-\mu) \phi_{j,l}(\mu) B_{j, l}(x) \\&\quad +  \sum_{j=2}^{n+1} \frac{t_{j+l} - x}{t_{j+l} - t_{j}} (t_{j}-\mu)\phi_{j, l}(\mu)  B_{j, l}(x)\\
-            &=  (x - \mu)  \sum_{j=1}^n\phi_{j,l}(\mu) B_{j, l}(x),\quad x\in (t_{l+1}, t_{n+1})\subset (t_{l}, t_{s+1}). 
+            &=  (x - \mu)  \sum_{j=1}^n\phi_{j,l}(\mu) B_{j, l}(x),\\&\quad x\in (t_{l+1}, t_{n+1})\subset (t_{l}, t_{n+1}). 
         \end{aligned}
         \end{equation}
     \end{proof}
@@ -982,34 +1240,33 @@ Using induction, we can show the following property of the B-spline (see Exercis
     \end{equation}
     Then $\cS$ contains all polynomials of degree $\le k-1$. Indeed, differentiating~\eqref{EQ: MARSDEN} in $\mu$, one gets
     \begin{equation}
-        \frac{(x - \mu)^{k - \nu}}{(k - \nu)!} = \sum_{j=1}^n\frac{(-1)^{\nu}\partial_{\mu}^{\nu} \phi_{jk}(\mu) B_{jk}(x)}{(k-1)!}, \quad x\in (t_{k}, t_{n+1}). 
+        \frac{(x - \mu)^{k - \nu}}{(k - \nu)!} = \sum_{j=1}^n\frac{(-1)^{\nu-1}\partial_{\mu}^{\nu-1} \phi_{jk}(\mu) B_{jk}(x)}{(k-1)!}, \quad x\in (t_{k}, t_{n+1}). 
     \end{equation}
     If a knot $t_i$ has a multiplicity of $m_i > 1$, that is, 
     $$t_{i-1} < \underbrace{t_i = t_{i+1} = \cdots = t_{i + m_{i} - 1} }_{\text{multiplicity } = m_i}< t_{i + m_i}, $$
     then let $\mu = t_i$, for any $1\le \nu \le m_i$, 
     \begin{equation}
-        \frac{(x - t_i)^{k - \nu}}{(k - \nu)!} = \sum_{j= i - ( k -\nu)}^s \frac{(-1)^{\nu}\partial_{\mu}^{\nu} \phi_{jk}(t_i) B_{jk}(x)}{(k-1)!}, \quad x\in (t_{i + \nu-1}, t_{n+1}) = (t_i, t_{n+1}). 
+        \begin{aligned}\frac{(x - t_i)^{k - \nu}}{(k - \nu)!} &= \sum_{j= i - ( k -\nu)}^n \frac{(-1)^{\nu-1}\partial_{\mu}^{\nu-1} \phi_{jk}(t_i) B_{jk}(x)}{(k-1)!}, \\&\quad x\in (t_{i + \nu-1}, t_{n+1}) = (t_i, t_{n+1}). \end{aligned}
     \end{equation}
-    However, $\partial_{\mu}^{\nu} \phi_{jk}(t_i) = 0$ for $i-1 \ge j \ge i - (k-\nu)$, thus 
+    However, $\partial_{\mu}^{\nu-1} \phi_{jk}(t_i) = 0$ for $i-1 \ge j \ge i - (k-\nu)$, thus 
     \begin{equation}
-         \frac{(x - t_i)^{k - \nu}}{(k - \nu)!} = \sum_{j= i}^n \frac{(-1)^{\nu}\partial_{\mu}^{\nu} \phi_{jk}(t_i) B_{jk}(x)}{(k-1)!}, \quad x\in (t_i, t_{n+1}). 
+         \frac{(x - t_i)^{k - \nu}}{(k - \nu)!} = \sum_{j= i}^n \frac{(-1)^{\nu-1}\partial_{\mu}^{\nu-1} \phi_{jk}(t_i) B_{jk}(x)}{(k-1)!}, \quad x\in (t_i, t_{n+1}). 
     \end{equation}
     We also notice $B_{jk}(x) = 0$ if $x\le t_i$ for all $j\ge i$, therefore, 
     \begin{equation}
-        \frac{(x - t_i)^{k - \nu}_{+}}{(k - \nu)!} = \sum_{j= i}^n \frac{(-1)^{\nu}\partial_{\mu}^{\nu} \phi_{jk}(t_i) B_{jk}(x)}{(k-1)!}, \quad x\in (t_{k}, t_{n+1}).
+        \frac{(x - t_i)^{k - \nu}_{+}}{(k - \nu)!} = \sum_{j= i}^n \frac{(-1)^{\nu-1}\partial_{\mu}^{\nu-1} \phi_{jk}(t_i) B_{jk}(x)}{(k-1)!}, \quad x\in (t_{k}, t_{n+1}).
     \end{equation}
-    \end{proof}
     \begin{definition}
-        Suppose $\bzeta = \{\zeta_i\}_{i=1}^{q+1}$ is an increasing sequence and denote by $\bm = \{m_i\}_{i=2}^q$ an integer nonnegative sequence that $m_i \le k$. Define $\Pi_{k, \bt, \bm}$ as the space of piecewise polynomials of degree at most $k-1$ with knots $\{\zeta_i\}_{i=1}^{q+1}$ and satisfying the additional jump condition $\forall f\in \Pi_{k, \bzeta, \bm}$ 
+        Suppose $\bzeta = \{\zeta_i\}_{i=1}^{q+1}$ is an increasing sequence and denote by $\bm = \{m_i\}_{i=2}^q$ an integer nonnegative sequence that $m_i \le k$. Define $\Pi_{k, \bzeta, \bm}$ as the space of piecewise polynomials of degree at most $k-1$ with knots $\{\zeta_i\}_{i=1}^{q+1}$ and satisfying the additional jump condition $\forall f\in \Pi_{k, \bzeta, \bm}$ 
         \begin{equation}
             \partial^{\nu-1} f(\zeta_i^{+}) = \partial^{\nu-1} f(\zeta_i^{-}),\quad 1 \le \nu \le m_i.
         \end{equation}
     \end{definition}
-    \begin{theorem}[Curry-Schoenberg]
+    \begin{theorem}[Curry\corr{--}Schoenberg]
         \label{Thm: 2-B-SPL-EQU-PP-SPA}
         Let the non-decreasing sequence $\bt$ be 
         \begin{equation}
-            \underbrace{\zeta_1, \cdots, \zeta_1}_{\text{multiplicity } = k}, \underbrace{\zeta_2, \cdots, \zeta_2}_{\text{multiplicity } = k - m_2},\cdots, \underbrace{\zeta_{q}, \cdots, \zeta_q}_{\text{multiplicity } = k - m_n}, \underbrace{\zeta_{q+1}, \cdots, \zeta_{q+1}}_{\text{multiplicity } = k} 
+            \underbrace{\zeta_1, \cdots, \zeta_1}_{\text{multiplicity } = k}, \underbrace{\zeta_2, \cdots, \zeta_2}_{\text{multiplicity } = k - m_2},\cdots, \underbrace{\zeta_{q}, \cdots, \zeta_q}_{\text{multiplicity } = k - m_q}, \underbrace{\zeta_{q+1}, \cdots, \zeta_{q+1}}_{\text{multiplicity } = k} 
         \end{equation}
         then on the interval $[t_{k}, t_{n+1}]$, $n = \text{card}(\bt) - k$, 
         $$\Pi_{k, \bzeta, \bm} = \cS_{k, \bt}.$$
@@ -1019,43 +1276,108 @@ Using induction, we can show the following property of the B-spline (see Exercis
         \begin{equation*}
             \begin{aligned}
                 &(x - \mu)^{k-\nu}, \quad \nu = 1,\cdots, k; \\
-                &(x - t_i)^{k - \nu}_{+},\quad i=2,\cdots, q,\quad 1\le \nu \le k - m_i.
+                &(x - \zeta_i)^{k - \nu}_{+},\quad i=2,\cdots, q,\quad 1\le \nu \le k - m_i.
             \end{aligned}
         \end{equation*}
-       Therefore, $\Pi_{k,\bzeta, \bm}\subset \cS_{k, \bt}$. The dimension of $\cS_{k, \bt}$ is the number of B-splines $B_{jk}$, which is $\text{card}(\bt) - k = q k - \sum_{i=2}^n m_i$ which corresponds to the total number of bases of $\Pi_{k,\bzeta, \bm}$. 
+       Therefore, $\Pi_{k,\bzeta, \bm}\subset \cS_{k, \bt}$. The dimension of $\cS_{k, \bt}$ is the number of B-splines $B_{jk}$, which is $\text{card}(\bt) - k = q k - \sum_{i=2}^q m_i$ which corresponds to the total number of bases of $\Pi_{k,\bzeta, \bm}$. 
     \end{proof}
-From now on, we assume that the knot sequence $\bt$ is defined as Theorem~\ref{Thm: 2-B-SPL-EQU-PP-SPA}, where the first and last knots are repeated $k$ times, then the basic interval $[t_k, t_{n+1}]$ coincides with the range of knots. By the partition of unity (see Lemma~\ref{Lem: 2-B-SPL-PAR-UNI}), the spline function in $\cS_{k,\bt}$ is a strictly convex combination of the coefficients. In other words, the spline function is bounded from below and above by the coefficients nearby.
+From now on, we assume that the knot sequence $\bt$ is defined as in Theorem~\ref{Thm: 2-B-SPL-EQU-PP-SPA}, where the first and last knots are repeated $k$ times, then the basic interval $[t_k, t_{n+1}]$ coincides with the range of knots. By the partition of unity (see Lemma~\ref{Lem: 2-B-SPL-PAR-UNI}), the spline function in $\cS_{k,\bt}$ is a strictly convex combination of the coefficients. In other words, the spline function is bounded from below and above by the coefficients nearby.
 \begin{theorem}[Convex Hull]
     \label{Thm: 2-B-SPL-CON-NUM}
     Suppose $x \in (t_i, t_{i+1})$, then 
     $$ \min_{i+1-k\le j \le i} c_j \le  \sum_{j=i-k+1}^i c_j B_{jk}(x)  \le \max_{i+1-k\le j\le i} {c_j}.$$
 \end{theorem}
+\begin{corrblock}
+\begin{proof}
+    By Lemma~\ref{Lem: 2-B-SPL-NON-SUP}, only $B_{jk}$ with $i-k+1\le j\le i$ can be nonzero on $(t_i, t_{i+1})$. They are nonnegative, and they sum to one there by Lemma~\ref{Lem: 2-B-SPL-PAR-UNI}. Therefore the sum is a convex combination of $c_{i-k+1},\dots, c_i$.
+\end{proof}
+\end{corrblock}
 \subsection{B-Spline Interpolation}
 \label{SSec: 2-B-SPL-INT}
 Let $n = \dim(\cS_{k, \bt})$ for the knots $\bt$. For the observation data $\{(x_i, y_i)\}_{i=1}^n$, the B-spline interpolation finds a spline $f(x) = \sum_{j=1}^n c_j B_{jk}$ that 
 \begin{equation}
     \sum_{j=1}^n c_j B_{jk}(x_i) = y_i, \quad i = 1,\cdots, n.
 \end{equation}
-We first consider the criteria for the existence and uniqueness of the interpolation.
+We first consider the criteria for the existence and uniqueness of the interpolation\corr{, given by the Schoenberg--Whitney theorem}.
 \begin{theorem}[Existence and Uniqueness]
-Let $\{x_j\}_{j=1}^n$ be strictly increasing. The matrix $A:= (B_{jk}(x_i))_{ij}$ is non-singular if and only if $B_{ik}(x_i) \neq 0$ or equivalently $t_i < x_i < t_{i+k}$.
+\label{Thm: 2-B-SPL-SW}
+Let $\{x_j\}_{j=1}^n\corr{\subset[t_k, t_{n+1}]}$ be strictly increasing. The matrix $A:= (B_{jk}(x_i))_{ij}$ is non-singular if and only if $B_{ik}(x_i) \neq 0$ \corr{for $i = 1,\dots, n$}, or equivalently\corr{, if the interior knots have multiplicity at most $k-1$,} $t_i < x_i < t_{i+k}$\corr{, where $x_1 = t_1$ and $x_n = t_{n+k}$ are also allowed. At the $k$-fold end knots, we have $B_{1k}(t_1) = 1$, and $B_{nk}$ is extended to $t_{n+k}$ by continuity from the left, $B_{nk}(t_{n+k}) = 1$.}
 \end{theorem}
 \begin{proof}
-    The ``only if'' part is trivial.
+    \begin{corrblock}
+    \noindent\emph{Only if: }Suppose $B_{ik}(x_i) = 0$ for some $i$. Without loss of generality, we assume $x_i\le t_i$, since the case $x_i\ge t_{i+k}$ is symmetric. For $r\le i\le j$, we have $x_r\le x_i\le t_i\le t_j$, and we claim $B_{jk}(x_r) = 0$. For $r = j = i$, this is the assumption. Otherwise, $B_{jk}$ vanishes on $(-\infty, t_j]$ unless $t_j = t_{j+k-1}$ is a knot of multiplicity $k$, which is impossible if $x_r = t_j$ and $j>i$, because then $t_i = t_j$ would have multiplicity larger than $k$. Thus the first $i$ rows of $A$ have nonzero entries only in the first $i-1$ columns. They are linearly dependent, and $A$ is singular.
+
+    \noindent\emph{If: }This direction is due to~\cite{schoenberg1953polya}. We only sketch the proof, and the details can be found in~\cite{de1978practical}. We assume that the interior knots have multiplicity at most $k-1$, so that the splines are continuous. The key tool is a zero count for splines, which is an analogue of the fact that a nonzero polynomial of degree $\le m$ has at most $m$ zeros. If $s = \sum_{j=r}^lc_jB_{jk}$ does not vanish identically on any knot interval in $(t_r, t_{l+k})$, then $s$ has at most $l - r$ zeros in $(t_r, t_{l+k})$. It is proved by induction on $k$, using Rolle's theorem and the differentiation formula for B-splines.
+
+    Now suppose $Ac = 0$ with $c\neq 0$, which means $s = \sum_jc_jB_{jk}$ vanishes at $x_1,\dots, x_n$. If $x_1 = t_1$, then $0 = s(x_1) = c_1$, and we may remove $B_{1k}$ and $x_1$ from the problem. The same holds if $x_n = t_{n+k}$. So we may assume $t_i<x_i<t_{i+k}$ for all $i$. If $s$ vanishes identically on a knot interval $(t_p, t_{p+1})$, then $c_{p-k+1} = \dots = c_p = 0$, since the $k$ B-splines that do not vanish on this interval are linearly independent there. In fact, they span $\Pi_{k-1}$ by Marsden's identity~\eqref{EQ: MARSDEN}. Then $s$ splits into $\sum_{j\le p-k}c_jB_{jk}$, supported in $[t_1, t_p]$, and $\sum_{j\ge p+1}c_jB_{jk}$, supported in $[t_{p+1}, t_{n+k}]$. The first one vanishes at $x_1,\dots,x_{p-k}$, which are all smaller than $t_p$, and the second one vanishes at $x_{p+1},\dots, x_n$, which are all larger than $t_{p+1}$. Therefore, we obtain two smaller problems of the same type.
+
+    After finitely many such reductions, we arrive at some $s = \sum_{j=r}^lc_jB_{jk}$ with $c_r,\dots, c_l$ not all zero. It does not vanish identically on any knot interval in $(t_r, t_{l+k})$, and it vanishes at the $l - r + 1$ points $x_r,\dots, x_l\in(t_r, t_{l+k})$, since $t_r\le t_i<x_i<t_{i+k}\le t_{l+k}$. This contradicts the zero count, therefore $c = 0$.
+
+    Since $B_{jk}(x_i)\neq 0$ only if $t_j<x_i<t_{j+k}$, the condition $t_i<x_i<t_{i+k}$ implies $A_{ij} = 0$ for $|i-j|\ge k$. Thus $A$ is a banded matrix, and the interpolation problem can be solved in $\cO(nk^2)$ operations.
+    \end{corrblock}
 \end{proof}
 The following theorem shows that the B-spline representation is relatively stable for lower degrees. 
 \begin{theorem}[Good Condition]
     \label{Thm: 2-B-SPL-GOO-CON}
-    Given any knot sequence, let $f = \sum_{j=1}^n c_j B_{jk}$ on $[t_k, t_{n+1}]$, then 
+    Given any knot sequence \corr{with $k$-fold end knots (as assumed above)}, let $f = \sum_{j=1}^n c_j B_{jk}$ on $[t_k, t_{n+1}]$, then
     \begin{equation}
         \frac{1}{D_{k,\infty}} \max_{1\le j\le n} |c_j| \le \|f\|_{\infty} \le \max_{1\le j \le n} |c_{j}|,
     \end{equation}
-    where the condition number $D_{k,\infty} \le k 2^{k - 1}$. 
+    where the condition number $D_{k,\infty} \le k 2^{k}$. 
 \end{theorem}
 \begin{proof}
-    
+    \begin{corrblock}
+    \noindent\emph{Upper bound: }By Lemmas~\ref{Lem: 2-B-SPL-NON-SUP} and~\ref{Lem: 2-B-SPL-PAR-UNI},
+    \begin{equation*}
+        |f(x)|\le\sum_j|c_j|B_{jk}(x)\le\max_j|c_j|\sum_jB_{jk}(x) = \max_j|c_j|.
+    \end{equation*}
+
+    \noindent\emph{Lower bound: }We show $|c_j|\le D_k\|f\|_{\infty}$ with a constant $D_k$ that depends only on $k$, using the dual functionals of de Boor and Fix. We fix $j$ and let
+    \begin{equation*}
+        \psi_j(\mu) := \phi_{jk}(\mu) = \prod_{l=j+1}^{j+k-1}(t_l - \mu)
+    \end{equation*}
+    be the polynomial in Marsden's identity~\eqref{EQ: MARSDEN}. Let $I = (t_p, t_{p+1})$ be a longest knot interval in $[t_j, t_{j+k}]$, then $j\le p\le j+k-1$ and $t_{j+k} - t_j\le k|I|$. Let $\tau$ be the midpoint of $I$. For functions $g$ that are smooth near $\tau$, we define
+    \begin{equation}\label{EQ: DE-BOOR-FIX}
+        \lambda_jg := \frac{1}{(k-1)!}\sum_{\nu=0}^{k-1}(-1)^{k-1-\nu}\,\psi_j^{(k-1-\nu)}(\tau)\,g^{(\nu)}(\tau).
+    \end{equation}
+    The proof consists of three steps.
+
+    (i) For $g\in\Pi_{k-1}$, the sum in~\eqref{EQ: DE-BOOR-FIX} does not depend on $\tau$. In fact, its derivative with respect to $\tau$ telescopes to $(-1)^{k-1}\psi_j^{(k)}g + \psi_jg^{(k)} = 0$. For $g(x) = (x - \mu)^{k-1}$, we may evaluate it at $\tau = \mu$, where only the term $\nu = k-1$ survives, and we obtain $\lambda_jg = \psi_j(\mu)$.
+
+    (ii) Only $B_{ik}$ with $p-k+1\le i\le p$ are nonzero on $I$, and by Marsden's identity,
+    \begin{equation*}
+        (x - \mu)^{k-1} = \sum_{i=p-k+1}^p\phi_{ik}(\mu)B_{ik}(x),\quad x\in I.
+    \end{equation*}
+    Since $\lambda_j$ only uses the polynomial pieces on $I$, step (i) gives
+    \begin{equation*}
+        \phi_{jk}(\mu) = \sum_{i=p-k+1}^p\phi_{ik}(\mu)\,\lambda_jB_{ik}\quad\text{for all }\mu\in\bbR.
+    \end{equation*}
+    The polynomials $\phi_{ik}$, $p-k+1\le i\le p$, are linearly independent. Indeed, since the polynomials $(x - \mu)^{k-1}$, $\mu\in\bbR$, span $\Pi_{k-1}$, the $k$ restrictions $B_{ik}|_I$ form a basis of $\Pi_{k-1}$. We write $B_{ik}|_I = \sum_r\beta_{ir}x^r$ with an invertible matrix $(\beta_{ir})$ and compare the coefficients of $x^r$ in Marsden's identity, then
+    \begin{equation*}
+        \sum_i\beta_{ir}\phi_{ik}(\mu) = \binom{k-1}{r}(-\mu)^{k-1-r},\quad r = 0,\dots, k-1,
+    \end{equation*}
+    and these are linearly independent. Therefore $\lambda_jB_{ik} = \delta_{ij}$ for all $i$, since $B_{ik}$ vanishes on $I$ for the other $i$. This means $\lambda_jf = c_j$.
+
+    (iii) Since $|t_l - \tau|\le t_{j+k} - t_j\le k|I|$ for $j<l<j+k$, expanding the product gives
+    \begin{equation*}
+        |\psi_j^{(k-1-\nu)}(\tau)|\le(k-1-\nu)!\binom{k-1}{\nu}(k|I|)^{\nu}.
+    \end{equation*}
+    On $I$, $f$ is a polynomial of degree at most $k-1$. We apply the Markov inequality (see Problem~\ref{Prb: 2-Markov}) rescaled to the interval $I$ of length $|I|$ for $\nu$ times, then
+    \begin{equation*}
+        |f^{(\nu)}(\tau)|\le\left(\frac{2(k-1)^2}{|I|}\right)^{\nu}\|f\|_{\infty}.
+    \end{equation*}
+    Therefore,
+    \begin{equation*}
+        |c_j| = |\lambda_jf|\le\sum_{\nu=0}^{k-1}\frac{(k|I|)^{\nu}}{\nu!}\left(\frac{2(k-1)^2}{|I|}\right)^{\nu}\|f\|_{\infty}\le e^{2k(k-1)^2}\|f\|_{\infty}.
+    \end{equation*}
+    The constant does not depend on the knots, so $D_{k,\infty}\le e^{2k(k-1)^2}$. This crude bound grows much faster than the true constant. The bound $D_{k,\infty}\le k2^k$ requires a much finer analysis, and it was proved by~\cite{scherer1999new}.
+    \end{corrblock}
 \end{proof}
-A precise characterization of the constant is conjectured as $D_{k,\infty} < c 2^{k}$; this is known as the ``De Boor's $2^k$ conjecture''~\cite{de1990exact}. Currently, it has been shown $D_{k,\infty} \le k 2^{k-1}$ by~\cite{scherer1999new} and $D_{k,\infty} \le \cO(\sqrt{k}\log k 2^{k})$ by~\cite{zhong2026improvement}, the conjecture still remains open.
+A precise characterization of the constant is conjectured as $D_{k,\infty} < c\, 2^{k}$ with an absolute constant $c$; this is known as ``de Boor's $2^k$ conjecture''\corr{, see}~\cite{de1990exact}. \corr{The bound $D_{k,\infty} \le k 2^{k}$ of Theorem~\ref{Thm: 2-B-SPL-GOO-CON} settles the conjecture up to a polynomial factor in $k$. This weaker form is the ``$2^k$-conjecture'' in the title of~\cite{scherer1999new}. Recently, the bound has been improved to $\sqrt{k}\, 2^{k}$ up to a logarithmic factor by~\cite{zhong2026improvement},
+\begin{equation}
+    D_{k,\infty} = \cO(\sqrt{k}\log k\, 2^{k}),
+\end{equation}
+and the logarithmic factor can be removed, which gives $D_{k,\infty} = \cO(\sqrt{k}\, 2^{k})$. The precise form of the conjecture, that is, removing the remaining factor $\sqrt{k}$, still remains open.}
 
 
 
@@ -1064,13 +1386,13 @@ A precise characterization of the constant is conjectured as $D_{k,\infty} < c 2
 
 \section{Reproducing Kernel Hilbert Space}
 \label{Sec: 2-Rep-Ker-Hil-Spa}
-Let $H$ be a Hilbert space of functions defined on $\cX$, with inner product $\aver{\cdot, \cdot}$ such that the \emph{point evaluation map} $x: H\mapsto \bbC$ is bounded $\forall x\in \cX$. Then $H$ is called a \emph{reproducing kernel Hilbert space} or RKHS for short. By Riesz's representation Theorem, there exists $\psi_x\in H$ that 
+Let $H$ be a Hilbert space of functions defined on $\cX$, with inner product $\aver{\cdot, \cdot}$ such that the \emph{point evaluation map} $\corr{\delta_x: H\to \bbC,\ f\mapsto f(x)}$ is bounded $\forall x\in \cX$. Then $H$ is called a \emph{reproducing kernel Hilbert space} or RKHS for short. By Riesz's representation Theorem, there exists $\psi_x\in H$ that 
 \begin{equation}
     f(x) = \aver{f, \psi_x},\quad \forall f\in H.
 \end{equation}
 The function $\cK(x, y):=\psi_x(y)$ is the \emph{reproducing kernel} and $\psi_x(\cdot)$ is the \emph{reproducing element} for point $x\in \cX$.
 \begin{example}
-    $L^2[0, 1]$ with the usual inner product is not an RKHS. However, the Sobolev space $W^{1, 2}[0, 1]$ with its usual norm is a RKHS by the embedding theorems. One can prove that any Sobolev spaces with embedding $C^{0}(\Omega)\subset\subset W^{k,p}(\Omega)$ will be an RKHS on $\Omega$.
+    $L^2[0, 1]$ with the usual inner product is not an RKHS. However, the Sobolev space $W^{1, 2}[0, 1]$ with its usual norm is an RKHS by the embedding theorems. One can prove that any Sobolev space with embedding $W^{k,2}(\Omega)\subset\subset C^{0}(\Omega)$ will be an RKHS on $\Omega$.
 \end{example}
 The kernel $\cK(x, y):\cX\times \cX\to\bbC$ satisfies 
 \begin{equation}
@@ -1078,12 +1400,12 @@ The kernel $\cK(x, y):\cX\times \cX\to\bbC$ satisfies
 \end{equation}
 and the kernel is Hermitian and positive definite. Its converse is also true.
 \begin{example}
-    The positive definite $\cK(x, x)\ge 0$ is strict, that is, if $\cK(x, x) = 0$, then $\|\psi_x\|_{H} = 0$ which forces $\psi_x = 0$. Furthermore, the Cauchy-Schwarz inequality implies that 
+    The positive definite $\cK(x, x)\ge 0$ is strict, that is, if $\cK(x, x) = 0$, then $\|\psi_x\|_{H} = 0$ which forces $\psi_x = 0$. Furthermore, the Cauchy\corr{--}Schwarz inequality implies that 
     \begin{equation}
         | \cK(x, y) |\le \sqrt{\cK(x, x)\cK(y, y)}. 
     \end{equation}
 \end{example}
-\begin{theorem}[Moore-Aronszajn]
+\begin{theorem}[Moore\corr{--}Aronszajn]
     \label{Thm: 2-MOO-ARO}
     If $\cK:\cX\times \cX\to\bbC$ is a Hermitian, positive definite kernel, then there is a unique RKHS with $\cK$ as its reproducing kernel.
 \end{theorem}
@@ -1112,23 +1434,23 @@ and the kernel is Hermitian and positive definite. Its converse is also true.
     \end{equation}
     Therefore $f' = f_{H'}$. Moreover, by the definition, 
     \begin{equation}
-        \cK'_{H}(z, x) = \aver{\cK_{H}(z, \cdot), \cK_{H'}(x, \cdot)} = \overline{ \aver{\cK_{H'}(x, \cdot), \cK_{H}(z, \cdot)} } = \overline{\cK_{H'}(x, z)} = \cK_{H'}(z, x) 
+        \begin{aligned}\cK'_{H}(z, x) &= \aver{\cK_{H}(z, \cdot), \cK_{H'}(x, \cdot)} = \overline{ \aver{\cK_{H'}(x, \cdot), \cK_{H}(z, \cdot)} } \\&= \overline{\cK_{H'}(x, z)} = \cK_{H'}(z, x) \end{aligned}
     \end{equation}
     which implies $\cK'_{H}=\cK_{H'}$ is the projection of $\cK_{H}$ onto $H'$.
 \end{proof}
 \begin{example}
-    If $H = L^2(\cX, \mu)$ be the standard Lebesgue space with probability measure $\mu$, then for any closed subspace $H'\subset H$, the projection of $f\in H$ onto $H'$ is
+    If $H = L^2(\cX, \mu)$ is the standard Lebesgue space with probability measure $\mu$, then for any closed subspace $H'\subset H$, the projection of $f\in H$ onto $H'$ is
     \begin{equation}
-        f'(x) = \aver{f, \cK_{H'}(x, \cdot)} = \int_{\cX} f(z) \cK_{H'}(x, z) d\mu(z). 
+        f'(x) = \aver{f, \cK_{H'}(x, \cdot)} = \int_{\cX} f(z) \overline{\cK_{H'}(x, z)} d\mu(z). 
     \end{equation}
     Note that the Hilbert space $H$ itself may not be an RKHS; it only needs $H'$ to be an RKHS. 
 \end{example}
 \begin{example}
-    If $\cL\in H^{\ast}$ is a bounded linear functional on the Hilbert space $H$, then by Rietz representation theorem, there exists $\ell\in H$ such that
+    If $\cL\in H^{\ast}$ is a bounded linear functional on the Hilbert space $H$, then by Riesz representation theorem, there exists $\ell\in H$ such that
     \begin{equation}
         \cL \cK(x, \cdot) = \aver{\cK(x, \cdot), \ell} = \overline{\aver{\ell, \cK(x,\cdot)}} = \overline{\ell(x)}.  
     \end{equation}
-    Similarly, for any bounded linear operator $\cA: H\to H$ can be represented by the reproducing kernel in the sense that 
+    Similarly, any bounded linear operator $\cA: H\to H$ can be represented by the reproducing kernel in the sense that 
     \begin{equation}
         (\cA f)(x) = \aver{\cA f, \cK(x, \cdot)} = \aver{f, \cA^{\ast} \cK(x,\cdot)}. 
     \end{equation}
@@ -1136,24 +1458,24 @@ and the kernel is Hermitian and positive definite. Its converse is also true.
 \begin{theorem}
     If $H$ is a separable RKHS with an orthonormal basis $\{\phi_i\}_{i\ge 1}$, the reproducing kernel allows an absolutely convergent expansion.
     \begin{equation}
-        \cK(x, y) = \sum_{i=1}^{\infty} \phi_i(x) \overline{\phi_i(y)}, 
+        \cK(x, y) = \sum_{i=1}^{\infty} \overline{\phi_i(x)} \phi_i(y), 
     \end{equation}
-    which is independent of the choice of basis. (Note that separable Hilbert spaces have countably many orthonormal bases.)
+    which is independent of the choice of basis. (Note that separable Hilbert spaces have countable orthonormal bases.)
 \end{theorem}
 \begin{proof}
      Let the subspace $H_n = \textrm{span}\{\phi_i\}_{i=1}^n$, then the reproducing kernel of $H_n$ is 
      \begin{equation*}
-         \cK_n(x, y) = \sum_{i=1}^n \overline{\phi_i(x)} {\phi_n(y)},
+         \cK_n(x, y) = \sum_{i=1}^n \overline{\phi_i(x)} {\phi_i(y)},
      \end{equation*}
      since for every $f\in H_n$, $f(x) = \sum_{i=1}^n \aver{f, \phi_i} \phi_i(x)$, thus 
      \begin{equation*}
          \aver{f, \cK_n(x, \cdot)} = \sum_{i=1}^n \aver{f, \phi_i} \phi_i(x) = f(x),
      \end{equation*}
-     which implies $\cK_n$ is the reproducing kernel on $H_n$. Then let $n\to\infty$, using the fact (see Exercise~\ref{Exer:2-Rep-Ker-Ine}) that 
+     which implies $\cK_n$ is the reproducing kernel on $H_n$. Then let $n\to\infty$, using the fact (see \corr{Problem}~\ref{Exer:2-Rep-Ker-Ine}) that 
      \begin{equation}
          \sum_{i=1}^{n} |\phi_i(x)|^2 = \cK_n(x, x) \le \cK(x, x).
      \end{equation}
-     Then, the expansion converges absolutely by the Cauchy-Schwarz inequality.
+     Then, the expansion converges absolutely by the Cauchy\corr{--}Schwarz inequality.
 \end{proof}
 \subsection{Interpolation in RKHS}
 \label{SSec: 2-Int-RKH}
@@ -1164,10 +1486,26 @@ Let $H$ be an RKHS on the non-empty set $\cX$ with the reproducing kernel $\cK(x
 The choice for $f^{\ast}$ may not be unique. In practice, the minimal norm is preferred, that is, $f^{\ast}\in \textrm{span}\{ \cK(x_j,\cdot)\}_{j\in[m]}$.   
 
 \begin{theorem}
-    Suppose $\{\cK(x_j, \cdot)\}_{j\in [m]}$ are linearly independent. If there exists an element $h\in \textrm{span}\{ \cK(x_j,\cdot)\}_{j\in[m]}$ such that $h(x_j) = y_j$, then $\|h\|$ has the minimal norm.
+    Suppose $\{\cK(x_j, \cdot)\}_{j\in [m]}$ are linearly independent. If there exists an element $h\in \textrm{span}\{ \cK(x_j,\cdot)\}_{j\in[m]}$ such that $h(x_j) = y_j$, then $h$ has the minimal norm.
 \end{theorem}
 \begin{proof}
-    
+    \begin{corrblock}
+    Let $G = (G_{ij})_{i,j=1}^m$ with $G_{ij} = \cK(x_j, x_i) = \aver{\psi_{x_j}, \psi_{x_i}}$ be the Gram matrix. For $a\in\bbC^m$, we have
+    \begin{equation*}
+        \sum_{i,j}\overline{a_i}G_{ij}a_j = \Big\|\sum_ja_j\psi_{x_j}\Big\|^2\ge 0,
+    \end{equation*}
+    with equality only for $a = 0$, because $\psi_{x_j} = \cK(x_j,\cdot)$ are linearly independent. Therefore $G$ is Hermitian positive definite. The function $h = \sum_ja_j\cK(x_j,\cdot)$ satisfies $h(x_i) = \aver{h, \psi_{x_i}} = \sum_jG_{ij}a_j$, therefore $h$ interpolates the data if and only if $Ga = y$. In particular, $h$ always exists and is unique in the span.
+
+    Now let $f^\ast\in H$ be any function with $f^\ast(x_j) = y_j$, $j\in[m]$. Then for all $j$,
+    \begin{equation*}
+        \aver{f^\ast - h, \cK(x_j,\cdot)} = f^\ast(x_j) - h(x_j) = 0,
+    \end{equation*}
+    which means $f^\ast - h$ is orthogonal to $\textrm{span}\{\cK(x_j,\cdot)\}_{j\in[m]}$, in particular to $h$. By the Pythagorean theorem,
+    \begin{equation*}
+        \|f^\ast\|^2 = \|h\|^2 + \|f^\ast - h\|^2\ge\|h\|^2,
+    \end{equation*}
+    with equality if and only if $f^\ast = h$. Thus $h$ is the unique interpolant of minimal norm.
+    \end{corrblock}
 \end{proof}
 If the number of data $m\to\infty$, then the problem becomes related to the \emph{universal interpolation problem}. 
 \begin{definition}
@@ -1179,27 +1517,72 @@ If the number of data $m\to\infty$, then the problem becomes related to the \emp
 \end{definition}
 \begin{lemma}
 \label{Lem: 2-UIS}
-    The sequence $\{x_i\}_{i\in\bbN}$ is a UIS if and only if the infinite Hermitian matrix $A$ with entries \begin{equation}
+    \corr{Assume $\cK(x_i, x_i)>0$ for all $i$, and that the matrix $A$ below defines a bounded operator on $\ell^2$.} The sequence $\{x_i\}_{i\in\bbN}$ is a UIS if and only if the infinite Hermitian matrix $A$ with entries \begin{equation}
         A_{ij} = \frac{\cK(x_i, x_j)}{\sqrt{\cK(x_i, x_i)\cK(x_j, x_j)}}
-\end{equation} has all the eigenvalues bounded from zero. 
+\end{equation} has all the eigenvalues bounded away from zero\corr{, which means that there is $c>0$ such that $\aver{Av, v}_{\ell^2}\ge c\|v\|_{\ell^2}^2$ for all $v\in\ell^2$}.
 \end{lemma}
 \begin{proof}
-    
+    \begin{corrblock}
+    Let $k_i := \psi_{x_i}/\sqrt{\cK(x_i,x_i)}$ be the normalized reproducing elements. Then
+    \begin{equation*}
+        \aver{f, k_i} = \frac{f(x_i)}{\sqrt{\cK(x_i,x_i)}},\quad \aver{k_i, k_j} = A_{ij}.
+    \end{equation*}
+    For a finitely supported sequence $a$ and $v = \overline{a}$, we have
+    \begin{equation}\label{EQ: UIS-GRAM}
+        \Big\|\sum_ia_ik_i\Big\|^2 = \sum_{i,j}a_i\overline{a_j}A_{ij} = \aver{Av, v}_{\ell^2}\le\|A\|\,\|a\|_{\ell^2}^2.
+    \end{equation}
+    Therefore, $T^\ast a := \sum_ia_ik_i$ extends to a bounded operator $T^\ast:\ell^2\to H$. Its adjoint is the sampling operator $T: H\to\ell^2$,
+    \begin{equation*}
+        Tf = (\aver{f, k_i})_{i\ge 1},
+    \end{equation*}
+    since $\aver{Tf, a}_{\ell^2} = \sum_i\aver{f, k_i}\overline{a_i} = \aver{f, T^\ast a}$. By definition, $\{x_i\}$ is a UIS if and only if $T$ is onto $\ell^2$, because the right-hand side is $(y_i/\sqrt{\cK(x_i,x_i)})_i\in\ell^2$. Moreover, $TT^\ast$ is a bounded self-adjoint operator on $\ell^2$, and by~\eqref{EQ: UIS-GRAM},
+    \begin{equation*}
+        \aver{TT^\ast a, a} = \|T^\ast a\|^2 = \aver{A\overline{a}, \overline{a}}.
+    \end{equation*}
+
+    If $\aver{Av, v}\ge c\|v\|^2$ with $c>0$, then $\aver{TT^\ast a, a}\ge c\|a\|^2$, so $TT^\ast$ is invertible on $\ell^2$. For every $w\in\ell^2$, the function $f = T^\ast(TT^\ast)^{-1}w$ satisfies $Tf = w$. Therefore $\{x_i\}$ is a UIS, and $f$ is the minimal-norm solution.
+
+    Conversely, if $T$ is onto, the open mapping theorem gives $C>0$ such that every $w\in\ell^2$ equals $Tf$ for some $f$ with $\|f\|\le C\|w\|$. Taking $w = a$, we get
+    \begin{equation*}
+        \|a\|^2 = \aver{Tf, a}_{\ell^2} = \aver{f, T^\ast a}\le C\|a\|\,\|T^\ast a\|.
+    \end{equation*}
+    Thus $\aver{A\overline{a}, \overline{a}} = \|T^\ast a\|^2\ge C^{-2}\|a\|^2$ for all $a\in\ell^2$, which is $\aver{Av, v}\ge C^{-2}\|v\|^2$ with $v = \overline{a}$.
+    \end{corrblock}
 \end{proof}
 \begin{corollary}
-    Suppose $H$ is an RKHS on $\bbR^d$ and let the set $G\subset \bbR^d$ be a group. If the reproducing kernel satisfies $\cK(x, y) = \cK(x - y)$ and  
+    Suppose $H$ is an RKHS on $\bbR^d$ and let the set $G\subset \bbR^d$ be a \corr{discrete subgroup of $\bbR^d$, for example, a lattice $h\bbZ^d$}. If the reproducing kernel satisfies $\cK(x, y) = \cK(x - y)$ and  
     $$\sum_{g\in G, g\neq 0}|\cK(g)| < \cK(0),$$
     then $G$ is a UIS.
 \end{corollary}
 \begin{proof}
-    The matrix entry $A_{ij} = \cK(x_i - x_j)$. For $\forall x\in G$, $x - G$ traverses the group, therefore, for a fixed $j\in\bbN$, the summation
+    The matrix entry $A_{ij} = \corr{\cK(x_i - x_j)/\cK(0)}$. For $\forall x\in G$, $x - G$ traverses the group, therefore, for a fixed $j\in\bbN$, the summation
     \begin{equation}
-        \sum_{i\neq j}|A_{ij}| = \sum_{g\in G, g\neq 0} |\cK(g)| < \cK(0) = A_{ii}. 
+        \sum_{i\neq j}|A_{ij}| = \corr{\frac{1}{\cK(0)}\sum_{g\in G, g\neq 0} |\cK(g)| =: \delta < 1 = A_{ii}}.
     \end{equation}
-    Therefore, the matrix $A$ is an $M$ matrix (see Chapter~\ref{Ch: 8-Mat-Com}). The eigenvalues are bounded away from zero by the Gershgorin circle theorem. The conclusion is directly from Lemma~\ref{Lem: 2-UIS}.
+    Therefore, the matrix $A$ is strictly diagonally dominant. The eigenvalues are bounded away from zero by the Gershgorin circle theorem\corr{. For the infinite matrix, the Schur test gives $\|A - I\|\le\delta$ for the operator norm on $\ell^2$, therefore $A$ is bounded and $\aver{Av, v}\ge(1-\delta)\|v\|^2$}. The conclusion is directly from Lemma~\ref{Lem: 2-UIS}.
 \end{proof}
 \begin{example}[Dirichlet kernel]
-    TODO: the subgroup is the circle group on $\{k\in\bbN\mid |k|\le n\}$. 
+    \begin{corrblock}
+    Let $H = F_n$ with complex coefficients, equipped with the inner product
+    \begin{equation*}
+        \aver{f, g} = \frac{1}{2\pi}\int_0^{2\pi}f(x)\overline{g(x)}\,dx.
+    \end{equation*}
+    Then $\{e^{isx}\}_{s\in\bbZ, |s|\le n}$ is an orthonormal basis, and the expansion of the reproducing kernel in an orthonormal basis gives
+    \begin{equation*}
+        \cK(x, y) = \sum_{s\in\bbZ, |s|\le n}\overline{e^{isx}}\,e^{isy} = D_n(y - x) = D_n(x - y),
+    \end{equation*}
+    which is the Dirichlet kernel of Lemma~\ref{Lem: 2-Dir-Ker}. In particular, for $f\in L^2(0, 2\pi)$, $\aver{f, \cK(x,\cdot)}$ is the truncated Fourier series of $f$, which is its projection onto $F_n$.
+
+    The kernel is translation invariant on the circle group $\bbR/2\pi\bbZ$, and the equally spaced nodes $x_j = \frac{2\pi j}{2n+1}$, $j = 0,\dots, 2n$, form a finite subgroup $G$ of it. Since
+    \begin{equation*}
+        \cK(g) = D_n(g) = \frac{\sin((2n+1)g/2)}{\sin(g/2)} = 0,\quad g = \frac{2\pi j}{2n+1},\ j = 1,\dots, 2n,
+    \end{equation*}
+    we have $\sum_{g\in G, g\neq 0}|\cK(g)| = 0<\cK(0) = 2n+1$, so the argument of the corollary applies with $A = I$. The Gram matrix of $\{\cK(x_j,\cdot)\}_{j=0}^{2n}$ is $(2n+1)I$, and the minimal-norm interpolant is
+    \begin{equation*}
+        h(x) = \frac{1}{2n+1}\sum_{j=0}^{2n}y_jD_n(x - x_j).
+    \end{equation*}
+    It coincides with the trigonometric interpolant obtained from~\eqref{EQ: GAMMA}, which can be seen by inserting~\eqref{EQ: GAMMA} into $\sum_{|m|\le n}\gamma_me^{imx}$. Since $\dim F_n = 2n+1$, it is the unique interpolant in $F_n$, and the basis of Theorem~\ref{Thm: 2-Tri-Lag} is $l_k(x) = D_n(x - x_k)/(2n+1)$.
+    \end{corrblock}
 \end{example}
 \subsection{Hardy Space \texorpdfstring{${\mathbb{H}}^2$}{}}
 \label{SSec: 2-Har-Spa}
@@ -1207,14 +1590,43 @@ The Hardy space $\mathbb{H}^2$ refers to the holomorphic functions in the unit d
 \begin{equation}
     \sup_{0\le r <  1} \int_0^{2\pi} |f(r e^{i\theta})|^2 d\theta < \infty.
 \end{equation}
-With the usual expansion $f(z) = \sum_{n=0}^{\infty} c_n z^n$, this is equivalent to $\sum_{n=0}^{\infty} |c_n|^2 < \infty$. 
+With the usual expansion $f(z) = \sum_{n=0}^{\infty} c_n z^n$, this is equivalent to $\sum_{n=0}^{\infty} |c_n|^2 < \infty$.
+\begin{corrblock}
+Indeed, $\frac{1}{2\pi}\int_0^{2\pi}|f(re^{i\theta})|^2d\theta = \sum_{n\ge 0}|c_n|^2r^{2n}$ increases to $\sum_{n\ge 0}|c_n|^2$ as $r\to 1$. We equip $\mathbb{H}^2$ with the inner product $\aver{f, g} = \sum_{n\ge 0}c_n\overline{d_n}$ for $g(z) = \sum_{n\ge 0}d_nz^n$, then
+\begin{equation*}
+    \|f\|_{\mathbb{H}^2}^2 = \sup_{0\le r<1}\frac{1}{2\pi}\int_0^{2\pi}|f(re^{i\theta})|^2d\theta = \sum_{n\ge 0}|c_n|^2,
+\end{equation*}
+and $\{z^n\}_{n\ge 0}$ is an orthonormal basis. For $|w|<1$, the Cauchy--Schwarz inequality gives
+\begin{equation*}
+    |f(w)| = \Big|\sum_{n\ge 0}c_nw^n\Big|\le\|f\|_{\mathbb{H}^2}\Big(\sum_{n\ge 0}|w|^{2n}\Big)^{1/2} = \frac{\|f\|_{\mathbb{H}^2}}{\sqrt{1 - |w|^2}}.
+\end{equation*}
+Therefore, the point evaluations are bounded and $\mathbb{H}^2$ is an RKHS on the unit disk. Its reproducing kernel is the \emph{Szeg\H{o} kernel}
+\begin{equation}
+    \cK(w, z) = \sum_{n\ge 0}\overline{w}^nz^n = \frac{1}{1 - \overline{w}z},\quad\cK(w, w) = \frac{1}{1 - |w|^2}.
+\end{equation}
+It is easy to check that $\aver{f, \cK(w,\cdot)} = \sum_{n\ge 0}c_nw^n = f(w)$. For points $z_i$ in the unit disk, the matrix of Lemma~\ref{Lem: 2-UIS} is
+\begin{equation*}
+    A_{ij} = \frac{\sqrt{(1 - |z_i|^2)(1 - |z_j|^2)}}{1 - \overline{z_i}z_j},
+\end{equation*}
+and $\{z_i\}$ is a UIS if and only if the eigenvalues of $A$ are bounded away from zero, when $A$ is bounded. Here, a UIS means that for all data with $\sum_i(1 - |z_i|^2)|y_i|^2<\infty$, there is $f\in\mathbb{H}^2$ with $f(z_i) = y_i$.
+
+A theorem of~\cite{carleson1958interpolation} and~\cite{shapiro1961interpolation} characterizes these sequences geometrically: $\{z_i\}$ is a UIS for $\mathbb{H}^2$ if and only if it is \emph{uniformly separated},
+\begin{equation}
+    \inf_j\prod_{i\neq j}\left|\frac{z_i - z_j}{1 - \overline{z_i}z_j}\right|>0.
+\end{equation}
+For example, $z_i = 1 - 2^{-i}$ is a UIS, while $z_i = 1 - \frac{1}{i}$ is not. In fact, the pseudo-hyperbolic distance of consecutive points
+\begin{equation*}
+    \left|\frac{z_i - z_{i+1}}{1 - \overline{z_i}z_{i+1}}\right| = \frac{1}{2i}
+\end{equation*}
+tends to zero.
+\end{corrblock}
 \section{Exercises}
 \subsection{Theoretical Part}
 \begin{problem}
     Prove Corollary~\ref{Cor: 2-Che-err-any}.
 \end{problem}
 \begin{problem}
-    Prove there exists a constant $C > 0$ that the following bound holds. Compare this bound with~\eqref{EQ: MAX-OMEGA}.
+    \corr{Let $x_j = a + j\frac{b-a}{n}$, $j = 0,\dots, n$, be equally spaced nodes on $[a, b]$ and $\omega(x) = \prod_{j=0}^n(x - x_j)$.} Prove there exists a constant $C > 0$ such that the following bound holds \corr{for $x\in[a,b]$}. Compare this bound with~\eqref{EQ: MAX-OMEGA}.
     \begin{equation}
         |\omega(x)|\le \prod_{j=0}^n |x - x_j| \le \frac{n!}{C + \log n} \left|\frac{b-a}{n}\right|^{n+1}.
     \end{equation}
@@ -1224,22 +1636,23 @@ With the usual expansion $f(z) = \sum_{n=0}^{\infty} c_n z^n$, this is equivalen
     Estimate the interpolation error for $e^x$ and $x^{-\sfrac{1}{2}}$ over the interval $[\frac{1}{2}, \frac{3}{2}]$ with equally spaced nodes and Chebyshev nodes, respectively.
 \end{problem}
 \begin{problem}
-    Let $-1\le x_0 < x_1 <\dots < x_n \le 1$ be a set of interpolation nodes and $L_j(x)$ denotes the Lagrange basis polynomial at $x_j$. Prove if $x\in (x_i, x_{i+1})$, then 
+    Let $-1\le x_0 < x_1 <\dots < x_n \le 1$ be a set of interpolation nodes and $L_j(x)$ denote the Lagrange basis polynomial at $x_j$. Prove if $x\in (x_i, x_{i+1})$, then 
     $$L_{i}(x) + L_{i+1}(x) \ge 1.$$
     Hint: Use Rolle's Theorem.
 \end{problem}
 \begin{problem}
-    Prove the Berstein inequality  for trigonometric polynomials $t_n(\theta) = \sum_{k=-n}^n c_k e^{ik\theta}$.
+\label{Prb: 2-Markov}
+    Prove the Bernstein inequality  for trigonometric polynomials $t_n(\theta) = \sum_{k=-n}^n c_k e^{ik\theta}$.
     \begin{equation}\nonumber
-        \|t_n'(\theta)\|_{\infty} \le n \|t_n(\theta)\|_{\infty},\quad \theta\in [0, 2\pi).
+        \|t_n'(\theta)\|_{\infty} \le n \|t_n(\theta)\|_{\infty},\quad \theta\in [0, 2\pi)\corr{,}
     \end{equation}
     and use it to prove the Markov inequality for any $p_n\in\Pi_n$ and $x\in [-1,1]$, 
     \begin{equation*}
-        \|p_n'(x)\|_{\infty}\le n^2 \|p_n'(x)\|_{\infty}.
+        \|p_n'(x)\|_{\infty}\le n^2 \|p_n(x)\|_{\infty}.
     \end{equation*}
 \end{problem}
 \begin{problem}
-    Prove the contour $C_{\rho}$ (see Section~\ref{SSec: 2-Int-Rem-The}) for Chebyshev nodes on $[-1, 1]$ is an ellipse with foci at $\pm 1$. 
+    Prove \corr{that} the contour $C_{\rho}$ (see Section~\ref{SSec: 2-Int-Rem-The}) for Chebyshev nodes on $[-1, 1]$ \corr{becomes} an ellipse with foci at $\pm 1$ \corr{as $n\to\infty$, that is, the level curves of $\lim_{n\to\infty}\sigma_n(z)$ are such ellipses}. 
 \end{problem}
 \begin{problem}
 \label{Prb: 2-Theo-4}
@@ -1254,22 +1667,22 @@ With the usual expansion $f(z) = \sum_{n=0}^{\infty} c_n z^n$, this is equivalen
     Prove Lemma~\ref{Lem: 2-Dir-Ker}.
 \end{problem}
 \begin{problem}[discrete circular convolution]
-    Let two vectors $\ba = (a_0,\dots, a_{N-1})$ and $\bb = (b_0, \dots, b_{N-1})$ and we assume the convention that $a_{N + j} = a_j$ and $b_{N+j} = b_j$ to extend the vector to infinite size. The discrete circular convolution $\bc = (c_0,\dots, c_{N-1}) = \ba\ast \bb$ is defined by 
+    Let two vectors $\ba = (a_0,\allowbreak\dots,\allowbreak a_{N-1})$ and $\bb = (b_0, \dots, b_{N-1})$ and we assume the convention that $a_{N + j} = a_j$ and $b_{N+j} = b_j$ to extend the vector to infinite size. The discrete circular convolution $\bc = (c_0,\dots, c_{N-1}) = \ba\ast \bb$ is defined by 
 $$c_j = \sum_{l = 0}^{N-1} a_l b_{j - l}.$$
 Prove that 
-$$\textup{\texttt{DFT}}(\bc) = \textup{\texttt{DFT}}(\ba)\circ \textup{\texttt{DFT}}(\bb),$$
+$$\textup{\texttt{DFT}}(\bc) = N\,\textup{\texttt{DFT}}(\ba)\circ \textup{\texttt{DFT}}(\bb),$$
 where $\circ$ is the Hadamard product or element-wise product.
 \end{problem}
-\begin{problem}[Minimimum norm property] Let $f\in C^2([a, b])$ and $s_3$ be the \underline{natural} cubic spline with interpolating $f$. Prove 
+\begin{problem}[Minimum norm property] Let $f\in C^2([a, b])$ and $s_3$ be the \underline{natural} cubic spline interpolating $f$. Prove 
     \begin{equation}
-        \int_a^b |\dd{s_3}(x)|^2 dx \le \int_{a}^b |f''(x)|^2 dx 
+        \int_a^b |\dd{s_3}(x)|^2 dx \le \int_{a}^b |f''(x)|^2 dx\corr{.}
     \end{equation}
     The equality holds only when $f(x) = s_3(x)$ everywhere.
     Hint: One needs to prove 
     \begin{equation}
         \int_a^b (f''(x) - \dd{s_3}(x)) \dd{s_3}(x) dx = 0,
     \end{equation}
-    then simply use the AM-GM inequality. The above equality can be proved using integration-by-parts twice (remember the interpolation conditions).
+    then simply use the AM\corr{--}GM inequality. The above equality can be proved using integra\-tion-by-parts twice (remember the interpolation conditions).
 \end{problem}
 \begin{problem}
     Let the following tridiagonal matrix (corresponding to natural cubic spline)
@@ -1277,7 +1690,7 @@ where $\circ$ is the Hadamard product or element-wise product.
         1 & \frac{h_{2}}{2(h_1 + h_{2})} & \\\\
         \frac{h_2}{2(h_2 + h_{3})} & 1 & \frac{h_{3}}{2(h_2 + h_{3})} & \\\\
         &\ddots &\ddots &  \ddots & \\ \\
-        &&\ddots &\ddots &  \frac{h_{n-2}}{2(h_{n-2} + h_{n-1})} & \\ \\
+        &&\ddots &\ddots &  \frac{h_{n-1}}{2(h_{n-2} + h_{n-1})} & \\ \\
         &&& \frac{h_{n-1}}{2(h_{n-1} + h_{n})} & 1&
     \end{pmatrix} $$
     and denote $B = A - I$. Prove $\|B\|_{\infty} \le \frac{1}{2}$ and $\|A^{-1}\|_{\infty}\le 2$. 
@@ -1297,9 +1710,9 @@ where $\circ$ is the Hadamard product or element-wise product.
     \end{equation*}
 \end{problem}
 \subsection{Computational Part}
-The sample codes and test cases are available on GitHub. 
+\samplecodes
 \begin{problem}
-    Implement the divided difference to compute the coefficients of the Newton form. You should call the Horner's scheme from the previous coding project. State the consequence when the length of $[a, b]$ is very small. 
+    Implement the divided difference to compute the coefficients of the Newton form. You should call Horner's scheme from the previous coding project. State the consequence when the length of $[a, b]$ is very small. 
 \end{problem}
 \begin{problem}
     Implement the Lagrange interpolation schemes on equispaced and (extended) Chebyshev nodes.
@@ -1320,6 +1733,6 @@ The sample codes and test cases are available on GitHub.
 \end{problem}
 
 % \bibliography{563}
-\nocite{jackson1912approximation, jackson1913accuracy, erdHos1964problems,erdos1958problems,de1978practical,prenter2008splines,trefethen1991two}
+\nocite{jackson1912approximation, jackson1913accuracy, hall1968error, erdHos1964problems,erdos1958problems,de1978practical,prenter2008splines,trefethen1991two}
 \bibliographystyle{apalike}
 \bibliography{chap2}

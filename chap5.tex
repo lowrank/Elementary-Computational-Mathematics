@@ -1,35 +1,36 @@
 \chapter{Ordinary Differential Equations}
+\label{Ch: 5-ODE}
 The ordinary differential equations in the form
-$$y' = f(y, t),\quad y(a) = y_0$$
+$$y' = \corr{f(t, y)},\quad y(a) = y_0$$
 are commonly used in modeling for various fields of physical sciences and biological studies. In this chapter, we will derive and analyze the numerical methods for solving the above problems for ordinary differential equations.
 \section{Initial Value Problem}
-Let $f(y, t): \bbR^n\times [a, b]\to \bbR^N$ be a continuous function, the initial value problem is to determine a differentiable solution $y$ satisfying that 
+Let $\corr{f(t, y): [a, b]\times\bbR^N}\to \bbR^N$ be a continuous function, the initial value problem is to determine a differentiable solution $y$ satisfying that 
 \begin{equation}\label{EQ: ODE}
-    y' = f(y, t),\quad y(a) = y_0
+    y' = \corr{f(t, y)},\quad y(a) = y_0
 \end{equation}
-the derivative $y'\in\bbR$ denotes taking derivatives on all components of $y$. The general existence and uniqueness of the solution to ODE~\eqref{EQ: ODE} depends on the Lipschitz condition of $f$
-$$\|f(y_1, t) - f(y_2, t)\|\le L\|y_1 - y_2\|,\quad t\in[a, b].$$
+the derivative $y'\in\bbR^N$ denotes taking derivatives on all components of $y$. The general existence and uniqueness of the solution to ODE~\eqref{EQ: ODE} depend on the Lipschitz condition of $f$
+$$\|\corr{f(t, y_1) - f(t, y_2)}\|\le L\|y_1 - y_2\|,\quad t\in[a, b].$$
 \begin{theorem}
     If $f$ is $L$-Lipschitz continuous, then 
     \begin{enumerate}
-        \item The ODE~\eqref{EQ: ODE} has a unique continuously differentiable solution $y: [t_0, t_1]\mapsto \bbR^N$.
+        \item The ODE~\eqref{EQ: ODE} has a unique continuously differentiable solution $y: \corr{[a, b]}\mapsto \bbR^N$.
         \item The stability with respect to the initial condition is Lipschitz, 
-        $$\|y(t) - \tilde{y}(t)\|\le e^{L(t- t_0)}\|y(t_0) - \tilde{y}(t_0)\|$$
-        where $y(t_0), \tilde{y}(t_0)$ are the initial conditions for $y$ and $\tilde{y}$.
+        $$\|y(t) - \tilde{y}(t)\|\le e^{L(t- \corr{a})}\|y(\corr{a}) - \tilde{y}(\corr{a})\|$$
+        where $y(\corr{a}), \tilde{y}(\corr{a})$ are the initial conditions for $y$ and $\tilde{y}$.
     \end{enumerate}
 \end{theorem}
 \begin{remark}
     Consider a perturbative ODE:
     \begin{equation}
         \begin{aligned}
-            y' = f(y, t) + \delta(t),\quad y(a) = y_0 + \delta_0
+            y' = \corr{f(t, y)} + \delta(t),\quad y(a) = y_0 + \delta_0
         \end{aligned}
     \end{equation}
     such that $\|\delta(t)\|, \|\delta_0\|\le \eps$ for all $t\in [a, b]$ and the resulting perturbative equation's solution $\tilde{y}$ satisfies 
     $$\|y(t) - \tilde{y}(t)\|\le C\eps$$
-    then the problem is Lyapunov stable. The Lipschitz continuity of $f$ guarantees the Lyapunov stability.
+    then the problem is \corr{stable with respect to perturbations of the data on $[a, b]$, which means that the solution depends continuously on the data. This is weaker than the Lyapunov stability, which concerns $t\to\infty$}. The Lipschitz continuity of $f$ guarantees \corr{this stability. In fact, Gr\"onwall's inequality gives $C = (1 + b - a)e^{L(b-a)}$}.
 \end{remark}
-\subsection{One-step Methods}
+\subsection{One-\corr{S}tep Methods}
 The simplest numerical solution for IVP is the one-step method. We consider the discretization of the solution 
 $$y_n\simeq y(t_n), \quad n = 0,1,\dots, M$$
 on the grid 
@@ -78,9 +79,9 @@ denotes the induced error by the one-step method at time $t+ h$.
     then local error
     \begin{equation}\nonumber
         \begin{aligned}
-            E(t, h) &= y(t) + a_1 h f(t, y(t)) + a_2 h \left[ f(t, y(t)) + \partial_t f|_{t,y(t)} b_1 h + \partial_y f|_{t, y(t)} b_2 h +\cO(h^2) \right]\\
+            E(t, h) &= y(t) + a_1 h f(t, y(t)) + a_2 h \bigl[ f(t, y(t)) + \partial_t f|_{t,y(t)} b_1 h \\&\qquad+ \partial_y f|_{t, y(t)} b_2 h f(t, y(t)) +\cO(h^2) \bigr]\\
             &\quad - (y(t) + h y'(t) + \frac{h^2}{2} y''(t) + \frac{h^3}{6}y'''(\xi))\\
-            & = (a_1 + a_2 - 1) f(t, y(t)) + h^2 \left( a_2 b_1 \partial_t f|_{t,y(t)} + a_2 b_2 \partial_y f|_{t, y(t)}-\frac{1}{2}y''(t)\right) + \cO(h^3)
+            & = (a_1 + a_2 - 1) h f(t, y(t)) \\&\quad+ h^2 \left( a_2 b_1 \partial_t f|_{t,y(t)} + a_2 b_2 \partial_y f|_{t, y(t)} f(t, y(t))-\frac{1}{2}y''(t)\right) + \cO(h^3)
         \end{aligned}
     \end{equation}
     Therefore if the constants
@@ -91,17 +92,17 @@ denotes the induced error by the one-step method at time $t+ h$.
         \begin{equation}
             \begin{aligned}
                 y_{n+1/2} &= y_n + \frac{1}{2}h_n f(t_n, y_n),\quad t_{n+1/2} = t_n + \frac{1}{2}h_n, \\
-                y_{n+1} &= y_{n+1/2} + \frac{1}{2} h_n f(t_{n+1/2}, y_{n+1/2})
+                y_{n+1} &= y_n + h_n f(t_{n+1/2}, y_{n+1/2})
             \end{aligned}
         \end{equation}
-        \item The Heun's method is $a_1 = \frac{1}{2}$, $a_2 = \frac{1}{2}$, $b_1 = b_2 = 1$. This method can be written into similar sub-steps as well.
+        \item Heun's method is $a_1 = \frac{1}{2}$, $a_2 = \frac{1}{2}$, $b_1 = b_2 = 1$. This method can be written into similar sub-steps as well.
     \end{enumerate}
 \end{example}
 \begin{remark}
     For implicit methods, the iteration function involves unknown values. Two famous examples are implicit Euler:
     $$y_{n+1} = y_n + h_n f(t_{n+1}, y_{n+1})$$
-    and Crank-Nicolson:
-    $$y_{n+1} = y_n + \frac{h_n}{2} ( f(t_n, y_n) + f(t_{n+1}, y_{n+1}).$$
+    and Crank\corr{--}Nicolson:
+    $$y_{n+1} = y_n + \frac{h_n}{2} ( f(t_n, y_n) + f(t_{n+1}, y_{n+1})).$$
 \end{remark}
 
 \begin{theorem}
@@ -122,18 +123,25 @@ denotes the induced error by the one-step method at time $t+ h$.
             \|e_{n+1}\|&\le \|e_n\| + h_n L\|y_n - y(t_n)\| + C h_n^{p+1} \\
             &\le (1 + h_n L)\|e_n\| + C h_n^{p+1} \\
             &\le e^{h_n L }\|e_n\| + C h_n^{p+1} \\
-            &\le e^{h_n L }e^{h_{n-1} L }\|e_{n-1}\| + e^{h_{n-1} L }C h_n ^{p+1} + C h_{n-1}^{p+1} \\
+            &\le e^{h_n L }e^{h_{n-1} L }\|e_{n-1}\| + e^{h_{n} L }C h_{n-1}^{p+1} + C h_{n}^{p+1} \\
             &\dots \\
             &\le e^{(b-a) L }\|e_0\| + C e^{(b-a) L } \sum_{n\ge 0} h_n^{p+1}\\
             &\le C(b-a) e^{L(b-a)} \bar{h}^p.
         \end{aligned}
     \end{equation}
+    \begin{corrblock}
+    In the last step, we have used $e_0 = 0$ since the scheme starts from $y_0 := y(t_0)$, and
+    \begin{equation*}
+        \sum_{n\ge 0} h_n^{p+1}\le \bar{h}^p\sum_{n\ge 0} h_n = (b-a)\bar{h}^p.
+    \end{equation*}
+    If the initial value is perturbed, the term $e^{(b-a)L}\|e_0\|$ remains in the bound, see the subsection on rounding errors below.
+    \end{corrblock}
 \end{proof}
 
-\begin{example}[explicit Runge Kutta]
-    The Runge Kutta method $\texttt{RK4}$ has convergence order $p = 4$ uses $\phi$ as 
+\begin{example}[explicit Runge--Kutta]
+    The Runge--Kutta method $\texttt{RK4}$ has convergence order $p = 4$ and uses $\phi$ as 
     \begin{equation}
-        \phi(t, y;h) = \frac{1}{6}\left( k_1 + 2 k_2 + 2 k_3 + k4 \right)
+        \phi(t, y;h) = \frac{1}{6}\left( k_1 + 2 k_2 + 2 k_3 + k_4 \right)
     \end{equation}
     where 
     \begin{equation}
@@ -147,11 +155,11 @@ denotes the induced error by the one-step method at time $t+ h$.
     The proof of consistency order uses Taylor's expansion, see exercises.
 \end{example}
 \subsection{Absolute Stability}
-In the previous section, we discussed the so-called zero-stability, which shows that small perturbation (comparable to step size) during each step will not cause too much trouble. This stability is with respect to perturbation. The absolute stability is to keep the numerical solution bounded (actually decaying) as $n\to \infty$, which is an asymptotic behavior. The usual toy problem is 
+In the previous section, we discussed the so-called zero-stability, which shows that small perturbation (comparable to step size) during each step will not cause too much trouble. This stability is with respect to perturbation.\corr{ We used it in the convergence proof, where $h\to 0$ on the fixed interval $[a, b]$. For multistep methods, it becomes the root condition in Subsection~\ref{SSec: 5-Mul-Met}.} The absolute stability is to keep the numerical solution bounded (actually decaying) as $n\to \infty$, which is an asymptotic behavior. The usual toy problem is
 \begin{eqnarray}\label{EQ: ASTAB}
     y'(t) = f(t, y):= \lambda y(t),\quad t > 0
 \end{eqnarray}
-where $\lambda \in \bbC$ and initial condition is $y(0)= 1$. The solution is simple $y(t) = e^{\lambda t}$, of course, if $\Re \lambda > 0$, the solution would blow and the solution will decay to zero if $\Re \lambda < 0$. 
+where $\lambda \in \bbC$ and initial condition is $y(0)= 1$. The solution is simple $y(t) = e^{\lambda t}$, of course, if $\Re \lambda > 0$, the solution would blow up and the solution will decay to zero if $\Re \lambda < 0$. 
 
 \begin{definition}
     A numerical scheme is absolutely stable if 
@@ -173,16 +181,136 @@ This shows that only when the step size is small enough, we can make sure the so
 \begin{example}
     Similarly, consider the implicit Euler, we will have 
     $$y_n = (1 - h\lambda)^{-n}$$
-    then $|1 - z| < 1$ derives $\cA \supset \bbC^{-}$. This means when $\lambda < 0$, the numerical solution's behavior will be decaying as well.
+    then $|1 - z| > 1$ derives $\cA \supset \bbC^{-}$. This means when \corr{$\Re\lambda < 0$}, the numerical solution's behavior will be decaying as well.
 \end{example}
-The numerical scheme is called $A$-stable if $\cA\supset\bbC^{-}$. It can be shown that no explicit linear schemes can be $A$-stable~\cite{widlund1967note}.
+The numerical scheme is called $A$-stable if $\cA\supset\bbC^{-}$. It can be shown that no explicit linear schemes can be $A$-stable~\cite{dahlquist1963special}.
+\begin{corrblock}
+Now we apply a Runge--Kutta method (explicit or implicit) to the test equation~\eqref{EQ: ASTAB}. We obtain the recursion
+\begin{equation}
+    y_{n+1} = R(z)\, y_n,\qquad z = h\lambda,
+\end{equation}
+where $R$ is a rational function, called the stability function of the method. Then $y_n = R(z)^n$ and $\cA = \{z\in\bbC\mid |R(z)|<1\}$.
+The exact solution satisfies $y(t + h) = e^{z}y(t)$, so the local error is $E(t, h) = (R(z) - e^{z})\,y(t)$. Therefore a method of consistency order $p$ satisfies
+\begin{equation*}
+    R(z) = e^{z} + \cO(z^{p+1}),\quad z\to 0.
+\end{equation*}
+\begin{example}[stability functions]
+    \begin{enumerate}
+        \item Both second-order methods of the modified Euler example (\texttt{RK2}) have $R(z) = 1 + z + \frac{z^2}{2}$. For instance, the modified Euler method gives
+        \begin{equation*}
+            y_{n+1} = y_n + h\lambda\left(y_n + \frac{h\lambda}{2} y_n\right) = \left(1 + z + \frac{z^2}{2}\right)y_n.
+        \end{equation*}
+        \item For \texttt{RK4}, we have
+        \begin{equation*}
+            \begin{aligned}
+                hk_1 &= z y_n, & hk_2 &= z\left(1+\frac{z}{2}\right)y_n,\\
+                hk_3 &= z\left(1 + \frac{z}{2} + \frac{z^2}{4}\right)y_n, & hk_4 &= z\left(1 + z + \frac{z^2}{2} + \frac{z^3}{4}\right)y_n,
+            \end{aligned}
+        \end{equation*}
+        therefore
+        \begin{equation*}
+            R(z) = 1 + z + \frac{z^2}{2} + \frac{z^3}{6} + \frac{z^4}{24}.
+        \end{equation*}
+        \item The trapezoidal rule (the Crank--Nicolson scheme of the remark above) gives $y_{n+1} = y_n + \frac{z}{2}(y_n + y_{n+1})$, so
+        \begin{equation*}
+            R(z) = \frac{1 + z/2}{1 - z/2}.
+        \end{equation*}
+        Then $|R(z)| < 1$ if and only if $|2 + z| < |2 - z|$, which means $\Re z < 0$. Thus $\cA = \bbC^-$ and the trapezoidal rule is $A$-stable. The implicit Euler method has $R(z) = (1 - z)^{-1}$.
+    \end{enumerate}
+    On the real axis, the stability intervals are $(-2, 0)$ for the forward Euler method and \texttt{RK2}, and approximately $(-2.785, 0)$ for \texttt{RK4}. On the imaginary axis, we have
+    \begin{equation*}
+        |R(iy)|^2 = 1 + \frac{y^4}{4}\ \ (\texttt{RK2}),\qquad |R(iy)|^2 = 1 - \frac{y^6}{72} + \frac{y^8}{576}\ \ (\texttt{RK4}).
+    \end{equation*}
+    This means that \texttt{RK4} damps purely oscillatory modes $\lambda\in i\bbR$ if $0 < h|\lambda| < 2\sqrt{2}$. The forward Euler method with $|R(iy)|^2 = 1 + y^2$ and \texttt{RK2} amplify them for every $h > 0$. See Figure~\ref{FIG: 5-RK-STAB}.
+\end{example}
+\end{corrblock}
+\begin{figure}[htbp]
+\begin{corrblock}
+    \centering
+    \begin{tikzpicture}
+    \begin{axis}[width=0.6\textwidth, axis equal image, xmin=-3.2, xmax=1, ymin=-3.2, ymax=3.2, xtick={-3,-2,-1,0,1}, ytick={-3,-2,-1,0,1,2,3}, grid=major, grid style={gray!25}, xlabel={$\Re z$}, ylabel={$\Im z$}, tick label style={font=\small}]
+    \addplot[gray, thin] coordinates {(-3.2,0) (1,0)};
+    \addplot[gray, thin] coordinates {(0,-3.2) (0,3.2)};
+    \addplot[blue, thick, domain=0:360, samples=73] ({-1+cos(x)}, {sin(x)});
+    \addplot[red, thick, dashed] coordinates {
+        (-1.08,-1.73) (-1.20,-1.71) (-1.32,-1.67) (-1.44,-1.62) (-1.54,-1.55) (-1.63,-1.46)
+        (-1.72,-1.37) (-1.79,-1.27) (-1.85,-1.16) (-1.90,-1.04) (-1.93,-0.92) (-1.96,-0.80)
+        (-1.98,-0.67) (-1.99,-0.55) (-2.00,-0.42) (-2.00,-0.30) (-2.00,-0.17) (-2.00,-0.05)
+        (-2.00,0.08) (-2.00,0.20) (-2.00,0.33) (-2.00,0.46) (-1.99,0.58) (-1.97,0.71)
+        (-1.95,0.83) (-1.92,0.95) (-1.89,1.07) (-1.83,1.19) (-1.77,1.29) (-1.70,1.40)
+        (-1.61,1.49) (-1.51,1.57) (-1.41,1.63) (-1.29,1.68) (-1.17,1.72) (-1.05,1.73)
+        (-0.92,1.73) (-0.80,1.71) (-0.68,1.67) (-0.56,1.62) (-0.46,1.55) (-0.37,1.46)
+        (-0.28,1.37) (-0.21,1.27) (-0.15,1.16) (-0.10,1.04) (-0.07,0.92) (-0.04,0.80)
+        (-0.02,0.67) (-0.01,0.55) (0.00,0.42) (0.00,0.30) (0.00,0.17) (0.00,0.05)
+        (0.00,-0.08) (0.00,-0.20) (0.00,-0.33) (0.00,-0.46) (-0.01,-0.58) (-0.03,-0.71)
+        (-0.05,-0.83) (-0.08,-0.95) (-0.11,-1.07) (-0.17,-1.19) (-0.23,-1.29) (-0.30,-1.40)
+        (-0.39,-1.49) (-0.49,-1.57) (-0.59,-1.63) (-0.71,-1.68) (-0.83,-1.72) (-0.95,-1.73)
+        (-1.08,-1.73)};
+    \addplot[black, thick] coordinates {
+        (-0.37,-2.94) (-0.57,-2.89) (-0.75,-2.79) (-0.91,-2.65) (-1.05,-2.51) (-1.20,-2.36)
+        (-1.36,-2.24) (-1.54,-2.13) (-1.72,-2.03) (-1.89,-1.92) (-2.07,-1.81) (-2.23,-1.68)
+        (-2.37,-1.53) (-2.49,-1.37) (-2.59,-1.19) (-2.67,-1.00) (-2.72,-0.80) (-2.76,-0.59)
+        (-2.77,-0.39) (-2.78,-0.18) (-2.79,0.02) (-2.78,0.23) (-2.77,0.43) (-2.75,0.64)
+        (-2.71,0.84) (-2.66,1.04) (-2.57,1.23) (-2.47,1.41) (-2.34,1.57) (-2.19,1.71)
+        (-2.03,1.84) (-1.85,1.95) (-1.68,2.05) (-1.50,2.15) (-1.32,2.26) (-1.16,2.39)
+        (-1.02,2.54) (-0.87,2.68) (-0.71,2.81) (-0.53,2.90) (-0.33,2.94) (-0.12,2.90)
+        (0.05,2.79) (0.17,2.62) (0.23,2.42) (0.23,2.22) (0.20,2.02) (0.14,1.82)
+        (0.09,1.62) (0.04,1.42) (0.02,1.21) (0.01,1.01) (0.00,0.80) (0.00,0.60)
+        (0.00,0.39) (0.00,0.18) (0.00,-0.02) (0.00,-0.23) (0.00,-0.44) (0.00,-0.64)
+        (0.00,-0.85) (0.01,-1.05) (0.02,-1.26) (0.05,-1.46) (0.10,-1.66) (0.16,-1.86)
+        (0.21,-2.06) (0.24,-2.27) (0.22,-2.47) (0.15,-2.66) (0.01,-2.82) (-0.17,-2.91)
+        (-0.37,-2.94)};
+    \end{axis}
+    \end{tikzpicture}
+    \caption{The curves $|R(z)| = 1$ for the forward Euler method (blue circle), \texttt{RK2} (red, dashed) and \texttt{RK4} (black). Each region of absolute stability is the bounded set enclosed by its curve.}
+    \label{FIG: 5-RK-STAB}
+\end{corrblock}
+\end{figure}
+\begin{corrblock}
+\begin{proposition}
+    The region of absolute stability of an explicit Runge--Kutta method is bounded. In particular, no explicit Runge--Kutta method is $A$-stable.
+\end{proposition}
+\begin{proof}
+    In an explicit method, each stage $k_i$ evaluates $f$ at $y_n$ plus $h$ times a linear combination of $k_1, \dots, k_{i-1}$, as in \texttt{RK4}. For $f = \lambda y$, we find by induction that
+    \begin{equation*}
+        hk_i = zP_i(z)\,y_n,\quad \deg P_i\le i-1.
+    \end{equation*}
+    Then $R$ is a polynomial. It is nonconstant because $R(z) = 1 + z + \cO(z^2)$ for $p \ge 1$, so $|R(z)|\to\infty$ as $|z|\to\infty$ and $\cA$ is bounded.
+\end{proof}
+\begin{example}[stiffness]
+    Let $\lambda = -10^4$ and consider
+    \begin{equation*}
+        y' = \lambda\,(y - \cos t) - \sin t,\quad y(0) = y_0,
+    \end{equation*}
+    whose solution is $y(t) = \cos t + e^{\lambda t}(y_0 - 1)$. After a transient of length $\cO(|\lambda|^{-1})$, the solution is the smooth function $\cos t$, and the step size $h = 10^{-2}$ would resolve it accurately. However, $f$ is linear in $y$, so the error of the forward Euler method satisfies
+    \begin{equation*}
+        e_{n+1} = (1 + h\lambda)e_n + E(t_n, h).
+    \end{equation*}
+    The errors are amplified unless $|1 + h\lambda|\le 1$, which means $h\le 2/|\lambda| = 2\cdot 10^{-4}$. For \texttt{RK4}, we need $h \le 2.785/|\lambda|$. The implicit Euler method and the trapezoidal rule have no such restriction.
+\end{example}
+We call a problem \emph{stiff} if the step size of explicit methods is restricted by the absolute stability rather than by the accuracy.
 
+A typical case is the linear system $y' = Ay + g(t)$, where $A = V\Lambda V^{-1}$ is diagonalizable and its eigenvalues satisfy $\Re\lambda_i < 0$ and $\max_i|\lambda_i| \gg \min_i|\lambda_i|$. Such systems arise, for example, in chemical kinetics and in the semi-discretization of the heat equation. In the variables $u = V^{-1}y$, the system decouples into
+\begin{equation*}
+    u_i' = \lambda_i u_i + (V^{-1}g)_i,
+\end{equation*}
+and Runge--Kutta and linear multistep methods commute with this linear change of variables. Therefore the homogeneous part of the numerical solution decays if and only if $h\lambda_i \in\cA$ for every $i$. This is why it suffices to study the scalar test equation~\eqref{EQ: ASTAB} with complex $\lambda$.
+\begin{definition}[$A(\alpha)$- and $L$-stability]
+    Let $0 < \alpha \le \frac{\pi}{2}$ and
+    \begin{equation*}
+        S_{\alpha} := \{z\in\bbC\setminus\{0\} \mid |\arg(-z)| < \alpha\}.
+    \end{equation*}
+    \begin{enumerate}
+        \item A method is $A(\alpha)$-stable if $S_{\alpha}\subset\cA$. Since $S_{\pi/2} = \bbC^-$, $A(\frac{\pi}{2})$-stability is $A$-stability. This notion was introduced in~\cite{widlund1967note}.
+        \item A one-step method with stability function $R$ is called $L$-stable if it is $A$-stable and, in addition, $R(z)\to 0$ as $z\to\infty$.
+    \end{enumerate}
+\end{definition}
+\begin{remark}
+    The implicit Euler method is $L$-stable, but the trapezoidal rule is not, since $R(z)\to -1$ as $z \to\infty$. In the stiffness example with $h = 10^{-2}$, we have $z = -100$. Per step, the trapezoidal rule damps the transient only by the factor $R(-100) = -\frac{49}{51}\approx -0.96$ with alternating signs, whereas the implicit Euler method damps it by the factor $\frac{1}{101}$.
 
-
-
-
-
-
+    We discuss the stability regions of multistep methods, the backward differentiation formulas for stiff problems and Dahlquist's order barrier for $A$-stable multistep methods in Subsection~\ref{SSec: 5-Abs-Sta-LMM}.
+\end{remark}
+\end{corrblock}
 \subsection{Rounding Error}
 In this section, we briefly discuss the impact of rounding errors. 
 Following the previous theorem about the local error, if each step involves a rounding error of size $|\delta_n|\le \delta$ 
@@ -203,29 +331,122 @@ When the grid $\Delta$ is uniform, it is known that
 $$y(t_n) - y_n = \cO(h^p),$$
 where $p$ is the consistency order. One can show that $y(t_n) - y_n$ can be written in an asymptotic expansion. For a proof of the following theorem, we refer to~\cite{gragg1965extrapolation}.
 \begin{theorem}
-    Let $f$ and $\phi$ be $(p+r)$-times continuously partial differentiable in each variable. Then there exists coefficients $c_{p+j}\in C^{r+1- j}([a, b],\bbR^N)$ that $c_{p+j}(a) = 0$ for $j=0,1,\dots, r-1$ and 
+    Let $f$ and $\phi$ be $(p+r)$-times continuously partially differentiable in each variable. Then there exist coefficients $c_{p+j}\in C^{r+1- j}([a, b],\bbR^N)$ that $c_{p+j}(a) = 0$ for $j=0,1,\dots, r-1$ and 
     \begin{equation}
         y(t_n) - y_n = \sum_{j=0}^{r-1} c_{p+j}(t_n) h^{p+j} + \cO(h^{p+r}).
     \end{equation}
 \end{theorem}
 To find the solution's value $y(t_n)$ with a higher order of error, one can simply apply Richardson extrapolation.
-\subsection{Adaptive One-step Methods}
+\begin{corrblock}
+Now we describe the extrapolation in more detail. Fix a basic step $H > 0$, the point $t^* = a + H$ and integers $1\le n_1 < n_2 < \cdots$. Let $T_{j,1}$ be the numerical approximation of $y(t^*)$ computed with $n_j$ uniform steps of size $h_j = H/n_j$. Suppose that the value $T(h)$ obtained with step size $h$ admits an expansion
+\begin{equation}\label{EQ: 5-EXT-EXP}
+    T(h) = y(t^*) + a_1 h^{\gamma} + a_2 h^{2\gamma} + \dots + a_K h^{K\gamma} + \cO(h^{(K+1)\gamma}).
+\end{equation}
+We extrapolate to $h = 0$ with the polynomial in $h^{\gamma}$ that interpolates the values $T_{i,1}$ at the nodes $h_i^{\gamma}$, see Section~\ref{SSec: 3-Ric-Ext}. Let $T_{j,k}$ be the value at $0$ of the polynomial interpolating at the nodes $i = j-k+1, \dots, j$. Then Neville's scheme gives the Aitken--Neville table
+\begin{equation}\label{EQ: 5-AIT-NEV}
+    T_{j,k+1} = T_{j,k} + \frac{T_{j,k} - T_{j-1,k}}{(n_j/n_{j-k})^{\gamma} - 1},\qquad 1\le k < j.
+\end{equation}
+By Lemma~\ref{Lem: 3-Ric-Ext-Exp} with $\hbar = H$ and $t_i = n_i$, we have
+\begin{equation*}
+    T_{j,k} = y(t^*) + \cO(H^{k\gamma}),\quad k\le K.
+\end{equation*}
+For a one-step method of order $p$, the theorem above gives~\eqref{EQ: 5-EXT-EXP} with $\gamma = 1$ and $a_1 = \dots = a_{p-1} = 0$. For example, the $k$-th column has order $k$ for the forward Euler method ($p=1$).
+
+Extrapolation is much more effective if the expansion contains only even powers of $h$ ($\gamma = 2$), since then each column gains two orders. This is the case for Gragg's modified midpoint rule. For an even number $n$ of steps of size $h = H/n$, it reads
+\begin{equation}\label{EQ: 5-GRAGG}
+    \begin{aligned}
+        y_1 &= y_0 + h f(t_0, y_0), \\
+        y_{i+1} &= y_{i-1} + 2h f(t_i, y_i),\quad i = 1,\dots, n-1,
+    \end{aligned}
+\end{equation}
+and $T(h) := y_n$. That is, one forward Euler step is followed by the explicit midpoint rule, which is the central difference scheme of the multistep example below. In fact,~\cite{gragg1965extrapolation} proved that for smooth $f$, the error $y_n - y(t_0 + H)$ has an asymptotic expansion in powers of $h^2$ as $h = H/n\to 0$ with $n$ even.
+
+However, the midpoint rule is only weakly stable. Its generating polynomial $\xi^2 - 1$ has the root $-1$ on the unit circle. For the test equation~\eqref{EQ: ASTAB}, the two roots of $\xi^2 - 2z\xi - 1$ have the product $-1$, so they cannot both lie inside the unit disk, and the region of absolute stability is empty.
+
+Therefore the rule is restarted in every basic step. Gragg's smoothing step
+\begin{equation}
+    S(h) = \frac{1}{4}\left(y_{n-1} + 2y_n + y_{n+1}\right),\qquad y_{n+1} = y_{n-1} + 2hf(t_n, y_n),
+\end{equation}
+also has an expansion in powers of $h^2$, and it is often used in place of $y_n$.
+\begin{example}
+    We take $y' = 1 + y^2$, $y(0) = 0$, whose solution is $y = \tan t$. With $H = 0.5$, $n_j = 2j$ and the values $T_{j,1} = y_{n_j}$ of~\eqref{EQ: 5-GRAGG}, we compute the table~\eqref{EQ: 5-AIT-NEV} with $\gamma = 2$. Figure~\ref{FIG: 5-GBS} shows the errors $|T_{j,k} - \tan(0.5)|$. The first column decreases like $h^2$, while the diagonal value $T_{j,j}$ has order $2j$. For example, $T_{5,5}$ has order $10$, and it costs fewer than $\sum_j n_j = 30$ evaluations of $f$.
+\end{example}
+\begin{figure}[htbp]
+\begin{corrblock}
+    \centering
+    \begin{tikzpicture}
+    \begin{semilogyaxis}[width=0.6\textwidth, xmin=1, xmax=15, ymin=1e-12, ymax=1e-1, xtick={2,4,6,8,10,12,14}, grid=major, grid style={gray!25}, xlabel={$n_j$}, ylabel={error}, tick label style={font=\small}, legend pos=south west, legend style={font=\small}]
+    \addplot[blue, thick, mark=*, mark size=1.5pt] coordinates {(2,1.505e-02) (4,4.153e-03) (6,1.886e-03) (8,1.069e-03) (10,6.867e-04) (12,4.779e-04) (14,3.515e-04)};
+    \addlegendentry{$T_{j,1}$}
+    \addplot[red, thick, dashed, mark=square*, mark size=1.5pt] coordinates {(4,5.200e-04) (6,7.195e-05) (8,1.904e-05) (10,7.013e-06) (12,3.153e-06) (14,1.619e-06)};
+    \addlegendentry{$T_{j,2}$}
+    \addplot[black, thick, mark=triangle*, mark size=2pt] coordinates {(2,1.505e-02) (4,5.200e-04) (6,1.594e-05) (8,4.343e-07) (10,1.076e-08) (12,2.476e-10) (14,5.378e-12)};
+    \addlegendentry{$T_{j,j}$}
+    \end{semilogyaxis}
+    \end{tikzpicture}
+    \caption{The errors $|T_{j,k} - \tan(0.5)|$ of the extrapolation table for $y' = 1 + y^2$, $y(0) = 0$, with $H = 0.5$ and $n_j = 2j$: the first two columns and the diagonal.}
+    \label{FIG: 5-GBS}
+\end{corrblock}
+\end{figure}
+\begin{remark}[Bulirsch--Stoer method]
+    Over each basic step $H$, we can combine the modified midpoint rule, the smoothing step and the extrapolation in $h^2$. This is the Gragg--Bulirsch--Stoer (GBS) method of~\cite{bulirsch1966numerical}. Typical step numbers are $n_j = 2j$ or the Bulirsch sequence $2$, $4$, $6$, $8$, $12$, $16$, $24$, $\dots$. Bulirsch and Stoer originally extrapolated with rational functions instead of polynomials.
+
+    The difference $T_{j,j} - T_{j,j-1}$ serves as an error estimate, and we use it to choose both the basic step $H$ and the number of columns adaptively, see the next subsection and~\cite{hairer1993solving}. For smooth nonstiff problems and stringent tolerances, extrapolation methods of high order are among the most efficient methods.
+\end{remark}
+\end{corrblock}
+\subsection{Adaptive One-\corr{S}tep Methods}
 The idea of the adaptive one-step method is similar to the adaptive quadrature. The basic algorithm is briefly outlined in the following:
 \begin{enumerate}
-    \item Using an initial uniform grid $\Delta$ with grid size of $h$, one can compute the numerical solution $y_n$ with error of $e_h = \cO(h^p)$.
-    \item For each time step from $t_{n-1}$ to $t_n$, estimate the error of $e_h = y(t_n) - y_n$ from extrapolation, which is approximated by 
-    $$y_n(h) - z_n(h)\simeq (1 - 2^{-p})e_h$$
+    \item Using an initial uniform grid $\Delta$ with grid size of $h$, one can compute the numerical solution $y_n$ with \corr{global error $\cO(h^p)$}.
+    \item For each time step from $t_{n-1}$ to $t_n$, estimate the \corr{local error $e_h = u(t_n) - y_n(h) = \cO(h^{p+1})$, where $u$ solves the ODE with $u(t_{n-1}) = y_{n-1}$,} from extrapolation, which is approximated by
+    $$z_n(h) - y_n(h)\simeq (1 - 2^{-p})e_h$$
     where $z_n(h)$ is computed through a refined one-step method locally,
     \begin{equation}
         \begin{aligned}
-            w_n(h) &= y_n(h) + \frac{h}{2} \phi(t_n, y_n; h/2), \\ 
-            z_n(h)&=w_n(h) + \frac{h}{2}\phi(t_n+\frac{h}{2}, w(h); \frac{h}{2}).
+            w_n(h) &= y_{n-1}(h) + \frac{h}{2} \phi(t_{n-1}, y_{n-1}; h/2), \\ 
+            z_n(h)&=w_n(h) + \frac{h}{2}\phi(t_{n-1}+\frac{h}{2}, w_n(h); \frac{h}{2}).
         \end{aligned}
     \end{equation}
     \item If the error is within a certain tolerance threshold, then continue to the next time step, otherwise sub-divide $[t_{n-1}, t_n]$ and perform the adaptive one-step method.
 \end{enumerate}
+\begin{corrblock}
+Instead of only subdividing, modern codes predict the next step size from the error estimate. Let $\mathrm{err}_n$ be an estimate of $\|e_h\|$ in the step from $t_{n-1}$ to $t_n = t_{n-1} + h$, for example
+\begin{equation*}
+    \mathrm{err}_n = \frac{\|z_n(h) - y_n(h)\|}{1 - 2^{-p}},
+\end{equation*}
+and let $\mathrm{tol}$ be the tolerance. Since $\mathrm{err}_n\approx Ch^{p+1}$, the step size $h_{\rm new}$ with $Ch_{\rm new}^{p+1} = \mathrm{tol}$ is $h(\mathrm{tol}/\mathrm{err}_n)^{1/(p+1)}$. To prevent abrupt changes, we use a safety factor $\mathrm{fac}\in(0,1)$, such as $0.8$ or $0.9$, and bounds $\mathrm{fac}_{\min}<1<\mathrm{fac}_{\max}$, such as $0.2$ and $5$. Then we set
+\begin{equation}\label{EQ: 5-STEP-CTRL}
+    h_{\rm new} = h\cdot\min\left(\mathrm{fac}_{\max},\ \max\left(\mathrm{fac}_{\min},\ \mathrm{fac}\left(\frac{\mathrm{tol}}{\mathrm{err}_n}\right)^{\frac{1}{p+1}}\right)\right).
+\end{equation}
+If $\mathrm{err}_n\le\mathrm{tol}$, the step is accepted and the next step uses $h_{\rm new}$. Otherwise, the step is rejected and recomputed from $t_{n-1}$ with $h_{\rm new}$. For systems, the error components are usually scaled by $\mathrm{Atol} + \mathrm{Rtol}\,|y_{n,i}|$ with an absolute tolerance $\mathrm{Atol}$ and a relative tolerance $\mathrm{Rtol}$, and the scaled error is compared with $\mathrm{tol} = 1$.
+
+Step doubling costs two additional half steps for every step. An embedded Runge--Kutta pair instead uses the same stages $k_1,\dots,k_s$ for two methods of different orders $p$ and $\hat{p}$, usually $\hat{p} = p\pm 1$,
+\begin{equation}
+    y_{n} = y_{n-1} + h\sum_{i=1}^s b_i k_i,\qquad \hat{y}_{n} = y_{n-1} + h\sum_{i=1}^s \hat{b}_i k_i.
+\end{equation}
+Then $\mathrm{err}_n = \|y_n - \hat{y}_n\|$ estimates the local error of the lower-order method without any additional evaluation of $f$, and we use~\eqref{EQ: 5-STEP-CTRL} with the exponent $1/(\min(p,\hat{p})+1)$.
+\begin{example}[Heun--Euler pair]
+    The simplest example is the Heun--Euler $2(1)$ pair. It uses the two stages
+    \begin{equation*}
+        k_1 = f(t_{n-1}, y_{n-1}),\quad k_2 = f(t_{n-1} + h, y_{n-1} + hk_1),
+    \end{equation*}
+    for Heun's method $y_n = y_{n-1} + \frac{h}{2}(k_1 + k_2)$ and the forward Euler method $\hat{y}_n = y_{n-1} + hk_1$. Then
+    \begin{equation*}
+        \mathrm{err}_n = \|y_n - \hat{y}_n\| = \frac{h}{2}\|k_2 - k_1\|.
+    \end{equation*}
+\end{example}
+\begin{remark}
+    Two widely used pairs are Fehlberg's $4(5)$ pair and the $5(4)$ pair of~\cite{dormand1980family}, called the Dormand--Prince pair. Fehlberg's pair has six stages and advances with the fourth-order solution. The Dormand--Prince pair has seven stages and advances with the fifth-order solution, which is called local extrapolation. The last stage of each step is also the first stage of the next step (the FSAL property), so the pair needs only six evaluations of $f$ per step.
+
+    The Dormand--Prince pair is the method of MATLAB's \texttt{ode45}, see~\cite{shampine1997matlab}, and of \texttt{'RK45'}, the default method of SciPy's \texttt{solve\_ivp}. The Bogacki--Shampine $3(2)$ pair is used in \texttt{ode23} and \texttt{'RK23'}.
+\end{remark}
+\begin{remark}
+    The step-size control only keeps the local errors below the tolerance. The global error accumulates the local errors, which are propagated by the ODE with the factor $e^{L(b-a)}$ as in the proof of the convergence theorem. The global error is not controlled directly, and a practical check is to repeat the computation with a smaller tolerance.
+\end{remark}
+\end{corrblock}
 
 \subsection{Multistep Methods}
+\label{SSec: 5-Mul-Met}
 An $m$-step method for the ODE~\eqref{EQ: ODE} on uniform grid is formulated by 
 \begin{equation}
     \sum_{j=0}^m c_j y_{l + j} = h \phi(t_l, y_l, \dots, y_{l+m}; h)
@@ -266,9 +487,9 @@ For the following context, we assume that \emph{$\phi$ is Lipschitz for all vari
 \begin{definition}[root condition]
     The generating polynomial with respect to the multi-step method is 
     \begin{equation}
-        p(\xi) := \sum_{j=0}^m c_j \xi^m
+        p(\xi) := \sum_{j=0}^m c_j \xi^j
     \end{equation}
-    The Dahlquist's root condition is that the roots of $p(\xi)$ satisfies 
+    Dahlquist's root condition is that the roots of $p(\xi)$ satisfy 
     \begin{equation}
         p(\xi) = 0\Rightarrow |\xi|\le 1
     \end{equation}
@@ -277,26 +498,26 @@ For the following context, we assume that \emph{$\phi$ is Lipschitz for all vari
 \begin{theorem}
     If the root condition is satisfied, then 
     \begin{equation}
-        \|y_l - y(t_l)\|\le C \left(\max_{0\le j\le m-1} \|y_j - y(t_j)\| + \max_{t\in[a. b - mh]} \|E(t, h)\|/h\right)
+        \|y_l - y(t_l)\|\le C \left(\max_{0\le j\le m-1} \|y_j - y(t_j)\| + \max_{t\in[a, b - mh]} \|E(t, h)\|/h\right)
     \end{equation}
 \end{theorem}
 \begin{proof}
     Similar to the one-step method, we have 
     \begin{equation}
         \begin{aligned}
-            \sum_{j=0}^m c_j y(t_{l+j}) &= h \phi(t_l, y(t_l),\dots, y_{t_{l+m}}; h) + E(t_l, h) \\
+            \sum_{j=0}^m c_j y(t_{l+j}) &= h \phi(t_l, y(t_l),\dots, y(t_{l+m}); h) + E(t_l, h) \\
             \sum_{j=0}^m c_j y_{l+j} &= h \phi(t_l, y_l,\dots, y_{l+m}; h) 
         \end{aligned}
     \end{equation}
     Take the difference, then 
     \begin{equation}
-        \sum_{j=0}^m c_j e_{l+j} = \underbrace{h\left[  \phi(t_l, y_l,\dots, y_{l+m}; h)  - \phi(t_l, y(t_l),\dots, y_{t_{l+m}}; h)  \right]}_{\delta_l} - E(t_l, h)
+        \sum_{j=0}^m c_j e_{l+j} = \underbrace{h\left[  \phi(t_l, y_l,\dots, y_{l+m}; h)  - \phi(t_l, y(t_l),\dots, y(t_{l+m}); h)  \right]}_{\delta_l} - E(t_l, h)
     \end{equation}
-    The right-hand side can be reviewed as a certain perturbation and left-hand-side is a linear recursive scheme. This can be made into a matrix form 
+    The right-hand side can be viewed as a certain perturbation and left-hand-side is a linear recursive scheme. This can be made into a matrix form 
     \begin{equation}
         \underbrace{\begin{pmatrix}
             e_{l+1} \\ e_{l+2}\\ \vdots \\ e_{l +m} 
-        \end{pmatrix}}_{E_l} = 
+        \end{pmatrix}}_{E_{l+1}} = 
         \underbrace{\begin{pmatrix}
             0& 1 & 0 & \cdots  & 0\\
             0& 0 & 1 & \cdots &  0 \\
@@ -315,11 +536,11 @@ For the following context, we assume that \emph{$\phi$ is Lipschitz for all vari
     \begin{equation}
         E_l = A^l E_0 + \sum_{j=0}^{l-1} A^{l-1-j} \Delta_j 
     \end{equation}
-    If $E_l$ does not below, we need all eigenvalues $\lambda_k$ of $A$ to satisfy $|\lambda_k|\le 1$, which are the roots of the polynomial (use elementary operations)
+    If $E_l$ does not blow up, we need all eigenvalues $\lambda_k$ of $A$ to satisfy $|\lambda_k|\le 1$, which are the roots of the polynomial (use elementary operations)
     $$\det(\lambda I - A) = 0$$
     That is exactly the generating polynomial:
     \begin{equation}
-        p(\lambda) = \sum_{j=0}^{m} c_j \lambda^m 
+        p(\lambda) = \sum_{j=0}^{m} c_j \lambda^j 
     \end{equation}
     When the root condition is satisfied, for the $|\lambda_k|<1$, those components will decay exponentially. If $|\lambda_k|=1$, its geometric multiplicity has to be equal to algebraic multiplicity (then the Jordan block is diagonal), otherwise, one Jordan block will be with a size greater than one,
      \begin{equation}
@@ -384,29 +605,32 @@ Let us recall the idea of quadrature for ODE solving.
 \begin{equation}
     y(t_{l+m}) - y(t_{l+m-1}) = \int_{t_{l+m-1}}^{t_{l+m}} f(t, y(t))dt
 \end{equation}
-The $m$-step method now needs to represent the integral by a discrete quadrature scheme over $t_{l+j}$, $j=0, 1, \dots, m$ or $j=0,1,\dots, m-1$ depending the scheme is implicit or explicit. Following the intuition when we derive quadrature rules, it is first to find a interpolating polynomial. 
+The $m$-step method now needs to represent the integral by a discrete quadrature scheme over $t_{l+j}$, $j=0, 1, \dots, m$ or $j=0,1,\dots, m-1$ depending on whether the scheme is implicit or explicit. Following the intuition when we derive quadrature rules, it is first to find an interpolating polynomial. 
 
 Let $p(x)$ be a degree $(m-1)$ polynomial interpolating on the nodes $(t_j, f(t_j, y_j))$, $j = l, l+1,\dots, l+m-1$, then approximately 
 \begin{equation}
     y(t_{l+m}) - y(t_{l+m-1}) = \int_{t_{l+m-1}}^{t_{l+m}} p(t) dt
 \end{equation}
-Note this is extrapolation. In the next, we try to calculate $p(x)$ with the Newton form backward.
+Note this is extrapolation. Next, we try to calculate $p(x)$ with the Newton form backward.
 \begin{equation}
     \begin{aligned}
-        p(t_{l+m-1} + s h) &= \sum_{k=0}^{m-1} p[t_{l+m-1},\dots, t_{{l+m-1- k}}] \prod_{j=0}^{k-1} (t_{l+m-1}+sh - (t_{l+m-1} - j h)) \\
-        &=   \sum_{k=0}^{m-1} p[t_{l+m-1},\dots, t_{{l+m-1- k}}] h^k \prod_{j=0}^{k-1} (s+j) 
+        &p(t_{l+m-1} + s h) \\&\quad= \sum_{k=0}^{m-1} p[t_{l+m-1},\dots, t_{{l+m-1- k}}] \prod_{j=0}^{k-1} (t_{l+m-1}+sh - (t_{l+m-1} - j h)) \\
+        &\quad=   \sum_{k=0}^{m-1} p[t_{l+m-1},\dots, t_{{l+m-1- k}}] h^k \prod_{j=0}^{k-1} (s+j) 
     \end{aligned}
 \end{equation}
 Therefore 
 \begin{equation}\label{EQ: ADAM B}
     y(t_{l+m}) - y(t_{l+m-1}) \approx h \int_{0}^{1}  \sum_{k=0}^{m-1} p[t_{l+m-1},\dots, t_{{l+m-1- k}}] h^k \prod_{j=0}^{k-1} (s+j) ds 
 \end{equation}
-This method is called Adam-Bashfort method. The above formula can be written into linear form uniquely. Here are a few examples of Adam-Bashfort $m$-step methods.
+This method is called Adams--Bashforth method. The above formula can be written into linear form uniquely. Here are a few examples of Adams--Bashforth $m$-step methods.
 \begin{enumerate}
     \item $m=1$. $y_{l+1} - y_{l} = h f(t_l, y_l)$. This is explicit Euler. 
     \item $m=2$. $y_{l+2} - y_{l+1} = \frac{h}{2}(3 f(t_{l+1}, y_{l+1}) - f(t_l, y_l))$.
     \item $m=3$. $y_{l+3} - y_{l+2} = \frac{h}{12} (23 f(t_{l+2}, y_{l+2}) - 16 f(t_{l+1}, y_{l+1}) + 5 f(t_l, y_l))$. 
-    \item $m=4$.  $y_{l+4} - y_{l+3} = \frac{h}{24} (55  f(t_{l+3}, y_{l+3}) - 59 f(t_{l+2}, y_{l+2}) +37 f(t_{l+1}, y_{l+1}) -9 f(t_l, y_l))$. 
+    \item $m=4$.
+    \begin{equation*}
+    \begin{aligned} y_{l+4} - y_{l+3} &= \frac{h}{24} (55  f(t_{l+3}, y_{l+3}) - 59 f(t_{l+2}, y_{l+2}) \\&\quad+37 f(t_{l+1}, y_{l+1}) -9 f(t_l, y_l)).\end{aligned}
+    \end{equation*}
 \end{enumerate}
 Now we can study the consistency order of the above $m$-step method. First the generating polynomial is 
 $$q(\xi) = \xi^{m-1}(\xi - 1)$$
@@ -416,16 +640,113 @@ which satisfies root condition clearly. The local error is to compare the interp
 \end{equation}
 That means consistency order is $p = m$. 
 
-When the Adams method considers implicit scheme (called Adam-Moulton method), that is, the interpolation is including the end point.
+When the Adams method considers implicit scheme (called Adams--Moulton method), that is, the interpolation is including the end point.
 \begin{equation}
     p(t_j) = f(t_j, y_{j}),\quad j = l, \dots, l+m,
 \end{equation}
 the polynomial is of degree $m$. The similar approach applies. The consistency order is clearly $p = m+1$ using the error estimate of polynomial interpolation. Here we also list a few cases for this case. 
 \begin{enumerate}
-    \item $m=1$. $y_{l+1} - y_{l} = \frac{h}{2}( f(t_l, y_l)  + f(t_{l+1}, y_{l+1}))$. This is Crank-Nicolson method. 
+    \item $m=1$. $y_{l+1} - y_{l} = \frac{h}{2}( f(t_l, y_l)  + f(t_{l+1}, y_{l+1}))$. This is \corr{the} Crank\corr{--}Nicolson method. 
     \item $m=2$. $y_{l+2} - y_{l+1} = \frac{h}{12}(5 f(t_{l+2}, y_{l+2}) + 8 f(t_{l+1}, y_{l+1}) - f(t_l, y_l))$.
-    \item $m=3$. $y_{l+3} - y_{l+2} = \frac{h}{24} (9 f(t_{l+3}, y_{l+3}) + 19 f(t_{l+2}, y_{l+2}) - 5 f(t_{l+1}, y_{l+1}) +  f(t_l, y_l))$. 
+    \item $m=3$. $y_{l+3} - y_{l+2} = \frac{h}{24} (9 f(t_{l+3}, y_{l+3}) + 19 f(t_{l+2}, y_{l+2}) - 5 f(t_{l+1}, y_{l+1}) +  f(t_l, y_l))$.
 \end{enumerate}
+\begin{corrblock}
+\subsection{Absolute Stability of Multistep Methods}
+\label{SSec: 5-Abs-Sta-LMM}
+We consider the linear $m$-step method of Lemma~\ref{Lem: 6-CONSISTENCY}. Let $\rho(\xi) := p(\xi) = \sum_{j=0}^m c_j\xi^j$ be the generating polynomial and $\sigma(\xi) := \sum_{j=0}^m\beta_j\xi^j$. Applied to the test equation~\eqref{EQ: ASTAB}, the method becomes the linear recursion
+\begin{equation*}
+    \sum_{j=0}^m (c_j - z\beta_j)\, y_{l+j} = 0,\qquad z = h\lambda.
+\end{equation*}
+Its solutions are linear combinations of $l^r\xi^l$, where $\xi$ is a root of the stability polynomial
+\begin{equation}
+    \pi(\xi; z) := \rho(\xi) - z\sigma(\xi)
+\end{equation}
+and $r$ is less than the multiplicity of $\xi$ (compare the Jordan blocks in the proof of the theorem on the root condition). Therefore $y_l\to 0$ for all starting values if and only if
+\begin{equation*}
+    z\in\cA = \{z\in\bbC\mid \text{all roots of } \pi(\cdot\,; z) \text{ satisfy } |\xi| < 1\}.
+\end{equation*}
+If $z\in\partial\cA$, then by the continuity of the roots, $\pi(\cdot\,;z)$ has a root $\xi = e^{i\theta}$ on the unit circle, which means $z = \rho(e^{i\theta})/\sigma(e^{i\theta})$. Thus $\partial\cA$ is contained in the boundary locus
+\begin{equation}
+    \Gamma = \left\{ \frac{\rho(e^{i\theta})}{\sigma(e^{i\theta})}\ \Big|\ \theta\in[0, 2\pi)\right\}.
+\end{equation}
+The curve $\Gamma$ divides the plane into several components. On each of them, the number of roots inside the unit disk is constant, so we find $\cA$ by testing one point in each component.
+\begin{example}
+    For the forward Euler method, $\Gamma = \{e^{i\theta} - 1\}$ is the circle bounding $\cA$. For the two-step Adams--Bashforth method, we have $\rho(\xi) = \xi^2 - \xi$ and $\sigma(\xi) = \frac{1}{2}(3\xi - 1)$. The two-step Adams--Moulton method has the same $\rho$ and $\sigma(\xi) = \frac{1}{12}(5\xi^2 + 8\xi - 1)$. At $\theta = \pi$, the boundary locus gives
+    \begin{equation*}
+        z = \frac{\rho(-1)}{\sigma(-1)} = \frac{2}{-2} = -1\quad\text{and}\quad z = \frac{\rho(-1)}{\sigma(-1)} = \frac{2}{-1/3} = -6,
+    \end{equation*}
+    respectively, and the intervals of absolute stability on the real axis are $(-1, 0)$ and $(-6, 0)$. The implicit method allows a six times larger step, but its region is still bounded. As $|z|\to\infty$, the roots of $\pi(\cdot\,;z)$ tend to those of $\sigma$, and one of them is
+    \begin{equation*}
+        \xi = \frac{-4-\sqrt{21}}{5}\approx -1.72.
+    \end{equation*}
+\end{example}
+\begin{proposition}
+    Let an explicit ($\beta_m = 0$) linear multistep method be consistent and satisfy the root condition. Then $\cA$ is bounded. In particular, the method is not $A$-stable.
+\end{proposition}
+\begin{proof}
+    We normalize $c_m = 1$. For $y' = 0$ with the solution $y = 1$, and for $y' = 1$ with the solution $y = t$, the local errors are $\rho(1)$ and $t\rho(1) + h\left(\rho'(1) - \sigma(1)\right)$. Consistency requires both to be $\cO(h^2)$, therefore $\rho(1) = 0$ and $\rho'(1) = \sigma(1)$. By the root condition, the root $\xi = 1$ is simple, so $\sigma(1) = \rho'(1)\neq 0$ and $\beta_j\neq 0$ for some $j < m$. For $z\in\cA$, all roots of the monic polynomial
+    \begin{equation*}
+        \pi(\xi; z) = \xi^m + \sum_{j<m}(c_j - z\beta_j)\xi^j
+    \end{equation*}
+    lie in the unit disk. Then Vieta's formulas give $|c_j - z\beta_j|\le\binom{m}{j}$, which means
+    \begin{equation*}
+        |z|\le\frac{1}{|\beta_j|}\left(\binom{m}{j} + |c_j|\right).
+    \end{equation*}
+\end{proof}
+For stiff problems, we interpolate the solution instead of $f$. This leads to the backward differentiation formulas (BDF). Let $q\in\Pi_k$ be the polynomial interpolating $(t_{n+1-j}, y_{n+1-j})$, $j = 0, \dots, k$, and we require $q'(t_{n+1}) = f(t_{n+1}, y_{n+1})$.
+With the backward differences $\nabla y_{n+1} = y_{n+1} - y_n$ and $\nabla^{j} = \nabla(\nabla^{j-1})$, the backward Newton form (as for the Adams methods) is
+\begin{equation*}
+    q(t_{n+1} + sh) = \sum_{j=0}^k \frac{s(s+1)\cdots(s+j-1)}{j!}\nabla^j y_{n+1}.
+\end{equation*}
+Since
+\begin{equation*}
+    \frac{d}{ds}\frac{s(s+1)\cdots(s+j-1)}{j!}\Big|_{s=0} = \frac{(j-1)!}{j!} = \frac{1}{j},\quad j\ge 1,
+\end{equation*}
+the $k$-step BDF reads
+\begin{equation}\label{EQ: 5-BDF}
+    \sum_{j=1}^k\frac{1}{j}\nabla^j y_{n+1} = hf(t_{n+1}, y_{n+1}).
+\end{equation}
+With $f_{n+1} = f(t_{n+1}, y_{n+1})$, the cases $k = 1, 2, 3$ are
+\begin{equation*}
+\begin{aligned}
+    &y_{n+1} - y_n = hf_{n+1}\qquad\text{(implicit Euler)},\\
+    &y_{n+1} - \tfrac{4}{3}y_n + \tfrac{1}{3}y_{n-1} = \tfrac{2}{3}hf_{n+1},\\
+    &y_{n+1} - \tfrac{18}{11}y_n + \tfrac{9}{11}y_{n-1} - \tfrac{2}{11}y_{n-2} = \tfrac{6}{11}hf_{n+1}.
+\end{aligned}
+\end{equation*}
+If $y\in\Pi_k$, then $q = y$ and~\eqref{EQ: 5-BDF} is exact for the exact solution. Therefore the $k$-step BDF has order $k$.
+
+The BDF methods satisfy the root condition only for $k\le 6$. For $k = 7$, $\rho$ has a root of modulus $\approx 1.022$. BDF1 and BDF2 are $A$-stable, and BDF3--BDF6 are $A(\alpha)$-stable with the stability angles $\alpha\approx 86.03^{\circ}$, $73.35^{\circ}$, $51.84^{\circ}$ and $17.84^{\circ}$, see~\cite{hairer1996solving}. For BDF2 normalized as in~\eqref{EQ: 5-BDF}, the boundary locus is
+\begin{equation*}
+    z(\theta) = \frac{3}{2} - 2e^{-i\theta} + \frac{1}{2}e^{-2i\theta},\qquad \Re z(\theta) = (1 - \cos\theta)^2\ge 0.
+\end{equation*}
+Then $\bbC^-$ lies in a single component of $\bbC\setminus\Gamma$. This component belongs to $\cA$, because the roots of $\pi(\cdot\,;z)$ tend to the roots of $\sigma(\xi) = \xi^2$, which are $0$, as $z\to-\infty$. The same argument shows for every BDF that stiff components ($|z|\to\infty$) are strongly damped, which is the analogue of $L$-stability.
+The order of a multistep method that satisfies the root condition is limited. The following barrier was proved in~\cite{dahlquist1956convergence}.
+\begin{theorem}[Dahlquist's first barrier]
+    A linear $m$-step method that satisfies the root condition has order $p\le m + 2$ if $m$ is even and $p\le m + 1$ if $m$ is odd. If the method is explicit ($\beta_m = 0$), then $p\le m$.
+\end{theorem}
+\begin{example}[Milne--Simpson method]
+    Applying Simpson's rule to $y(t_{l+2}) - y(t_l) = \int_{t_l}^{t_{l+2}} f(t, y(t))\,dt$, we obtain the two-step method
+    \begin{equation*}
+        y_{l+2} - y_l = \frac{h}{3}\left(f_{l+2} + 4 f_{l+1} + f_l\right),\quad f_{l+j} := f(t_{l+j}, y_{l+j}).
+    \end{equation*}
+    Its order is $p = 4 = m + 2$, which the Exercises check with Lemma~\ref{Lem: 6-CONSISTENCY}, and $\rho(\xi) = \xi^2 - 1$ satisfies the root condition. However, the method is only weakly stable. For $y' = \lambda y$ and small $z = h\lambda < 0$, the stability polynomial $\pi(\xi; z)$ has a root
+    \begin{equation*}
+        \xi \approx -1 + \frac{z}{3},\quad |\xi| > 1,
+    \end{equation*}
+    therefore the numerical solution grows although the exact solution decays.
+\end{example}
+Dahlquist also showed that the methods of order $m + 2$ have all roots of $\rho$ on the unit circle. For $A$-stable methods, the barrier is even lower, as~\cite{dahlquist1963special} proved.
+\begin{theorem}[Dahlquist's second barrier]
+    An $A$-stable linear multistep method has order $p\le 2$. Among the $A$-stable methods of order $2$, the trapezoidal rule has the smallest error constant $|C| = \frac{1}{12}$, where
+    \begin{equation*}
+        E(t, h) = C\sigma(1)h^3y'''(t) + \cO(h^4).
+    \end{equation*}
+\end{theorem}
+Therefore multistep methods of order $p > 2$ for stiff problems can only be $A(\alpha)$-stable, as BDF3--BDF6 are.
+
+We have to look for $A$-stable methods of higher order among the implicit Runge--Kutta methods. For example, the $s$-stage Gauss methods, whose nodes are the Gauss--Legendre quadrature nodes (Section~\ref{Sec: 3-GAU-QUA}) mapped to $[0,1]$, are $A$-stable of order $2s$, see~\cite{hairer1996solving}.
+\end{corrblock}
 \section{Boundary Value Problem}
 The boundary value problem (BVP) considers the problem
 \begin{equation}
@@ -433,17 +754,17 @@ The boundary value problem (BVP) considers the problem
 \end{equation}
 with boundary conditions 
 $$\sum_{j=0}^{m-1} c_{kj} D^j y (a) + d_{kj} D^j y(b) = \alpha_k,\quad k = 0,\dots, m-1.$$
-All BVP can be formulated into vector form of first order ODE. Let $Y_k = D^k y$, then we can obtain an ODE for the unknown vector $\cY = (Y_0, \dots, Y_m)$ such that 
+All BVP can be formulated into vector form of first order ODE. Let $Y_k = D^k y$, then we can obtain an ODE for the unknown vector $\cY = (Y_0, \dots, Y_{m-1})$ such that 
 \begin{equation}
-    D Y_k = Y_{k+1},\quad k = 0, \dots, m-1
+    D Y_k = Y_{k+1},\quad k = 0, \dots, m-2
 \end{equation}
 and 
 \begin{equation}
-   c_m  D Y_m + \sum_{j=0}^{m-1} c_j Y_j = f(x, Y_0,\dots, Y_{m-1}).
+   c_m  D Y_{m-1} + \sum_{j=0}^{m-1} c_j Y_j = f(x, Y_0,\dots, Y_{m-1}).
 \end{equation}
-Among all kinds of ODE, the second-order ODE is mostly considered (e.g. Sturm-Liouville). We state some properties for these ODEs. 
+Among all kinds of ODE, the second-order ODE is mostly considered (e.g. Sturm\corr{--}Liouville). We state some properties for these ODEs. 
 \begin{theorem}
-    The Sturm-Liouville problem 
+    The Sturm\corr{--}Liouville problem 
     \begin{equation}
         \begin{aligned}
             -y''(x) + r(x) y(x) &= f(x), \\ 
@@ -453,17 +774,18 @@ Among all kinds of ODE, the second-order ODE is mostly considered (e.g. Sturm-Li
     where $f$ is a continuous function. This problem permits a unique solution $y\in C^2([a, b])$ when $r$ is a non-negative continuous function.
 \end{theorem}
 \begin{remark}
-    One can show there exists a unique weak solution $y\in H^1([a, b])$ which is H\"older continuous by embedding, therefore it is a strong solution due to $y'' = r y -f\in C^0([a, b])$.
+    One can show there exists a unique weak solution $y\in \corr{H^1_0(a, b)}$ \corr{(see the Galerkin method below)} which is H\"older continuous by embedding, therefore it is a strong solution due to $y'' = r y -f\in C^0([a, b])$.
 \end{remark} 
 \subsection{Finite Difference Method}
+\label{SSec: 5-Fin-Dif}
 The finite difference method is to discretize the derivatives by finite difference. Let us recall the central scheme for the first derivative and second derivative of $y$ by 
 \begin{equation}
     \begin{aligned}
         \frac{y(x + h) - y(x - h)}{2h} &= y'(x) + y'''(\xi)\frac{h^2}{6} \\
-        \frac{y(x + h) - 2 y(x) + y(x - h)}{h^2} &= y''(x) - y^{(4)}(\xi)\frac{h^2}{12}
+        \frac{y(x + h) - 2 y(x) + y(x - h)}{h^2} &= y''(x) + y^{(4)}(\xi)\frac{h^2}{12}
     \end{aligned}
 \end{equation}
-The central scheme usually has better local error than forward or backward difference. In the following, we try to formulate the finite difference method for the Sturm-Liouville problem with $r\ge 0$. Take the grid $\Delta\subset [a, b]$ as 
+The central scheme usually has better local error than forward or backward difference. In the following, we try to formulate the finite difference method for the Sturm\corr{--}Liouville problem with $r\ge 0$. Take the grid $\Delta\subset [a, b]$ as 
 \begin{equation}
     \Delta = \{x_k = a + k h, \, k = 0,\dots, N\}
 \end{equation}
@@ -484,46 +806,486 @@ where $r_k = r(x_k)$, $f_k = f(x_k)$, $k = 1,\dots, N-1$, the two end points are
         f_1\\f_2\\\vdots \\ f_{N-1}
     \end{pmatrix}
 \end{equation}
-if we denote the right-hand-side as $F$, then $\cY = A^{-1} F$. There error can be derived from the approximation error of finite difference, which is 
+if we denote the right-hand-side as $F$, then $\cY = A^{-1} F$. The error can be derived from the approximation error of finite difference, which is 
 \begin{equation}
-    \frac{1}{h^2}\begin{pmatrix}
+    \begin{aligned}
+    &\frac{1}{h^2}\begin{pmatrix}
         2 + r_1h^2 & - 1 &&&&\\
         -1 & 2 + r_2 h^2 & -1 &&&\\
         &\ddots &\ddots & \ddots && \\ 
         & &\ddots &\ddots & \ddots & \\ 
         & &&\ddots & \ddots & -1 \\
         &&&& -1 & 2 + r_{N-1} h^2  
-    \end{pmatrix} \widetilde{ \cY} = \begin{pmatrix}
+    \end{pmatrix} \widetilde{ \cY} \\&\quad= \begin{pmatrix}
         f_1\\f_2\\\vdots \\ f_{N-1}
     \end{pmatrix}  + \cO(h^2)\|y^{(4)}\|_{\infty}
+    \end{aligned}
 \end{equation}
 where $\widetilde{\cY}$ is the exact solution evaluated at nodes $x_k$. Therefore we can find the numerical error by 
 \begin{equation}
     \cY - \widetilde{\cY} = A^{-1} \left(   \cO(h^2) \|y^{(4)}\|_{\infty} \right)
 \end{equation}
-For reliable numerical solution, we will require $\|\cY - \widetilde{\cY}\|_{\infty}\to 0$ as $h\to 0$. This will need the estimate of $\|A\|_{\infty}$.
+For reliable numerical solution, we will require $\|\cY - \widetilde{\cY}\|_{\infty}\to 0$ as $h\to 0$. This will need the estimate of $\|A^{-1}\|_{\infty}$.
 \begin{lemma}
     Let $0\le S \le T$, that is, $0\le s_{ij}\le t_{ij}$ for all elements. Then $$\|S\|_{\infty}\le \|T\|_{\infty}.$$
 \end{lemma}
-
-
-
-
-
+\begin{corrblock}
+\begin{proof}
+    Since $S\ge 0$, we have
+    \begin{equation*}
+        \|S\|_{\infty} = \max_i\sum_j |s_{ij}| = \max_i\sum_j s_{ij}\le\max_i\sum_j t_{ij} = \|T\|_{\infty}.
+    \end{equation*}
+\end{proof}
+We write $A = A_0 + D$, where $D = \diag(r_1,\dots,r_{N-1})\ge 0$ and
+\begin{equation}\label{EQ: 5-FD-A0}
+    A_0 = h^{-2}\,\mathrm{tridiag}(-1, 2, -1)\in\bbR^{(N-1)\times(N-1)}.
+\end{equation}
+\begin{lemma}[discrete maximum principle]\label{Lem: 5-Dis-Max}
+    Let $r_k\ge 0$. If $v\in\bbR^{N-1}$ satisfies $Av\ge 0$ componentwise, then $v\ge 0$. Consequently, $A$ is nonsingular and $A^{-1}\ge 0$. Since the off-diagonal entries of $A$ are nonpositive, $A$ is an M-matrix.
+\end{lemma}
+\begin{proof}
+    We set $v_0 = v_N = 0$, then
+    \begin{equation*}
+        (Av)_k = h^{-2}\left[(v_k - v_{k-1}) + (v_k - v_{k+1})\right] + r_k v_k,\quad k = 1, \dots, N-1.
+    \end{equation*}
+    Suppose $\min_k v_k < 0$ and let $K$ be the smallest index with $v_K = \min_k v_k$. Then $v_K - v_{K-1} < 0$ (also for $K = 1$, since $v_0 = 0$), $v_K - v_{K+1}\le 0$ and $r_Kv_K\le 0$. Then $(Av)_K < 0$, which is a contradiction. If $Av = 0$, applying this to $v$ and $-v$ gives $v = 0$, so $A$ is nonsingular. The $j$-th column $u = A^{-1}e_j$ satisfies $Au = e_j\ge 0$, therefore $u\ge 0$.
+\end{proof}
+\begin{theorem}
+    Let $r\ge 0$. Then $0\le A^{-1}\le A_0^{-1}$ entrywise and
+    \begin{equation*}
+        \|A^{-1}\|_{\infty}\le\|A_0^{-1}\|_{\infty}\le\frac{(b-a)^2}{8}.
+    \end{equation*}
+    If $y\in C^4([a, b])$, which holds for $r, f\in C^2([a, b])$, then the finite difference solution satisfies
+    \begin{equation}
+        \|\cY - \widetilde{\cY}\|_{\infty} = \max_{1\le k\le N-1}|y_k - y(x_k)|\le\frac{(b-a)^2}{96}\,h^2\,\|y^{(4)}\|_{\infty}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    By Lemma~\ref{Lem: 5-Dis-Max} (also with $r = 0$), $A^{-1}\ge 0$ and $A_0^{-1}\ge 0$, so
+    \begin{equation*}
+        A_0^{-1} - A^{-1} = A_0^{-1}(A - A_0)A^{-1} = A_0^{-1}DA^{-1}\ge 0,
+    \end{equation*}
+    and the lemma on matrices $0\le S\le T$ gives $\|A^{-1}\|_{\infty}\le\|A_0^{-1}\|_{\infty}$. Since $A_0^{-1}\ge 0$, we have $\|A_0^{-1}\|_{\infty} = \max_k (A_0^{-1}\mathbf{1})_k$ with $\mathbf{1} = (1, \dots, 1)^T$. The quadratic function $w(x) = \frac{1}{2}(x - a)(b - x)$ satisfies $w'' = -1$ and $w(a) = w(b) = 0$. The central difference is exact for quadratics, so $W = (w(x_1), \dots, w(x_{N-1}))^T$ solves $A_0W = \mathbf{1}$. Then
+    \begin{equation*}
+        \|A_0^{-1}\|_{\infty} = \max_k w(x_k)\le w\left(\frac{a+b}{2}\right) = \frac{(b-a)^2}{8}.
+    \end{equation*}
+    For the error, the expansion of the central difference gives
+    \begin{equation*}
+        \begin{aligned}
+            &\frac{-y(x_{k+1}) + 2y(x_k) - y(x_{k-1})}{h^2} + r_ky(x_k)\\
+            &\qquad = -y''(x_k) + r_ky(x_k) - \frac{h^2}{12}y^{(4)}(\xi_k) = f_k + \tau_k,
+        \end{aligned}
+    \end{equation*}
+    with $\tau_k := -\frac{h^2}{12}y^{(4)}(\xi_k)$. Thus $A\widetilde{\cY} = F + \tau$ and $A(\widetilde{\cY} - \cY) = \tau$, so
+    \begin{equation*}
+        \|\cY - \widetilde{\cY}\|_{\infty}\le\|A^{-1}\|_{\infty}\|\tau\|_{\infty}\le\frac{(b-a)^2}{8}\cdot\frac{h^2}{12}\|y^{(4)}\|_{\infty}.
+    \end{equation*}
+    If $r, f\in C^2$, then $y'' = ry - f\in C^2$, so $y\in C^4$.
+\end{proof}
+\end{corrblock}
 \subsection{Galerkin Method}
+\begin{corrblock}
+The Galerkin method starts from the weak form of the boundary value problem. Let
+\begin{equation*}
+    H^1_0(a, b) := \{v\in H^1(a, b)\mid v(a) = v(b) = 0\}
+\end{equation*}
+with the norm $\|v\|_{H^1}^2 = \|v\|^2 + \|v'\|^2$, where $\|\cdot\|$ and $(\cdot,\cdot)$ denote the norm and inner product of $L^2(a, b)$. We multiply $-y'' + ry = f$ by $v\in H^1_0(a, b)$ and integrate by parts. The boundary terms vanish since $v(a) = v(b) = 0$, and we obtain the weak form: find $y\in H^1_0(a, b)$ such that
+\begin{equation}\label{EQ: 5-WEAK}
+    B(y, v) := \int_a^b \left(y'v' + ryv\right)dx = \int_a^b fv\,dx =: \ell(v)\quad\text{for all } v\in H^1_0(a, b).
+\end{equation}
+For $v\in H^1_0(a,b)$, we have $v(x) = \int_a^x v'(s)\,ds$, so $|v(x)|^2\le(x - a)\|v'\|^2$ by the Cauchy--Schwarz inequality. Integrating over $(a, b)$, we obtain the Poincar\'e inequality
+\begin{equation}
+    \|v\|^2\le\frac{(b-a)^2}{2}\|v'\|^2.
+\end{equation}
+Therefore, for $r\ge 0$,
+\begin{equation*}
+\begin{aligned}
+    B(v, v)&\ge\|v'\|^2\ge\alpha\|v\|_{H^1}^2, & \alpha &:= \left(1 + \tfrac{(b-a)^2}{2}\right)^{-1},\\
+    |B(u, v)|&\le M\|u\|_{H^1}\|v\|_{H^1}, & M &:= \max(1, \|r\|_{\infty}),
+\end{aligned}
+\end{equation*}
+and $|\ell(v)|\le\|f\|\,\|v\|_{H^1}$.
+\begin{theorem}[Lax--Milgram]
+    Let $V$ be a Hilbert space and $\ell\in V'$. Let $B: V\times V\to\bbR$ be a bilinear form which is bounded and coercive,
+    \begin{equation*}
+        |B(u, v)|\le M\|u\|\|v\|,\qquad B(v, v)\ge\alpha\|v\|^2,
+    \end{equation*}
+    for some $M,\alpha > 0$. Then there is a unique $u\in V$ with $B(u, v) = \ell(v)$ for all $v\in V$, and $\|u\|\le\|\ell\|_{V'}/\alpha$.
+\end{theorem}
+\begin{proof}
+    We only prove the symmetric case, which covers~\eqref{EQ: 5-WEAK}. Then $B$ is an inner product on $V$ with $\alpha\|v\|^2\le B(v, v)\le M\|v\|^2$, so $(V, B)$ is a Hilbert space and $\ell$ is bounded on it. The Riesz representation theorem gives the unique $u$. Finally,
+    \begin{equation*}
+        \alpha\|u\|^2\le B(u, u) = \ell(u)\le\|\ell\|_{V'}\|u\|.
+    \end{equation*}
+    For the general case, we refer to~\cite{brenner2008mathematical}.
+\end{proof}
+Therefore~\eqref{EQ: 5-WEAK} has a unique solution $y\in H^1_0(a, b)$. The Galerkin method replaces $H^1_0(a, b)$ by a finite-dimensional subspace $V_h$ and finds $y_h\in V_h$ such that
+\begin{equation}
+    B(y_h, v) = \ell(v)\quad\text{for all } v\in V_h.
+\end{equation}
+On the grid $\Delta$, we take the piecewise linear functions
+\begin{equation*}
+    \begin{aligned}
+        V_h &= \{v\in C([a, b])\mid v|_{[x_{k-1}, x_k]}\in\Pi_1,\ v(a) = v(b) = 0\}\\
+        &= \mathrm{span}\{\varphi_1,\dots,\varphi_{N-1}\},
+    \end{aligned}
+\end{equation*}
+where $\varphi_k\in V_h$ is the hat function with $\varphi_k(x_j) = \delta_{kj}$. We write $y_h = \sum_j\eta_j\varphi_j$, then the Galerkin equations become the linear system
+\begin{equation*}
+    \begin{aligned}
+        &(K + M_r)\eta = b,\qquad K_{kj} = \int_a^b\varphi_k'\varphi_j'\,dx,\\
+        &(M_r)_{kj} = \int_a^b r\varphi_k\varphi_j\,dx,\qquad b_k = \int_a^b f\varphi_k\,dx.
+    \end{aligned}
+\end{equation*}
+The matrices $K$ and $M_r$ are called the stiffness matrix and the mass matrix. We have $K = h^{-1}\,\mathrm{tridiag}(-1, 2, -1) = hA_0$, and $M_r = \frac{rh}{6}\mathrm{tridiag}(1, 4, 1)$ for constant $r$. Both are symmetric, and $K + M_r$ is positive definite since $\eta^T(K + M_r)\eta = B(y_h, y_h)$.
 
-\section{Sturm Livouille Theory}
+If we replace $M_r$ by the lumped matrix $rhI$ (row sums) and $b_k$ by $hf_k$, and divide by $h$, we recover the finite difference scheme.
+\begin{lemma}[C\'ea]
+    The Galerkin solution satisfies the Galerkin orthogonality $B(y - y_h, v) = 0$ for all $v\in V_h$, and
+    \begin{equation}
+        \|y - y_h\|_{H^1}\le\frac{M}{\alpha}\inf_{v\in V_h}\|y - v\|_{H^1}.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    Subtracting the Galerkin equations from~\eqref{EQ: 5-WEAK} with $v\in V_h$ gives the orthogonality. For $v\in V_h$, we have $y_h - v\in V_h$, therefore
+    \begin{equation*}
+        \begin{aligned}
+            \alpha\|y - y_h\|_{H^1}^2 &\le B(y - y_h, y - y_h) = B(y - y_h, y - v)\\
+            &\le M\|y - y_h\|_{H^1}\|y - v\|_{H^1}.
+        \end{aligned}
+    \end{equation*}
+\end{proof}
+\begin{lemma}
+    Let $y\in C^2([a, b])$ with $y(a) = y(b) = 0$ and let $I_hy\in V_h$ be its piecewise linear interpolant. Then
+    \begin{equation*}
+        \|(y - I_hy)'\|\le h\|y''\|,\qquad \|y - I_hy\|\le h^2\|y''\|.
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    Let $I_k = [x_{k-1}, x_k]$ and $e = y - I_hy$. Then $e$ vanishes at both endpoints of $I_k$, so $e'(\zeta_k) = 0$ for some $\zeta_k\in I_k$ by Rolle's theorem. Since $e'' = y''$ on $I_k$, we have
+    \begin{equation*}
+        |e'(x)| = \left|\int_{\zeta_k}^x y''\,ds\right|\le h^{1/2}\|y''\|_{L^2(I_k)},\quad x\in I_k,
+    \end{equation*}
+    which means $\|e'\|_{L^2(I_k)}\le h\|y''\|_{L^2(I_k)}$. Similarly,
+    \begin{equation*}
+        |e(x)| = \left|\int_{x_{k-1}}^x e'\,ds\right|\le h^{1/2}\|e'\|_{L^2(I_k)},\quad x\in I_k,
+    \end{equation*}
+    which gives $\|e\|_{L^2(I_k)}\le h\|e'\|_{L^2(I_k)}\le h^2\|y''\|_{L^2(I_k)}$. Summing the squares over $k$ proves the claim.
+\end{proof}
+\begin{theorem}
+    Let $r\ge 0$ and $f$ be continuous, so that $y\in C^2([a, b])$. Then
+    \begin{equation}
+        \|y - y_h\|_{H^1}\le\frac{M}{\alpha}\sqrt{1 + h^2}\,h\,\|y''\|,\qquad\|y - y_h\|\le C h^2\|y''\|,
+    \end{equation}
+    where $C$ depends only on $a, b$ and $\|r\|_{\infty}$.
+\end{theorem}
+\begin{proof}
+    The $H^1$ estimate follows from C\'ea's lemma with $v = I_hy$ and the previous lemma, since $\|y - I_hy\|_{H^1}^2\le(h^2 + h^4)\|y''\|^2$.
+
+    For the $L^2$ estimate, we use the Aubin--Nitsche trick. Let $e = y - y_h$ and let $z\in H^1_0(a, b)$ solve the dual problem
+    \begin{equation*}
+        B(v, z) = (e, v)\quad\text{for all } v\in H^1_0(a,b),
+    \end{equation*}
+    that is, $-z'' + rz = e$, $z(a) = z(b) = 0$. Since $e$ is continuous, $z\in C^2([a, b])$. Taking $v = z$ and using the Poincar\'e inequality, we have
+    \begin{equation*}
+        \|z'\|^2\le(e, z)\le\|e\|\frac{b-a}{\sqrt{2}}\|z'\|,
+    \end{equation*}
+    therefore $\|z\|\le\frac{(b-a)^2}{2}\|e\|$ and
+    \begin{equation*}
+        \|z''\| = \|rz - e\|\le C_z\|e\|,\quad C_z := 1 + \|r\|_{\infty}\frac{(b-a)^2}{2}.
+    \end{equation*}
+    By the Galerkin orthogonality with $v = I_hz$, we obtain
+    \begin{equation*}
+        \begin{aligned}
+            \|e\|^2 &= B(e, z) = B(e, z - I_hz)\\
+            &\le M\|e\|_{H^1}\|z - I_hz\|_{H^1}\\
+            &\le M\|e\|_{H^1}\sqrt{1 + h^2}\,h\,C_z\|e\|.
+        \end{aligned}
+    \end{equation*}
+    Then $\|e\|\le MC_z\sqrt{1+h^2}\,h\,\|e\|_{H^1}$, and the $H^1$ estimate gives the claim (with $h\le b-a$).
+\end{proof}
+\begin{remark}
+    If $r\equiv 0$, then $y_h = I_hy$, which means the Galerkin solution is exact at the nodes. Indeed, let $e = y - I_hy$, then
+    \begin{equation*}
+        B(e, \varphi_k) = \frac{1}{h}\int_{x_{k-1}}^{x_k}e'\,dx - \frac{1}{h}\int_{x_k}^{x_{k+1}}e'\,dx = 0,
+    \end{equation*}
+    because $e$ vanishes at the nodes. Therefore $I_hy$ satisfies the Galerkin equations, whose solution is unique.
+\end{remark}
+\end{corrblock}
+
+\section{Sturm--Liouville Theory}
+\begin{corrblock}
+The Sturm--Liouville eigenvalue problem asks for $\lambda\in\bbC$ and $y\not\equiv 0$ such that
+\begin{equation}\label{EQ: 5-SL}
+    \begin{aligned}
+        &-(py')' + qy = \lambda wy\quad\text{on } (a, b),\\
+        &\alpha_1y(a) + \alpha_2p(a)y'(a) = 0,\quad\beta_1y(b) + \beta_2p(b)y'(b) = 0,
+    \end{aligned}
+\end{equation}
+where $p\in C^1([a, b])$ and $q, w\in C([a, b])$ are real, $p > 0$ and $w > 0$ on $[a, b]$, and $(\alpha_1, \alpha_2), (\beta_1, \beta_2)\in\bbR^2\setminus\{0\}$.
+
+This is called a regular Sturm--Liouville problem. It is called singular if the interval is unbounded or $p$ or $w$ vanishes at an endpoint, see Subsection~\ref{SSec: 5-Ort-Pol}. The boundary value problem of the previous section is the case $p = w = 1$, $q = r$, $\alpha_2 = \beta_2 = 0$.
+
+We define the operator
+\begin{equation}
+    Ly := \frac{1}{w}\left(-(py')' + qy\right)
+\end{equation}
+on $D(L) := \{y\in C^2([a, b])\mid y \text{ satisfies the boundary conditions in~\eqref{EQ: 5-SL}}\}$ and the inner product $\aver{u, v}_w := \int_a^b u\bar{v}\,w\,dx$.
+\begin{lemma}[Lagrange's identity]
+    For $u, v\in C^2([a, b])$,
+    \begin{equation}
+        \int_a^b\left((Lu)\bar{v} - u\,\overline{Lv}\right)w\,dx = \Big[p\,(u\bar{v}' - u'\bar{v})\Big]_a^b,
+    \end{equation}
+    and the right-hand side vanishes for $u, v\in D(L)$. Therefore $L$ is symmetric (self-adjoint), that is, $\aver{Lu, v}_w = \aver{u, Lv}_w$ for $u, v\in D(L)$.
+\end{lemma}
+\begin{proof}
+    Since $p, q, w$ are real, we have
+    \begin{equation*}
+        w\left((Lu)\bar{v} - u\,\overline{Lv}\right) = u(p\bar{v}')' - \bar{v}(pu')' = \left(p(u\bar{v}' - u'\bar{v})\right)',
+    \end{equation*}
+    and we integrate over $(a, b)$. At $x = a$, the vectors $(u(a), p(a)u'(a))$ and $(\bar{v}(a), p(a)\bar{v}'(a))$ are both orthogonal to the nonzero real vector $(\alpha_1, \alpha_2)$, so they are linearly dependent and $p(a)(u(a)\bar{v}'(a) - u'(a)\bar{v}(a)) = 0$. The same holds at $x = b$.
+\end{proof}
+\begin{theorem}
+    For the regular Sturm--Liouville problem~\eqref{EQ: 5-SL}, the following hold.
+    \begin{enumerate}
+        \item All eigenvalues are real, and the eigenfunctions can be chosen real-valued.
+        \item Every eigenvalue is simple.
+        \item Eigenfunctions of distinct eigenvalues are orthogonal with respect to $\aver{\cdot,\cdot}_w$.
+        \item The eigenvalues form a sequence $\lambda_1 < \lambda_2 < \cdots\to\infty$, and the eigenfunction $y_n$ has exactly $n - 1$ zeros in $(a, b)$.
+        \item The normalized eigenfunctions form an orthonormal basis of $L^2_w(a, b)$, that is, every $f\in L^2_w(a, b)$ satisfies
+        \begin{equation*}
+            f = \sum_{n\ge 1}\aver{f, y_n}_w\,y_n\ \text{ in } L^2_w(a,b),\qquad\aver{f, f}_w = \sum_{n\ge 1}|\aver{f, y_n}_w|^2.
+        \end{equation*}
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    We prove 1--3 and refer to~\cite{coddington1955theory} for 4 and 5.
+    \begin{enumerate}
+        \item If $Ly = \lambda y$, then
+        \begin{equation*}
+            \lambda\aver{y, y}_w = \aver{Ly, y}_w = \aver{y, Ly}_w = \bar{\lambda}\aver{y, y}_w,
+        \end{equation*}
+        so $\lambda\in\bbR$. Then $\Re y$ and $\Im y$ satisfy the same real problem, and one of them is nonzero.
+        \item Let $u, v$ be eigenfunctions for the same $\lambda$. The computation in the lemma shows that $W := p(uv' - u'v)$ satisfies $W' = 0$, and $W(a) = 0$ by the boundary condition. Since $p > 0$, the Wronskian $uv' - u'v$ vanishes identically, and $u, v$ are linearly dependent.
+        \item If $Ly_m = \lambda_my_m$ and $Ly_n = \lambda_ny_n$ with $\lambda_m\neq\lambda_n$, then
+        \begin{equation*}
+            \lambda_m\aver{y_m, y_n}_w = \aver{Ly_m, y_n}_w = \aver{y_m, Ly_n}_w = \lambda_n\aver{y_m, y_n}_w,
+        \end{equation*}
+        since $\lambda_n$ is real. As $\lambda_m\neq\lambda_n$, we obtain $\aver{y_m, y_n}_w = 0$.
+    \end{enumerate}
+\end{proof}
+For Dirichlet conditions ($\alpha_2 = \beta_2 = 0$), integration by parts gives
+\begin{equation*}
+    \aver{Ly, y}_w = \int_a^b\left(p|y'|^2 + q|y|^2\right)dx,\quad y\in D(L).
+\end{equation*}
+Therefore $\lambda_n = \cR[y_n]$, where $\cR$ is the Rayleigh quotient
+\begin{equation}
+    \cR[v] := \frac{\int_a^b\left(p|v'|^2 + q|v|^2\right)dx}{\int_a^b w|v|^2\,dx},\qquad v\in H^1_0(a, b)\setminus\{0\}.
+\end{equation}
+If we expand $v = \sum_k c_ky_k$, then formally $\cR[v] = \sum_k\lambda_k|c_k|^2/\sum_k|c_k|^2$. This leads to the variational characterization
+\begin{equation}
+    \begin{aligned}
+        \lambda_1 &= \min_{v\neq 0}\cR[v],\\
+        \lambda_n &= \min\left\{\cR[v]\ \middle|\ v\neq 0,\ \aver{v, y_j}_w = 0,\ j = 1, \dots, n-1\right\}.
+    \end{aligned}
+\end{equation}
+In particular, $\lambda_1 > 0$ if $q\ge 0$, and every $v$ gives the upper bound $\lambda_1\le\cR[v]$. Minimizing $\cR$ over a finite-dimensional space such as $V_h$ is the Galerkin (Rayleigh--Ritz) method for the eigenvalue problem.
+\begin{example}
+    For $-y'' = \lambda y$ on $(0, \pi)$ with $y(0) = y(\pi) = 0$, the eigenpairs are $\lambda_n = n^2$ and $y_n = \sqrt{2/\pi}\sin(nx)$. The completeness statement is the convergence of the Fourier sine series. The finite difference matrix $A_0$ with $h = \pi/N$ has the eigenvectors $(\sin(nx_k))_{k=1}^{N-1}$ and the eigenvalues
+    \begin{equation*}
+        \mu_n = \frac{4}{h^2}\sin^2\frac{nh}{2} = n^2 - \frac{n^4h^2}{12} + \cO(n^6h^4).
+    \end{equation*}
+    This means that only the eigenvalues with $nh\ll 1$ are approximated well.
+\end{example}
+\end{corrblock}
 \subsection{Orthogonal Polynomials}
 \label{SSec: 5-Ort-Pol}
+\begin{corrblock}
+The classical orthogonal polynomials are the eigenfunctions of singular Sturm--Liouville problems. Let $w > 0$ be a weight on $(a, b)$ as in Rodrigues' formula (Theorem~\ref{Thm: 3-Rod-For}), that is,
+\begin{equation*}
+    (gw)' = \tau w,\quad g\in\Pi_2,\quad \tau\in\Pi_1,
+\end{equation*}
+or equivalently $\frac{w'}{w} = \frac{\tau - g'}{g}$, where $g > 0$ on $(a, b)$. We assume $x^kg(x)w(x)\to 0$ as $x\to a$ and $x\to b$ for every $k\ge 0$. Then we define
+\begin{equation*}
+    Ly := -\frac{1}{w}\left(gwy'\right)' = -\left(gy'' + \tau y'\right).
+\end{equation*}
+It is easy to see that $L$ maps $\Pi_n$ into $\Pi_n$ and $Lx^n = \lambda_nx^n + (\text{lower order terms})$ with
+\begin{equation*}
+    \lambda_n := -n\left((n-1)g_2 + \tau_1\right),
+\end{equation*}
+where $g_2$ is the coefficient of $x^2$ in $g$ and $\tau_1$ the coefficient of $x$ in $\tau$. Moreover, $L$ is symmetric on polynomials. For $u, v\in\Pi_n$, integration by parts gives
+\begin{equation*}
+    \aver{Lu, v}_w = \int_a^b gwu'v'\,dx = \aver{u, Lv}_w,
+\end{equation*}
+since the boundary terms $[gwu'v]_a^b$ vanish.
+\begin{theorem}
+    Let $p_n\in\Pi_n$ ($\deg p_n = n$) be the orthogonal polynomials with respect to $w$ on $(a, b)$. Then $Lp_n = \lambda_np_n$, that is,
+    \begin{equation}
+        g\,p_n'' + \tau\,p_n' + \lambda_np_n = 0,\qquad\text{equivalently}\qquad -(gw\,p_n')' = \lambda_n\,w\,p_n.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    For $v\in\Pi_{n-1}$, $\aver{Lp_n, v}_w = \aver{p_n, Lv}_w = 0$ because $Lv\in\Pi_{n-1}$. Thus $Lp_n\in\Pi_n$ is orthogonal to $\Pi_{n-1}$, so $Lp_n = cp_n$. Comparing the coefficients of $x^n$ gives $c = \lambda_n$.
+\end{proof}
+This is a Sturm--Liouville equation with $p = gw$, $q = 0$ and weight $w$. It is singular because $gw$ vanishes at the finite endpoints or the interval is unbounded. No boundary conditions are imposed, and the polynomial solutions are selected by their polynomial growth at the endpoints. The classical cases are the following.
+\begin{enumerate}
+    \item Jacobi polynomials on $(-1, 1)$ with $w = (1-x)^{\alpha}(1+x)^{\beta}$, $\alpha, \beta > -1$. Here $g = 1 - x^2$, $\tau = \beta - \alpha - (\alpha+\beta+2)x$, $\lambda_n = n(n+\alpha+\beta+1)$, and the equation is
+    \begin{equation*}
+        (1-x^2)y'' + \left(\beta - \alpha - (\alpha + \beta + 2)x\right)y' + n(n+\alpha+\beta+1)y = 0.
+    \end{equation*}
+    The Legendre ($\alpha = \beta = 0$) and Chebyshev ($\alpha = \beta = -\frac{1}{2}$) equations are
+    \begin{equation*}
+        (1-x^2)y'' - 2xy' + n(n+1)y = 0,\qquad (1-x^2)y'' - xy' + n^2y = 0.
+    \end{equation*}
+    \item Laguerre polynomials on $(0, \infty)$ with $w = x^{\alpha}e^{-x}$, $\alpha > -1$. Here $g = x$, $\tau = \alpha + 1 - x$, $\lambda_n = n$, and the equation is
+    \begin{equation*}
+        xy'' + (\alpha + 1 - x)y' + ny = 0.
+    \end{equation*}
+    \item Hermite polynomials on $(-\infty, \infty)$ with $w = e^{-x^2}$. Here $g = 1$, $\tau = -2x$, $\lambda_n = 2n$, and the equation is
+    \begin{equation*}
+        y'' - 2xy' + 2ny = 0.
+    \end{equation*}
+\end{enumerate}
+By Theorem~\ref{Thm: 3-Rod-For}, these polynomial eigenfunctions are given by Rodrigues' formula
+\begin{equation*}
+    p_n = \frac{c_n}{w}\frac{d^n}{dx^n}(g^nw).
+\end{equation*}
+Their zeros are real and simple (Theorem~\ref{Thm: 3-GAU-ROO-REA-UNI}), and they are the nodes of the Gauss quadrature (Section~\ref{Sec: 3-GAU-QUA}).
+
+If we differentiate $gy'' + \tau y' + \lambda_ny = 0$, we find that $u = p_n'$ solves
+\begin{equation*}
+    gu'' + (\tau + g')u' + (\lambda_n + \tau_1)u = 0.
+\end{equation*}
+This is the equation of the same type for the weight $gw$, since $(g\cdot gw)' = (g' + \tau)\,gw$. Therefore the derivatives of classical orthogonal polynomials are again classical orthogonal polynomials. For example, $(P_n^{\alpha,\beta})'$ is a multiple of $P_{n-1}^{\alpha+1,\beta+1}$. Compare the parameter shift $\alpha+m$, $\beta+m$ in Lemma~\ref{Lem: 4-Int-Ort-Pol}.
+\begin{remark}[coefficient decay]
+    The eigenvalue equation gives a short proof of the decay of the coefficients
+    \begin{equation*}
+        a_n = \frac{\aver{f, p_n}_w}{\gamma_n},\quad \gamma_n = \aver{p_n, p_n}_w,
+    \end{equation*}
+    which we studied in Chapter~\ref{Ch: 4-App}. We consider the Jacobi case and $f\in C^{2k}([-1, 1])$. The boundary terms vanish since $gw = (1-x)^{\alpha+1}(1+x)^{\beta+1}\to 0$ at $\pm 1$, so integrating by parts twice gives $\aver{f, Lp_n}_w = \aver{Lf, p_n}_w$. Then for $n\ge 1$,
+    \begin{equation*}
+        \aver{f, p_n}_w = \frac{1}{\lambda_n}\aver{f, Lp_n}_w = \frac{1}{\lambda_n}\aver{Lf, p_n}_w = \dots = \frac{1}{\lambda_n^k}\aver{L^kf, p_n}_w,
+    \end{equation*}
+    and the Cauchy--Schwarz inequality gives
+    \begin{equation*}
+        |a_n|\le\frac{\|L^kf\|_w}{\lambda_n^k\sqrt{\gamma_n}},\quad \|\cdot\|_w^2 = \aver{\cdot,\cdot}_w.
+    \end{equation*}
+    Since $\lambda_n\sim n^2$ and $\gamma_n\sim 2^{\alpha+\beta}/n$ for $P_n^{\alpha,\beta}$, we obtain $|a_n| = \cO(n^{\frac{1}{2}-2k})$. This is the rate $\cO(n^{-m+\frac{1}{2}})$ of Chapter~\ref{Ch: 4-App} with $m = 2k$, and we do not need any bound on the polynomials themselves.
+\end{remark}
+\end{corrblock}
 \subsection{Perturbation of Orthogonal Basis}
-When an orthonormal basis is perturbed, the orthogonality will be lost, however, the completeness might still be reserved when the perturbation can be controlled. 
+When an orthonormal basis is perturbed, the orthogonality will be lost, however, the completeness might still be preserved when the perturbation can be controlled. 
 \begin{definition}[Bessel system]
-    
+    \begin{corrblock}
+    Let $\cH$ be a separable Hilbert space with an orthonormal basis $\{e_n\}$. A sequence $\{\varphi_n\}\subset\cH$ is
+    \begin{enumerate}
+        \item a \underline{Bessel system} if there is $B > 0$ such that
+        \begin{equation*}
+            \sum_n|\aver{f, \varphi_n}|^2\le B\|f\|^2\quad\text{for all } f\in\cH,
+        \end{equation*}
+        \item a \underline{Riesz basis} if $\varphi_n = Ue_n$ for all $n$, where $U:\cH\to\cH$ is a bounded linear operator with a bounded inverse.
+    \end{enumerate}
+    \end{corrblock}
 \end{definition}
+\begin{corrblock}
+\begin{remark}
+    By Bessel's inequality, every orthonormal system is a Bessel system with $B = 1$. Let $\varphi_n = Ue_n$ be a Riesz basis, then the following hold.
+    \begin{enumerate}
+        \item It is a Bessel system with $B = \|U\|^2$, since
+        \begin{equation*}
+            \sum_n|\aver{f, Ue_n}|^2 = \sum_n|\aver{U^*f, e_n}|^2 = \|U^*f\|^2\le\|U\|^2\|f\|^2.
+        \end{equation*}
+        \item For all finite sequences $(c_n)$, we have $\sum_nc_n\varphi_n = U\sum_nc_ne_n$, therefore
+        \begin{equation}
+            \|U^{-1}\|^{-2}\sum_n|c_n|^2\le\left\|\sum_nc_n\varphi_n\right\|^2\le\|U\|^2\sum_n|c_n|^2.
+        \end{equation}
+        \item Every $f\in\cH$ has the unique expansion
+        \begin{equation*}
+            f = \sum_n\aver{f, \psi_n}\varphi_n,\quad \psi_n := (U^{-1})^*e_n,
+        \end{equation*}
+        which we obtain by applying $U$ to $U^{-1}f = \sum_n\aver{U^{-1}f, e_n}e_n$. The system $\{\psi_n\}$ is biorthogonal to $\{\varphi_n\}$, that is, $\aver{\varphi_m, \psi_n} = \aver{U^{-1}Ue_m, e_n} = \delta_{mn}$.
+    \end{enumerate}
+    Conversely, a complete sequence satisfying the two-sided inequality in item 2 with some constants $0 < A\le B$ is a Riesz basis, see~\cite{young1980introduction}. Thus a Riesz basis keeps the completeness and the stable correspondence between functions and coefficients, but not the orthogonality.
+\end{remark}
+The following theorem goes back to~\cite{paley1934fourier}.
+\begin{theorem}[Paley--Wiener]
+\label{Thm: 5-Pal-Wie}
+    Let $\{e_n\}$ be an orthonormal basis of $\cH$ and $\{\varphi_n\}\subset\cH$. If there is $\theta\in[0, 1)$ such that
+    \begin{equation*}
+        \left\|\sum_nc_n(e_n - \varphi_n)\right\|\le\theta\left(\sum_n|c_n|^2\right)^{1/2}
+    \end{equation*}
+    for all finite sequences $(c_n)$, then $\{\varphi_n\}$ is a Riesz basis of $\cH$ and
+    \begin{equation}
+        (1-\theta)^2\sum_n|c_n|^2\le\left\|\sum_nc_n\varphi_n\right\|^2\le(1+\theta)^2\sum_n|c_n|^2.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    We define the operator $T$ on finite linear combinations by
+    \begin{equation*}
+        T\left(\sum_nc_ne_n\right) := \sum_nc_n(e_n - \varphi_n).
+    \end{equation*}
+    Then $\|Tu\|\le\theta\|u\|$, and $T$ extends to a bounded operator on $\cH$ with $\|T\|\le\theta < 1$. The operator $U := I - T$ satisfies $Ue_n = \varphi_n$ and $\|U\|\le 1 + \theta$. By the Neumann series, $U^{-1} = \sum_{k\ge 0}T^k$ exists and $\|U^{-1}\|\le(1-\theta)^{-1}$. The inequalities follow from the previous remark.
+\end{proof}
+\begin{corollary}
+    If $\sum_n\|e_n - \varphi_n\|^2 < 1$, then $\{\varphi_n\}$ is a Riesz basis.
+\end{corollary}
+\begin{proof}
+    Let $\theta^2 = \sum_n\|e_n - \varphi_n\|^2$. By the Cauchy--Schwarz inequality,
+    \begin{equation*}
+        \left\|\sum_nc_n(e_n - \varphi_n)\right\|\le\sum_n|c_n|\|e_n - \varphi_n\|\le\theta\left(\sum_n|c_n|^2\right)^{1/2},
+    \end{equation*}
+    and Theorem~\ref{Thm: 5-Pal-Wie} applies.
+\end{proof}
+The corollary needs the total perturbation $\sum_n\|e_n - \varphi_n\|^2$ to be less than $1$. In fact, it is enough that this sum is finite, if the perturbation does not create a linear dependence among the $\varphi_n$. This result is due to N.~K.~Bari, see~\cite{young1980introduction}.
+\begin{theorem}[Bari]
+    Assume that
+    \begin{equation*}
+        \sum_n\|e_n - \varphi_n\|^2 < \infty,
+    \end{equation*}
+    and that $\{\varphi_n\}$ is $\omega$-independent, which means that $\sum_nc_n\varphi_n = 0$ with a convergent series implies $c_n = 0$ for all $n$. Then $\{\varphi_n\}$ is a Riesz basis.
+\end{theorem}
+The idea of the proof is simple. Only finitely many $\varphi_n$ can be far from $e_n$. The remaining ones form a small perturbation, which is handled by the corollary. Changing finitely many vectors is a problem of linear algebra, and there we only need that no linear dependence is created.
+\begin{proof}
+    We choose a finite set $J$ of indices such that
+    \begin{equation*}
+        \theta^2 := \sum_{n\notin J}\|e_n - \varphi_n\|^2 < 1,
+    \end{equation*}
+    and let $\psi_n = e_n$ for $n\in J$ and $\psi_n = \varphi_n$ for $n\notin J$. Since $\sum_n\|e_n - \psi_n\|^2 = \theta^2 < 1$, the corollary gives a bounded operator $V$ with a bounded inverse such that $Ve_n = \psi_n$. Then for $u = \sum_nc_ne_n\in\cH$, we have
+    \begin{equation*}
+        Uu := \sum_nc_n\varphi_n = Vu + Fu,\quad Fu := \sum_{n\in J}c_n(\varphi_n - e_n),
+    \end{equation*}
+    therefore $U = V(I - K)$ with $K := -V^{-1}F$. The range of $K$ lies in the finite-dimensional space $Z := V^{-1}\,\mathrm{span}\{\varphi_n - e_n\}_{n\in J}$.
+
+    If $(I - K)u = 0$, then $Uu = \sum_nc_n\varphi_n = 0$, and the $\omega$-independence gives $u = 0$. Therefore $I - K$ is injective. Now let $y\in\cH$. We look for the solution of $(I - K)x = y$ in the form $x = y + z$ with $z\in Z$, then $z$ must satisfy
+    \begin{equation*}
+        (I - K)z = Ky.
+    \end{equation*}
+    Both sides lie in $Z$, and $I - K$ maps $Z$ into $Z$. An injective linear map on the finite-dimensional space $Z$ is invertible, therefore
+    \begin{equation*}
+        x = y + \left((I - K)|_Z\right)^{-1}Ky
+    \end{equation*}
+    solves $(I - K)x = y$ and depends boundedly on $y$. Therefore $I - K$ has a bounded inverse, and $U = V(I - K)$ is bounded with the bounded inverse $(I - K)^{-1}V^{-1}$. Since $Ue_n = \varphi_n$, the sequence $\{\varphi_n\}$ is a Riesz basis.
+\end{proof}
+The independence condition cannot be dropped. For a fixed $k$, the sequence $\varphi_k = e_{k+1}$, $\varphi_n = e_n$ ($n\neq k$) satisfies $\sum_n\|e_n - \varphi_n\|^2 = 2$, but $\varphi_k = \varphi_{k+1}$ and $e_k$ is not in its closed span.
+\begin{example}[nonharmonic Fourier series]
+    The functions $e_n(x) = e^{inx}/\sqrt{2\pi}$, $n\in\bbZ$, form an orthonormal basis of $\cH = L^2(-\pi, \pi)$. Let $\lambda_n\in\bbR$, $\delta_n := \lambda_n - n$, and $\varphi_n(x) := e^{i\lambda_nx}/\sqrt{2\pi}$. Then
+    \begin{equation*}
+        \|e_n - \varphi_n\|^2 = \frac{1}{2\pi}\int_{-\pi}^{\pi}\left|1 - e^{i\delta_nx}\right|^2dx = 2 - \frac{2\sin(\pi\delta_n)}{\pi\delta_n}\le\frac{\pi^2\delta_n^2}{3},
+    \end{equation*}
+    where we used $\sin t\ge t - \frac{t^3}{6}$ for $t\ge 0$. By the corollary, $\{e^{i\lambda_nx}\}_{n\in\bbZ}$ is a Riesz basis of $L^2(-\pi, \pi)$ if $\frac{\pi^2}{3}\sum_n\delta_n^2 < 1$. This requires square-summable perturbations.
+\end{example}
+In fact, a uniform bound suffices. This sharp result was proved in~\cite{kadec1964exact}.
+\begin{theorem}[Kadec's $\frac{1}{4}$ theorem]
+    If $\lambda_n\in\bbR$ satisfy $|\lambda_n - n|\le L < \frac{1}{4}$ for all $n\in\bbZ$, then $\{e^{i\lambda_nx}\}_{n\in\bbZ}$ is a Riesz basis of $L^2(-\pi, \pi)$.
+\end{theorem}
+Kadec's proof verifies the condition of Theorem~\ref{Thm: 5-Pal-Wie} with $\theta = 1 - \cos(\pi L) + \sin(\pi L)$, which is less than $1$ exactly when $L < \frac{1}{4}$. The constant $\frac{1}{4}$ cannot be replaced by a larger one, see~\cite{young1980introduction}.
+
+A typical application is sampling. A signal whose Fourier transform is supported in $[-\pi, \pi]$ can be recovered stably from its samples at perturbed points $t_n$ with $|t_n - n| \le L < \frac{1}{4}$.
+\end{corrblock}
 \section{Exercises}
 \subsection{Theoretical Part}
 \begin{problem}
-    Show the Runge Kutta $\texttt{RK4}$ has an order of convergence $p=4$.
+    Show the Runge--Kutta $\texttt{RK4}$ has an order of convergence $p=4$.
 \end{problem}
 \begin{problem}
     Prove Lemma~\ref{Lem: 6-CONSISTENCY}.
@@ -535,23 +1297,28 @@ When an orthonormal basis is perturbed, the orthogonality will be lost, however,
     \end{equation}
 \end{problem}
 \begin{problem}
-    For what values of $\gamma$, the following method
+    \corr{For which values of $\gamma$ is} the following method
     \begin{equation}
         y_{l+3} + \gamma(y_{l+2} - y_{l+1}) - y_{l} = \frac{(3 + \gamma) h}{2} \left( f(t_{l+2}, y_{l+2}) + f(t_{l+1}, y_{l+1}) \right)
-    \end{equation} 
-    provides a convergent method, what is the order.
+    \end{equation}
+    \corr{convergent, and what is its order?}
 \end{problem}
 \subsection{Computational Part}
-The sample codes and test cases are available on GitHub. 
+\samplecodes
 \begin{problem}
-    Implement Runge-Kutta method $\texttt{RK4}$ and apply the method for the ODE 
+    Implement \corr{the} Runge\corr{--}Kutta method $\texttt{RK4}$ and apply the method for the ODE 
     \begin{equation}
         y' = - y,\quad y(0) = 1.
     \end{equation}
     Validate the convergence order on $[0, 1]$.
 \end{problem}
 \begin{problem}
-    Implement the Adam-Bashfort method for $m=2$. The initial two steps can be computed first by $\texttt{RK4}$.
+    Implement the Adams--Bashforth method for $m=2$. The initial two steps can be computed first by $\texttt{RK4}$.
 \end{problem}
+\begin{corrblock}
+\begin{problem}
+    Implement an embedded Runge--Kutta pair with the step-size control~\eqref{EQ: 5-STEP-CTRL}.
+\end{problem}
+\end{corrblock}
 \bibliographystyle{apalike}
 \bibliography{chap5}

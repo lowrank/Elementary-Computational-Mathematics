@@ -1,21 +1,1512 @@
 \chapter{Matrix Inequalities}
-\section{Golden-Thompson inequality}
-\section{Klein's inequality}
-\section{Araki–Lieb–Thirring inequality}
+\label{Ch: 11-Mat-Ine}
+\begin{corrblock}
+Many estimates in this book rest on a few scalar facts. The exponential function turns sums into products,
+\begin{equation*}
+    e^{a+b} = e^ae^b,\quad a, b\in\bbR,
+\end{equation*}
+the arithmetic mean of positive numbers dominates their geometric mean, and a convex function lies above its tangent lines, which gives Jensen's inequality. For matrices, these facts fail in general because the factors do not commute. For example, let
+\begin{equation*}
+    A = \begin{pmatrix}1 & 0\\ 0 & -1\end{pmatrix},\qquad B = \begin{pmatrix}0 & 1\\ 1 & 0\end{pmatrix}.
+\end{equation*}
+It is easy to check that $AB = -BA$ and $(A + B)^2 = 2I$. Summing the exponential series, we obtain
+\begin{equation*}
+    \begin{aligned}
+        e^{A+B} &= \cosh(\sqrt{2})\,I + \frac{\sinh(\sqrt{2})}{\sqrt{2}}(A + B),\\
+        e^Ae^B &= \begin{pmatrix}e & 0\\ 0 & e^{-1}\end{pmatrix}\left(\cosh(1)\,I + \sinh(1)\,B\right).
+    \end{aligned}
+\end{equation*}
+The matrix $e^{A+B}$ is symmetric, but $e^Ae^B$ is not, since its off-diagonal entries are
+\begin{equation*}
+    (e^Ae^B)_{12} = e\sinh(1),\qquad(e^Ae^B)_{21} = e^{-1}\sinh(1).
+\end{equation*}
+However, the traces can be compared,
+\begin{equation*}
+    \begin{aligned}
+        \tr{e^{A+B}} &= 2\cosh(\sqrt{2}) = 2 + \sum_{k\ge 1}\frac{2^{k+1}}{(2k)!},\\
+        \tr{e^Ae^B} &= 1 + \cosh(2) = 2 + \sum_{k\ge 1}\frac{4^k}{(2k)!},
+    \end{aligned}
+\end{equation*}
+and since $2^{k+1}\le 4^k$ in every term, with strict inequality for $k\ge 2$, we obtain $\tr{e^{A+B}} < \tr{e^Ae^B}$.
+
+The example shows the typical situation, in which two matrices differ but their traces still satisfy an inequality. In this chapter, we collect such trace inequalities and use them where the analysis of an algorithm meets a sum or a product of noncommuting matrices.
+\begin{enumerate}
+    \item The Golden--Thompson inequality bounds the trace of the exponential of a sum by the trace of the product of the two exponentials. Its proof goes through the Lie--Trotter product formula, which also gives the error of splitting methods for linear ODEs. The inequality itself gives tail bounds for sums of random matrices, and these bounds give the number of rows that a randomized sketch of a least squares problem needs.
+    \item Klein's inequality is the trace version of the tangent line inequality. It shows that the matrix relative entropy is nonnegative, which makes it a Lyapunov function for mirror descent over positive semidefinite matrices with trace one. It also gives a variational principle for the logarithm of a partition function, in which every trial state gives a lower bound.
+    \item The Araki--Lieb--Thirring inequality compares the trace of a power of a product with the trace of a product of powers. It shows that the Trotter approximations of a partition function decrease monotonically, and its operator norm version gives the error bound for the randomized SVD with power iterations.
+    \item Hadamard products multiply matrices entrywise. They preserve positive semidefiniteness, and their singular values are controlled by majorization.
+\end{enumerate}
+
+Throughout this chapter, $\|\cdot\|_2$ denotes the spectral norm, and for Hermitian matrices we write
+\begin{equation*}
+    \begin{aligned}
+        X\succeq Y\quad&\text{if } X - Y \text{ is positive semidefinite},\\
+        X\succ Y\quad&\text{if } X - Y \text{ is positive definite}.
+    \end{aligned}
+\end{equation*}
+We denote by $\lambda_{\max}(X)$ and $\lambda_{\min}(X)$ the largest and the smallest eigenvalue of a Hermitian matrix $X$. Let $X = Q\Lambda Q^{\ast}$ be its spectral decomposition with a unitary matrix $Q$, then for a function $f$ defined on the eigenvalues, we set
+\begin{equation*}
+    f(X) = Qf(\Lambda)Q^{\ast},\qquad f(\Lambda) = \diag(f(\lambda_1),\dots,f(\lambda_n)),
+\end{equation*}
+which agrees with the exponential series for the exponential function. In this way, we define powers of positive semidefinite matrices and logarithms of positive definite matrices, and the trace is $\tr{f(X)} = \sum_if(\lambda_i)$. Finally, the commutator of two square matrices is
+\begin{equation*}
+    [A, B] = AB - BA.
+\end{equation*}
+\end{corrblock}
+\section{Golden--Thompson Inequality}
+\begin{corrblock}
+\label{Sec: 11-GT}
+The exponential of a sum appears in two places in computation. The first one is the linear system of ODEs
+\begin{equation*}
+    y' = (A + B)y,\quad y(0) = y_0,
+\end{equation*}
+whose solution is $y(t) = e^{t(A+B)}y_0$. Often the exponentials of the two matrices are cheap to apply while the exponential of their sum is not, and we approximate $e^{h(A+B)}$ by products of the cheap exponentials. The second one is probability, where the tail of a sum of random matrices is controlled by the expectation of the exponential of the sum. In the scalar case, this expectation factors into a product for independent summands.
+
+For Hermitian matrices, the exponential of a sum does not factor, but its trace is bounded by the trace of the product. This was proved independently by~\cite{golden1965lower} and~\cite{thompson1965inequality}.
+\begin{theorem}[Golden--Thompson]
+\label{Thm: 11-GT}
+    Let $A, B\in\bbC^{n\times n}$ be Hermitian. Then
+    \begin{equation}
+        \tr{e^{A+B}}\le\tr{e^Ae^B}.
+    \end{equation}
+    Equality holds if $AB = BA$.
+\end{theorem}
+The right-hand side is real and positive, since $e^Ae^B$ has the same eigenvalues as the positive definite matrix $e^{A/2}e^Be^{A/2}$. We prove the theorem after two lemmas on traces of products and the Lie--Trotter product formula.
+
+\begin{lemma}\label{Lem: 11-Eig-Sin}
+    Let $Z\in\bbC^{n\times n}$ and $p\ge 1$. The eigenvalues $\lambda_i$ and the singular values $\sigma_j$ of $Z$ satisfy
+    \begin{equation}
+        \sum_{i=1}^n|\lambda_i|^p\le\sum_{j=1}^n\sigma_j^p.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    Let $Z = QTQ^{\ast}$ be the Schur decomposition (Theorem~\ref{Thm: 8-Sch}) with a unitary matrix $Q$ and an upper triangular matrix $T$. The diagonal entries of $T$ are the eigenvalues of $Z$, and the two matrices have the same singular values. With the SVD $T = U\Sigma V^{\ast}$ (Theorem~\ref{Thm: 8-SVD}), we have
+    \begin{equation*}
+        \lambda_i = t_{ii} = e_i^{\ast}U\Sigma V^{\ast}e_i = \sum_{j=1}^n\sigma_ju_{ij}\overline{v_{ij}},
+    \end{equation*}
+    and the inequality $2|\alpha\beta|\le|\alpha|^2 + |\beta|^2$ gives
+    \begin{equation*}
+        |\lambda_i|\le\sum_{j=1}^nd_{ij}\sigma_j,\qquad d_{ij} = \frac{|u_{ij}|^2 + |v_{ij}|^2}{2}.
+    \end{equation*}
+    The rows and the columns of a unitary matrix are unit vectors, therefore
+    \begin{equation*}
+        \sum_{j=1}^nd_{ij} = 1,\qquad\sum_{i=1}^nd_{ij} = 1.
+    \end{equation*}
+    Since the function $x\mapsto x^p$ is convex and increasing on $[0, \infty)$, Jensen's inequality with the weights $d_{i1},\dots,d_{in}$ gives
+    \begin{equation*}
+        |\lambda_i|^p\le\Big(\sum_{j=1}^nd_{ij}\sigma_j\Big)^p\le\sum_{j=1}^nd_{ij}\sigma_j^p.
+    \end{equation*}
+    We sum over $i$ and use the column sums to obtain the claim.
+\end{proof}
+\begin{lemma}\label{Lem: 11-Tr-Pow}
+    For $X, Y\succeq 0$ and an integer $m\ge 1$, we have
+    \begin{equation}
+        \tr{(XY)^{2m}}\le\tr{(X^2Y^2)^m}.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    Let $Z = XY$. The matrices $X^{1/2}(X^{1/2}Y)$ and $(X^{1/2}Y)X^{1/2}$ have the same eigenvalues. Therefore the eigenvalues of $Z$ are those of $X^{1/2}YX^{1/2}\succeq 0$, and they are nonnegative. The last lemma with $p = 2m$ gives
+    \begin{equation*}
+        \tr{Z^{2m}} = \sum_i\lambda_i^{2m}\le\sum_j\sigma_j^{2m} = \tr{(Z^{\ast}Z)^m},
+    \end{equation*}
+    where $Z^{\ast}Z = YX^2Y$. By the cyclic property of the trace, we move the first factor $Y$ to the end and obtain
+    \begin{equation*}
+        \tr{(YX^2Y)^m} = \tr{(X^2Y^2)^m}.
+    \end{equation*}
+\end{proof}
+\begin{example}[the gap for $m = 1$]
+    For Hermitian matrices $X$ and $Y$, the gap in the last lemma with $m = 1$ is a commutator. Expanding the square of the Frobenius norm, we obtain
+    \begin{equation*}
+        \tr{X^2Y^2} - \tr{XYXY} = \frac{1}{2}\|XY - YX\|_F^2.
+    \end{equation*}
+\end{example}
+
+\subsection{Splitting Methods}
+\label{SSec: 11-Spl}
+We return to the linear system $y' = (A + B)y$ in the case where the two matrices have different structures.
+\begin{example}[Laplacian and potential]
+    Let $A$ be the finite difference Laplacian on a uniform periodic grid $x_1,\dots,x_n$, and let the diagonal matrix
+    \begin{equation*}
+        B = \diag(V(x_1),\dots,V(x_n))
+    \end{equation*}
+    contain the values of a potential $V$. The matrix $A$ is circulant, and the FFT diagonalizes it, therefore a product with $e^{hA}$ costs $\cO(n\log n)$ flops. A product with the diagonal matrix $e^{hB}$ costs only $\cO(n)$ flops, but the sum of the two matrices has neither structure.
+\end{example}
+\begin{definition}[splitting]
+    Let $h > 0$ be the step size. The Lie splitting and the Strang splitting are the one-step methods
+    \begin{equation}
+        y_{n+1} = e^{hA}e^{hB}y_n,\qquad y_{n+1} = e^{hA/2}e^{hB}e^{hA/2}y_n.
+    \end{equation}
+\end{definition}
+The symmetric splitting was proposed by~\cite{strang1968construction}. Since the problem is linear, the local error of a one-step method is the difference of the matrices
+\begin{equation*}
+    L(h) = e^{hA}e^{hB},\qquad S(h) = e^{hA/2}e^{hB}e^{hA/2},\qquad E(h) = e^{h(A+B)},
+\end{equation*}
+applied to the exact solution $y(t)$.
+\begin{theorem}[local error of splitting]
+\label{Thm: 11-Spl-Loc}
+    Let $A, B\in\bbC^{n\times n}$ and $h > 0$, and let
+    \begin{equation*}
+        x = h\left(\|A\|_2 + \|B\|_2\right).
+    \end{equation*}
+    Then
+    \begin{equation}
+        L(h) - E(h) = \frac{h^2}{2}[A, B] + R_L,\qquad\|R_L\|_2\le\frac{x^3e^x}{3},
+    \end{equation}
+    and
+    \begin{equation}
+        S(h) - E(h) = h^3C + R_S,\qquad\|R_S\|_2\le\frac{x^4e^x}{12},
+    \end{equation}
+    where
+    \begin{equation*}
+        C = \frac{1}{12}[B, [B, A]] - \frac{1}{24}[A, [A, B]].
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    We expand the three matrices in powers of $h$,
+    \begin{equation*}
+        L(h) = \sum_{k\ge 0}h^kL_k,\qquad S(h) = \sum_{k\ge 0}h^kS_k,\qquad E(h) = \sum_{k\ge 0}h^kE_k,
+    \end{equation*}
+    with the coefficients
+    \begin{equation*}
+        L_k = \sum_{i+j=k}\frac{A^iB^j}{i!\,j!},\qquad S_k = \sum_{i+j+l=k}\frac{A^iB^jA^l}{2^{i+l}\,i!\,j!\,l!},\qquad E_k = \frac{(A + B)^k}{k!}.
+    \end{equation*}
+    By the multinomial formula, their norms satisfy
+    \begin{equation*}
+        \|L_k\|_2,\ \|S_k\|_2,\ \|E_k\|_2\le\frac{\left(\|A\|_2 + \|B\|_2\right)^k}{k!},
+    \end{equation*}
+    and since $k!\ge 6(k-3)!$ for $k\ge 3$, we obtain
+    \begin{equation*}
+        \Big\|\sum_{k\ge 3}h^k(L_k - E_k)\Big\|_2\le 2\sum_{k\ge 3}\frac{x^k}{k!}\le\frac{x^3}{3}\sum_{k\ge 0}\frac{x^k}{k!} = \frac{x^3e^x}{3}.
+    \end{equation*}
+    In the same way, the inequality $k!\ge 24(k - 4)!$ for $k\ge 4$ gives the bound of the remainder of the Strang splitting.
+
+    It remains to compute the low order coefficients. All three expansions start with $I + h(A + B)$, and the coefficients of $h^2$ satisfy
+    \begin{equation*}
+        L_2 - E_2 = \frac{A^2 + 2AB + B^2}{2} - \frac{A^2 + AB + BA + B^2}{2} = \frac{1}{2}[A, B]
+    \end{equation*}
+    and
+    \begin{equation*}
+        S_2 = \Big(\frac{1}{8} + \frac{1}{4} + \frac{1}{8}\Big)A^2 + \frac{AB + BA}{2} + \frac{B^2}{2} = E_2.
+    \end{equation*}
+    We collect the ten terms of the coefficient of $h^3$,
+    \begin{equation*}
+        S_3 = \frac{A^3 + B^3}{6} + \frac{A^2B + BA^2}{8} + \frac{ABA}{4} + \frac{AB^2 + B^2A}{4},
+    \end{equation*}
+    and subtract $E_3$, which gives
+    \begin{equation*}
+        S_3 - E_3 = -\frac{A^2B - 2ABA + BA^2}{24} + \frac{AB^2 - 2BAB + B^2A}{12}.
+    \end{equation*}
+    This is $C$, since
+    \begin{equation*}
+        [A, [A, B]] = A^2B - 2ABA + BA^2,\qquad[B, [B, A]] = B^2A - 2BAB + AB^2.
+    \end{equation*}
+\end{proof}
+The leading terms of both local errors are commutators, and both splittings are exact if the two matrices commute. Otherwise, the Lie splitting has the local error $\cO(h^2)$ and the consistency order one, while the Strang splitting has the local error $\cO(h^3)$ and the consistency order two. The Strang splitting costs almost the same as the Lie splitting, since the half steps of neighboring steps merge (Problem~\ref{Prb: 11-Lie-Str}).
+
+As for the one-step methods for ODEs, the local errors add up to the global error. In the limit, we obtain the product formula, which was proved for semigroups of operators by~\cite{trotter1959product}.
+\begin{theorem}[Lie--Trotter product formula]
+\label{Thm: 11-Lie-Tro}
+    Let $A, B\in\bbC^{n\times n}$, let $t > 0$, and let $N\ge 1$ be the number of steps. We set
+    \begin{equation*}
+        h = \frac{t}{N},\qquad\omega = \|A\|_2 + \|B\|_2.
+    \end{equation*}
+    Then
+    \begin{equation}
+        \left\|L(h)^N - e^{t(A+B)}\right\|_2\le te^{t\omega}\left(\frac{h}{2}\|[A, B]\|_2 + \frac{h^2\omega^3e^{h\omega}}{3}\right),
+    \end{equation}
+    \begin{equation}
+        \left\|S(h)^N - e^{t(A+B)}\right\|_2\le te^{t\omega}\left(h^2\|C\|_2 + \frac{h^3\omega^4e^{h\omega}}{12}\right).
+    \end{equation}
+    In particular,
+    \begin{equation}
+        \lim_{N\to\infty}\left(e^{A/N}e^{B/N}\right)^N = e^{A+B}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    Let $X = L(h)$ and $Y = E(h)$, so that $Y^N = e^{t(A+B)}$. We have the telescoping sum
+    \begin{equation*}
+        X^N - Y^N = \sum_{k=0}^{N-1}X^k(X - Y)Y^{N-1-k}.
+    \end{equation*}
+    The exponential series gives $\|e^{hA}\|_2\le e^{h\|A\|_2}$, therefore
+    \begin{equation*}
+        \|X\|_2,\ \|Y\|_2\le e^{h\omega},\qquad\|X^N - Y^N\|_2\le Ne^{(N-1)h\omega}\|X - Y\|_2\le\frac{t}{h}e^{t\omega}\|X - Y\|_2.
+    \end{equation*}
+    By Theorem~\ref{Thm: 11-Spl-Loc} with $x = h\omega$, the local error of the Lie splitting satisfies
+    \begin{equation*}
+        \|X - Y\|_2\le\frac{h^2}{2}\|[A, B]\|_2 + \frac{h^3\omega^3e^{h\omega}}{3},
+    \end{equation*}
+    which gives the first estimate. The second one follows in the same way from the local error of the Strang splitting. With $t = 1$ and $h = 1/N$, the first estimate gives the limit.
+\end{proof}
+\begin{remark}[dissipative problems]
+    The factor $e^{t\omega}$ in the theorem is pessimistic. If both matrices are Hermitian and negative semidefinite, as for the heat equation, then all exponentials in the proof have norms at most one. The global error is then at most $N$ times the local error.
+\end{remark}
+
+\begin{proof}[Proof of the Golden--Thompson inequality]
+    Let $k\ge 1$ and $N = 2^k$, and let
+    \begin{equation*}
+        X = e^{A/N}\succ 0,\qquad Y = e^{B/N}\succ 0.
+    \end{equation*}
+    We apply Lemma~\ref{Lem: 11-Tr-Pow} repeatedly, first to the pair $X, Y$, then to their squares, and so on, and we obtain
+    \begin{equation*}
+        \tr{(XY)^{2^k}}\le\tr{(X^2Y^2)^{2^{k-1}}}\le\tr{(X^4Y^4)^{2^{k-2}}}\le\cdots\le\tr{X^{2^k}Y^{2^k}},
+    \end{equation*}
+    and since $X^N = e^A$ and $Y^N = e^B$, this means
+    \begin{equation*}
+        \tr{\left(e^{A/N}e^{B/N}\right)^N}\le\tr{e^Ae^B}.
+    \end{equation*}
+    As $k\to\infty$, the left-hand side tends to $\tr{e^{A+B}}$ by the Lie--Trotter product formula. For commuting matrices, the product of the exponential series gives $e^{A+B} = e^Ae^B$, and the converse is Problem~\ref{Prb: 11-Com-Exp}.
+\end{proof}
+The proof shows more. For $N = 2^k$, one step of the chain gives
+\begin{equation*}
+    \tr{\left(e^{A/2N}e^{B/2N}\right)^{2N}}\le\tr{\left(e^{A/N}e^{B/N}\right)^N},
+\end{equation*}
+which means that the Trotter approximations of $\tr{e^{A+B}}$ decrease monotonically as $N$ doubles, and all of them are upper bounds.
+\begin{remark}[partition functions]
+    In statistical physics, the partition function of a Hamiltonian $H = H_1 + H_2$ at the inverse temperature $\beta$ is
+    \begin{equation*}
+        \cZ = \tr{e^{-\beta(H_1 + H_2)}}.
+    \end{equation*}
+    Often only the exponentials of the two parts are available, and $\cZ$ is approximated by a Trotter product.
+\end{remark}
+
+\subsection{Matrix Chernoff Bound}
+\label{SSec: 11-Mat-Che}
+The randomized algorithms of Section~\ref{Sec: 8-Ran} form sums of random matrices
+\begin{equation*}
+    Y = X_1 + X_2 + \dots + X_m.
+\end{equation*}
+For example, the Gram matrix of a sketch with sampled rows is a sum of independent rank-one matrices, one for each sampled row. We need the probability that the eigenvalues of $Y$ are far from those of $\bbE Y$. For a scalar random variable, the Chernoff method applies Markov's inequality to $e^{\theta Y}$ and then uses the factorization
+\begin{equation*}
+    \bbE e^{\theta(X_1 + X_2)} = \bbE e^{\theta X_1}\,\bbE e^{\theta X_2}
+\end{equation*}
+for independent summands. For matrices, the Golden--Thompson inequality replaces this identity, and we first collect three elementary facts.
+\begin{lemma}\label{Lem: 11-Bas}
+    Let $X, Y\in\bbC^{d\times d}$ be Hermitian.
+    \begin{enumerate}
+        \item If $f\le g$ on the eigenvalues of $X$, then $f(X)\preceq g(X)$.
+        \item If $X\preceq Y$, then $\lambda_{\max}(X)\le\lambda_{\max}(Y)$.
+        \item If $P\succeq 0$, then $\tr{PY}\le\lambda_{\max}(Y)\tr{P}$.
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    The matrix $g(X) - f(X) = Q(g(\Lambda) - f(\Lambda))Q^{\ast}$ has nonnegative eigenvalues, which proves the first claim. For the second claim, every unit vector $u$ satisfies
+    \begin{equation*}
+        u^{\ast}Xu\le u^{\ast}Yu\le\lambda_{\max}(Y),
+    \end{equation*}
+    and the maximum of the left-hand side over all unit vectors is $\lambda_{\max}(X)$. For the third claim, the first one gives $Y\preceq\lambda_{\max}(Y)I$, therefore
+    \begin{equation*}
+        \lambda_{\max}(Y)\tr{P} - \tr{PY} = \tr{P^{1/2}\left(\lambda_{\max}(Y)I - Y\right)P^{1/2}}\ge 0.
+    \end{equation*}
+\end{proof}
+Let $Y$ be a random Hermitian $d\times d$ matrix, and let $\theta > 0$. Since all eigenvalues of $e^{\theta Y}$ are positive, we have
+\begin{equation*}
+    e^{\theta\lambda_{\max}(Y)} = \lambda_{\max}(e^{\theta Y})\le\tr{e^{\theta Y}},
+\end{equation*}
+and Markov's inequality $\bbP(Z\ge a)\le\bbE Z/a$ for nonnegative random variables gives the Laplace transform bound
+\begin{equation}
+    \bbP\left(\lambda_{\max}(Y)\ge t\right) = \bbP\left(e^{\theta\lambda_{\max}(Y)}\ge e^{\theta t}\right)\le e^{-\theta t}\,\bbE\tr{e^{\theta Y}}.
+\end{equation}
+The following bound and its proof are due to~\cite{ahlswede2002strong}.
+\begin{proposition}[Ahlswede--Winter]
+\label{Prop: 11-AW}
+    Let $X_1,\dots,X_m$ be independent random Hermitian matrices of size $d\times d$, and let
+    \begin{equation*}
+        Y = \sum_{k=1}^mX_k.
+    \end{equation*}
+    For all real $t$ and $\theta > 0$, we have
+    \begin{equation}
+        \bbP\left(\lambda_{\max}(Y)\ge t\right)\le de^{-\theta t}\prod_{k=1}^m\lambda_{\max}\left(\bbE e^{\theta X_k}\right).
+    \end{equation}
+\end{proposition}
+\begin{proof}
+    We consider the partial sums
+    \begin{equation*}
+        Y_j = X_1 + \dots + X_j,\qquad Y_0 = 0,
+    \end{equation*}
+    for which the Golden--Thompson inequality gives
+    \begin{equation*}
+        \tr{e^{\theta Y_j}}\le\tr{e^{\theta Y_{j-1}}e^{\theta X_j}}.
+    \end{equation*}
+    The matrices $Y_{j-1}$ and $X_j$ are independent. Each entry of their product is a sum of products of one entry of each factor, therefore we can take the expectations of the two factors separately. The third claim of Lemma~\ref{Lem: 11-Bas} with $P = \bbE e^{\theta Y_{j-1}}\succeq 0$ then gives
+    \begin{equation*}
+        \bbE\tr{e^{\theta Y_j}}\le\tr{\bbE e^{\theta Y_{j-1}}\,\bbE e^{\theta X_j}}\le\lambda_{\max}\left(\bbE e^{\theta X_j}\right)\bbE\tr{e^{\theta Y_{j-1}}}.
+    \end{equation*}
+    We repeat this step for $j = m, m - 1,\dots, 1$, and since the trace of the identity is $d$, we obtain
+    \begin{equation*}
+        \bbE\tr{e^{\theta Y}}\le d\prod_{k=1}^m\lambda_{\max}\left(\bbE e^{\theta X_k}\right).
+    \end{equation*}
+    The Laplace transform bound completes the proof.
+\end{proof}
+\begin{remark}[three matrices]
+    The proof removes one summand at a time, because the Golden--Thompson inequality does not extend to three matrices. There are Hermitian matrices with $\tr{e^{A+B+C}} > |\tr{e^Ae^Be^C}|$.
+\end{remark}
+
+For positive semidefinite summands, the proposition gives the following tail bounds.
+\begin{theorem}[matrix Chernoff bound]
+\label{Thm: 11-Mat-Che}
+    Let $X_1,\dots,X_m$ be independent random Hermitian $d\times d$ matrices, such that with probability one
+    \begin{equation*}
+        X_k\succeq 0,\qquad\lambda_{\max}(X_k)\le R.
+    \end{equation*}
+    Let $Y$ be their sum, and let
+    \begin{equation*}
+        \mu_{\min} = \sum_{k=1}^m\lambda_{\min}(\bbE X_k),\qquad\mu_{\max} = \sum_{k=1}^m\lambda_{\max}(\bbE X_k).
+    \end{equation*}
+    For $0\le\delta < 1$, we have
+    \begin{equation}
+        \bbP\left(\lambda_{\min}(Y)\le(1 - \delta)\mu_{\min}\right)\le d\left(\frac{e^{-\delta}}{(1 - \delta)^{1-\delta}}\right)^{\mu_{\min}/R}\le de^{-\delta^2\mu_{\min}/(2R)},
+    \end{equation}
+    and for $0\le\delta\le 1$,
+    \begin{equation}
+        \bbP\left(\lambda_{\max}(Y)\ge(1 + \delta)\mu_{\max}\right)\le d\left(\frac{e^{\delta}}{(1 + \delta)^{1+\delta}}\right)^{\mu_{\max}/R}\le de^{-\delta^2\mu_{\max}/(3R)}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    We start with the upper tail. The exponential function is convex, so it lies below its chords, and for $\theta > 0$ this gives
+    \begin{equation*}
+        e^{\theta x}\le 1 + gx,\quad 0\le x\le R,\qquad g = \frac{e^{\theta R} - 1}{R}.
+    \end{equation*}
+    By Lemma~\ref{Lem: 11-Bas}, we have $e^{\theta X_k}\preceq I + gX_k$, and the expectation keeps the order, since the expectation of a positive semidefinite matrix is positive semidefinite. We use $1 + x\le e^x$ and the same lemma once more and obtain
+    \begin{equation*}
+        \bbE e^{\theta X_k}\preceq I + g\,\bbE X_k\preceq e^{g\,\bbE X_k},\qquad\lambda_{\max}\left(\bbE e^{\theta X_k}\right)\le e^{g\lambda_{\max}(\bbE X_k)}.
+    \end{equation*}
+    Proposition~\ref{Prop: 11-AW} with $t = (1 + \delta)\mu_{\max}$ gives
+    \begin{equation*}
+        \bbP\left(\lambda_{\max}(Y)\ge(1 + \delta)\mu_{\max}\right)\le d\exp\left(-\theta(1 + \delta)\mu_{\max} + \frac{e^{\theta R} - 1}{R}\mu_{\max}\right).
+    \end{equation*}
+    With the choice $\theta = \log(1 + \delta)/R$, we have $e^{\theta R} - 1 = \delta$, which gives the first bound for the upper tail.
+
+    For the lower tail, we apply the same proposition to the matrices $-X_k$ and obtain
+    \begin{equation*}
+        \bbP\left(\lambda_{\min}(Y)\le t\right) = \bbP\left(\lambda_{\max}(-Y)\ge -t\right)\le de^{\theta t}\prod_{k=1}^m\lambda_{\max}\left(\bbE e^{-\theta X_k}\right).
+    \end{equation*}
+    In the same way as above, we have
+    \begin{equation*}
+        \begin{aligned}
+            &e^{-\theta x}\le 1 - g'x,\quad 0\le x\le R,\qquad g' = \frac{1 - e^{-\theta R}}{R},\\
+            &\bbE e^{-\theta X_k}\preceq e^{-g'\,\bbE X_k},\qquad\lambda_{\max}\left(\bbE e^{-\theta X_k}\right)\le e^{-g'\lambda_{\min}(\bbE X_k)},
+        \end{aligned}
+    \end{equation*}
+    and the choice $t = (1 - \delta)\mu_{\min}$ and $\theta = -\log(1 - \delta)/R$ gives $g'R = \delta$ and the first bound for the lower tail.
+
+    Finally, the simpler bounds follow from the scalar inequalities
+    \begin{equation*}
+        -\delta - (1 - \delta)\log(1 - \delta)\le -\frac{\delta^2}{2},\qquad\delta - (1 + \delta)\log(1 + \delta)\le -\frac{\delta^2}{3},
+    \end{equation*}
+    which are not difficult to check by differentiation.
+\end{proof}
+If all summands have the same expectation, then
+\begin{equation*}
+    \mu_{\min} = \lambda_{\min}(\bbE Y),\qquad\mu_{\max} = \lambda_{\max}(\bbE Y).
+\end{equation*}
+\begin{remark}[sharper constants]
+    For general independent summands, \cite{tropp2012user} proved the theorem with these sharper values. The proof replaces the Golden--Thompson inequality by the concavity theorem of~\cite{lieb1973convex}, which states that $X\mapsto\tr{e^{H + \log X}}$ is concave on positive definite matrices for every Hermitian matrix $H$. Jensen's inequality then removes the summands one at a time, without replacing each factor by its largest eigenvalue.
+\end{remark}
+The proof of the matrix Chernoff bound adapts to summands with mean zero and gives the matrix Bernstein inequality (Problem~\ref{Prb: 11-Mat-Ber}).
+
+The matrix Chernoff bound produces a subspace embedding (Definition~\ref{Def: 8-Sub-Emb}) by sampling rows with the probabilities given by the following numbers.
+\begin{definition}[leverage scores]
+    Let $W\in\bbR^{m\times d}$ have orthonormal columns, and let $w_i^{\top}$ be its $i$-th row. The leverage scores of $W$ are
+    \begin{equation*}
+        \ell_i = \|w_i\|_2^2,\quad i = 1,\dots,m.
+    \end{equation*}
+\end{definition}
+The leverage scores are nonnegative, and their sum is $\|W\|_F^2 = d$.
+\begin{corollary}[row sampling]
+\label{Cor: 11-Sub-Emb}
+    Let $W$ and $\ell_i$ be as in the definition. Let $0 < \delta < 1$ and $0 < \eta < 1$, and let the sample size satisfy
+    \begin{equation*}
+        s\ge\frac{3d}{\delta^2}\log\frac{2d}{\eta}.
+    \end{equation*}
+    We draw independent indices $i_1,\dots,i_s$ with the probabilities
+    \begin{equation*}
+        \bbP(i_k = i) = p_i = \frac{\ell_i}{d},\quad i = 1,\dots,m.
+    \end{equation*}
+    Let $S\in\bbR^{s\times m}$ have the rows $e_{i_k}^{\top}/\sqrt{sp_{i_k}}$. With probability at least $1 - \eta$, the matrix $S$ is a $\delta$-subspace embedding of the range of $W$.
+\end{corollary}
+\begin{proof}
+    The $k$-th row of $SW$ is $w_{i_k}^{\top}/\sqrt{sp_{i_k}}$, therefore
+    \begin{equation*}
+        G := (SW)^{\top}SW = \sum_{k=1}^sX_k,\qquad X_k = \frac{w_{i_k}w_{i_k}^{\top}}{sp_{i_k}}.
+    \end{equation*}
+    The matrices $X_k$ are independent and positive semidefinite with the largest eigenvalue $\ell_{i_k}/(sp_{i_k}) = d/s$. Moreover,
+    \begin{equation*}
+        \bbE X_k = \sum_{i=1}^mp_i\frac{w_iw_i^{\top}}{sp_i} = \frac{1}{s}W^{\top}W = \frac{1}{s}I.
+    \end{equation*}
+    The matrix Chernoff bound with $R = d/s$ and $\mu_{\min} = \mu_{\max} = 1$ gives
+    \begin{equation*}
+        \bbP\left(\lambda_{\min}(G)\le 1 - \delta\right) + \bbP\left(\lambda_{\max}(G)\ge 1 + \delta\right)\le 2de^{-\delta^2s/(3d)}\le\eta.
+    \end{equation*}
+    Outside these two events, all singular values of $SW$ lie in the interval
+    \begin{equation*}
+        \left[\sqrt{1 - \delta}, \sqrt{1 + \delta}\right]\subset[1 - \delta, 1 + \delta].
+    \end{equation*}
+    Every vector in the range has the form $w = Wc$ with $\|w\|_2 = \|c\|_2$, since the columns of $W$ are orthonormal, therefore
+    \begin{equation*}
+        (1 - \delta)\|w\|_2\le\|SWc\|_2 = \|Sw\|_2\le(1 + \delta)\|w\|_2.
+    \end{equation*}
+\end{proof}
+For a least squares problem, we let $W$ be an orthonormal basis of the range of $(A, b)\in\bbR^{m\times(n+1)}$. Then $d\le n + 1$, and the corollary shows that
+\begin{equation*}
+    s = \cO\left(\delta^{-2}n\log(n/\eta)\right)
+\end{equation*}
+sampled and rescaled equations give a $\delta$-subspace embedding with probability at least $1 - \eta$. By Proposition~\ref{Prop: 8-Ske-Sol}, the solution of the sketched least squares problem has a residual within the factor $(1 + \delta)/(1 - \delta)$ of the optimal one. An embedding of the range of $A$ also gives a preconditioner from the QR decomposition of $SA$, and the preconditioned matrix has a condition number at most $(1 + \delta)/(1 - \delta)$.
+\begin{remark}[structured sketches]
+    The leverage scores need an orthonormal basis, which costs as much as the QR decomposition of $A$. The structured sketch, which applies random signs, the discrete Fourier transform and a random selection of rows, avoids them. For the Walsh--Hadamard transform in place of the Fourier transform,~\cite{tropp2011improved} showed that the random signs and the transform make all leverage scores small, of the order $(d + \log(m/\eta))/m$ with high probability, and the Fourier case is similar. After this transformation, uniform sampling works with the same proof. The randomized SVD with a structured test matrix is analyzed in the same way, since its analysis needs a well-conditioned matrix $\Omega_1 = V_1^{\top}\Omega$, which is again a subspace embedding property. For Gaussian sketches, the known interval for the singular values of a Gaussian matrix avoids the factor $\log d$, but its proof uses special properties of the Gaussian distribution.
+\end{remark}
+\begin{example}[trace estimation]
+    For $d = 1$, the matrix Chernoff bound is the scalar Chernoff bound, and it improves the estimate for the trace estimator $T_N$ of Theorem~\ref{Thm: 8-Hut}. Let $A\neq 0$ be symmetric positive semidefinite. Each sample $z^{\top}Az$ lies in $[0, n\lambda_{\max}(A)]$, since $\|z\|_2^2 = n$. The bound with the summands $z_l^{\top}Az_l/N$ gives for $0 < \delta < 1$
+    \begin{equation*}
+        \bbP\left(|T_N - \tr{A}|\ge\delta\tr{A}\right)\le 2\exp\left(-\frac{\delta^2N\tr{A}}{3n\lambda_{\max}(A)}\right).
+    \end{equation*}
+    This bound decays exponentially in the number of samples, while Chebyshev's inequality only gives the rate $1/N$. It is useful when the eigenvalues of $A$ are of comparable size.
+\end{example}
+\end{corrblock}
+\section{Klein's Inequality}
+\begin{corrblock}
+\label{Sec: 11-Kle}
+A differentiable convex function lies above its tangent lines,
+\begin{equation*}
+    f(a)\ge f(b) + (a - b)f'(b).
+\end{equation*}
+For Hermitian matrices $A$ and $B$, the matrix $f(A) - f(B) - (A - B)f'(B)$ is not even Hermitian in general, but its trace is nonnegative, which is Klein's inequality.
+\begin{theorem}[Klein]
+\label{Thm: 11-Kle}
+    Let $f$ be convex on an interval $I$ and differentiable in its interior. Let $A$ be a Hermitian matrix with eigenvalues in $I$. Let $B$ be a Hermitian matrix with eigenvalues in the interior of $I$. Then
+    \begin{equation}
+        \tr{f(A) - f(B) - (A - B)f'(B)}\ge 0.
+    \end{equation}
+    If $f$ is strictly convex, equality holds only for $A = B$.
+\end{theorem}
+\begin{proof}
+    Let
+    \begin{equation*}
+        A = \sum_ia_iu_iu_i^{\ast},\qquad B = \sum_jb_jv_jv_j^{\ast}
+    \end{equation*}
+    be spectral decompositions with orthonormal bases, and let
+    \begin{equation*}
+        c_{ij} = |u_i^{\ast}v_j|^2 = \tr{u_iu_i^{\ast}v_jv_j^{\ast}}.
+    \end{equation*}
+    Since both bases are orthonormal, we have
+    \begin{equation*}
+        \sum_jc_{ij} = \|u_i\|_2^2 = 1,\qquad\sum_ic_{ij} = \|v_j\|_2^2 = 1,
+    \end{equation*}
+    therefore
+    \begin{equation*}
+        \begin{aligned}
+            \tr{f(A)} &= \sum_{i,j}c_{ij}f(a_i), & \tr{f(B)} &= \sum_{i,j}c_{ij}f(b_j),\\
+            \tr{Af'(B)} &= \sum_{i,j}c_{ij}a_if'(b_j), & \tr{Bf'(B)} &= \sum_{i,j}c_{ij}b_jf'(b_j),
+        \end{aligned}
+    \end{equation*}
+    and we obtain
+    \begin{equation*}
+        \tr{f(A) - f(B) - (A - B)f'(B)} = \sum_{i,j}c_{ij}\left[f(a_i) - f(b_j) - (a_i - b_j)f'(b_j)\right]\ge 0,
+    \end{equation*}
+    since every bracket is nonnegative by the convexity of $f$.
+
+    Now let $f$ be strictly convex, and let equality hold. A bracket vanishes only if $a_i = b_j$, so this holds whenever $c_{ij} > 0$. For every $j$, we obtain
+    \begin{equation*}
+        Av_j = \sum_ia_i(u_i^{\ast}v_j)u_i = b_j\sum_i(u_i^{\ast}v_j)u_i = b_jv_j,
+    \end{equation*}
+    which means $A = B$.
+\end{proof}
+The theorem has a geometric meaning. We equip the Hermitian matrices with the inner product $\tr{XY}$ and consider the function $\varphi(X) = \tr{f(X)}$. For a Hermitian direction $E$, we have
+\begin{equation}\label{EQ: 11-Tr-Der}
+    \frac{d}{dt}\tr{f(B + tE)}\Big|_{t=0} = \tr{f'(B)E},
+\end{equation}
+which follows from the cyclic property of the trace for powers of $x$ and by polynomial approximation in general. Therefore the gradient of $\varphi$ at $B$ is $f'(B)$. Klein's inequality states that the Bregman divergence
+\begin{equation*}
+    D_{\varphi}(A, B) = \varphi(A) - \varphi(B) - \tr{\nabla\varphi(B)(A - B)}
+\end{equation*}
+is nonnegative, which means that $\varphi$ is convex whenever $f$ is convex. The two most important choices of $f$ give the following divergences.
+\begin{corollary}
+\label{Cor: 11-Rel-Ent}
+    For $A\succeq 0$ and $B\succ 0$, the matrix relative entropy satisfies
+    \begin{equation}
+        D(A\,\|\,B) := \tr{A\log A - A\log B - A + B}\ge 0,
+    \end{equation}
+    where $0\log 0 = 0$. If moreover $A\succ 0$, the log-determinant divergence satisfies
+    \begin{equation}
+        D_{\mathrm{ld}}(A, B) := \tr{AB^{-1}} - \log\det(AB^{-1}) - n\ge 0.
+    \end{equation}
+    In both cases, equality holds only for $A = B$.
+\end{corollary}
+\begin{proof}
+    We apply Klein's inequality with the strictly convex function
+    \begin{equation*}
+        f(x) = x\log x,\quad x\in[0, \infty),\qquad f'(x) = \log x + 1,
+    \end{equation*}
+    for which the trace in the inequality is
+    \begin{equation*}
+        \tr{A\log A - B\log B - (A - B)(\log B + I)} = \tr{A\log A - A\log B - A + B}.
+    \end{equation*}
+    For the second claim, we apply it with
+    \begin{equation*}
+        f(x) = -\log x,\quad x\in(0, \infty),\qquad f'(x) = -\frac{1}{x},
+    \end{equation*}
+    and since $\tr{\log A} = \log\det A$, the trace is
+    \begin{equation*}
+        \tr{-\log A + \log B + (A - B)B^{-1}} = \tr{AB^{-1}} - n - \log\det A + \log\det B.
+    \end{equation*}
+\end{proof}
+\begin{definition}[density matrix]
+    A density matrix is a positive semidefinite matrix with trace one. We denote the set of density matrices by
+    \begin{equation*}
+        \cD = \left\{X\in\bbC^{n\times n} : X\succeq 0,\ \tr{X} = 1\right\}.
+    \end{equation*}
+\end{definition}
+For two density matrices, the relative entropy is
+\begin{equation*}
+    D(A\,\|\,B) = \tr{A(\log A - \log B)}.
+\end{equation*}
+\begin{example}[Kullback--Leibler divergence]
+    Let $p, q\in\bbR^n$ be probability vectors with $q_i > 0$. For the diagonal density matrices $A = \diag(p)$ and $B = \diag(q)$, the relative entropy is the Kullback--Leibler divergence
+    \begin{equation*}
+        D(A\,\|\,B) = \sum_{i=1}^np_i\log\frac{p_i}{q_i}.
+    \end{equation*}
+    In the same way, the log-determinant divergence is twice the Kullback--Leibler divergence of two centered Gaussian distributions (Problem~\ref{Prb: 11-Log-Det}).
+\end{example}
+Neither divergence is symmetric, and they measure distances in the geometry defined by $f$. The relative entropy gives a variational formula for the logarithm of $\tr{e^H}$.
+\begin{theorem}[Gibbs variational principle]
+\label{Thm: 11-Gib}
+    Let $H\in\bbC^{n\times n}$ be Hermitian. Then
+    \begin{equation}
+        \log\tr{e^H} = \max\left\{\tr{\rho H} - \tr{\rho\log\rho} : \rho\succeq 0,\ \tr{\rho} = 1\right\}.
+    \end{equation}
+    The maximum is attained only at the Gibbs state $\rho_H = e^H/\tr{e^H}$.
+\end{theorem}
+\begin{proof}
+    The Gibbs state is positive definite with trace one, and
+    \begin{equation*}
+        \log\rho_H = H - \left(\log\tr{e^H}\right)I.
+    \end{equation*}
+    Let $\rho$ be a density matrix, then Corollary~\ref{Cor: 11-Rel-Ent} gives
+    \begin{equation*}
+        0\le D(\rho\,\|\,\rho_H) = \tr{\rho\log\rho} - \tr{\rho H} + \log\tr{e^H},
+    \end{equation*}
+    with equality only for $\rho = \rho_H$.
+\end{proof}
+\begin{remark}[free energy]
+    In statistical physics, the free energy of a system with the Hamiltonian $H$ is determined by $\log\tr{e^{-\beta H}}$. For a system of $L$ spins, the matrix has the size $2^L$ and the trace is out of reach, but the theorem turns its computation into an optimization problem. Every trial state from a tractable family gives a lower bound, and the maximum over the family gives the best one. For product states, this is the mean-field approximation. The Peierls--Bogoliubov inequality in the exercises is the case $\rho = e^B$ with $\tr{e^B} = 1$. Together with the Golden--Thompson inequality, it gives two-sided bounds for $\tr{e^{A+B}}$.
+\end{remark}
+
+Klein's inequality also supplies Lyapunov functions. The analysis of gradient flows in the previous chapter uses a quantity that decreases along the trajectory and is bounded from below. For problems over density matrices, the relative entropy takes the place of the squared distance. Let $f$ be a convex differentiable function on the Hermitian matrices. Its gradient $\nabla f(X)$ is Hermitian, and convexity means
+\begin{equation*}
+    f(Y)\ge f(X) + \tr{\nabla f(X)(Y - X)}.
+\end{equation*}
+We minimize $f$ over $\cD$ by running the gradient flow in the variable $L = \log X$ and normalizing the trace.
+\begin{definition}[mirror flow]
+    The mirror flow of $f$ on $\cD$ is
+    \begin{equation}\label{EQ: 11-Mir-Flo}
+        L'(t) = -\nabla f(X(t)),\quad L(0) = 0,\qquad X(t) = \frac{e^{L(t)}}{\tr{e^{L(t)}}}.
+    \end{equation}
+\end{definition}
+Every $X(t)$ is positive definite with trace one. The forward Euler method with the step size $\eta$ gives the matrix multiplicative weights method
+\begin{equation}
+    L_{k+1} = L_k - \eta\nabla f(X_k),\qquad X_{k+1} = \frac{e^{L_{k+1}}}{\tr{e^{L_{k+1}}}},
+\end{equation}
+which is used for large semidefinite programs, where the iterates must remain positive semidefinite.
+\begin{theorem}[convergence of the mirror flow]
+\label{Thm: 11-Mir-Flo}
+    Let $f$ be convex and differentiable, and let $X^{\ast}$ be a minimizer of $f$ on $\cD$. The mirror flow~\eqref{EQ: 11-Mir-Flo} satisfies for every $T > 0$
+    \begin{equation}
+        \min_{0\le t\le T}f(X(t)) - f(X^{\ast})\le\frac{\log n}{T},\qquad f(\bar{X}_T) - f(X^{\ast})\le\frac{\log n}{T},
+    \end{equation}
+    where
+    \begin{equation*}
+        \bar{X}_T = \frac{1}{T}\int_0^TX(t)\,dt.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    We use the Lyapunov function
+    \begin{equation*}
+        V(t) = D(X^{\ast}\,\|\,X(t)) = \tr{X^{\ast}\log X^{\ast}} - \tr{X^{\ast}\log X(t)},
+    \end{equation*}
+    which is nonnegative by Corollary~\ref{Cor: 11-Rel-Ent}. By~\eqref{EQ: 11-Tr-Der} and the chain rule, the derivative of $\tr{e^{L(t)}}$ is $\tr{e^{L(t)}L'(t)}$. We differentiate
+    \begin{equation*}
+        \log X(t) = L(t) - \log\tr{e^{L(t)}}\,I
+    \end{equation*}
+    and obtain
+    \begin{equation*}
+        \frac{d}{dt}\log X(t) = L'(t) - \tr{X(t)L'(t)}\,I = -\nabla f(X(t)) + \tr{X(t)\nabla f(X(t))}\,I.
+    \end{equation*}
+    Since the trace of $X^{\ast}$ is one and $f$ is convex, we obtain
+    \begin{equation*}
+        \frac{dV}{dt} = -\tr{X^{\ast}\frac{d}{dt}\log X(t)} = \tr{\nabla f(X(t))\left(X^{\ast} - X(t)\right)}\le f(X^{\ast}) - f(X(t)).
+    \end{equation*}
+    This is the assumption of Theorems~\ref{Thm: 10-Lya-1} and~\ref{Thm: 10-Lya-2} with the convex function
+    \begin{equation*}
+        W(X) = f(X) - f(X^{\ast})\ge 0,\quad X\in\cD,
+    \end{equation*}
+    and the two theorems give both bounds with $V(0)$ on the right-hand side. Finally, $X(0) = I/n$, and since the eigenvalues of $X^{\ast}$ lie in $[0, 1]$, we have
+    \begin{equation*}
+        V(0) = \tr{X^{\ast}\log X^{\ast}} + \log n\le\log n.
+    \end{equation*}
+\end{proof}
+The bound depends on the dimension only through $\log n$. The matrix multiplicative weights method with a fixed step size is analyzed with the same Lyapunov function. There, the Golden--Thompson inequality controls the normalization $\tr{e^{L_k}}$ in the same way as in the proof of the Ahlswede--Winter bound.
+\end{corrblock}
+\section{Araki–Lieb–Thirring Inequality}
+\begin{corrblock}
+\label{Sec: 11-ALT}
+For positive numbers, we have $(ab)^k = a^kb^k$. For positive semidefinite matrices, the product $AB$ is not Hermitian in general, but its eigenvalues are nonnegative, since they are the eigenvalues of $B^{1/2}AB^{1/2}$. In the proof of the Golden--Thompson inequality, we compared the traces of $(AB)^{2m}$ and $(A^2B^2)^m$, and the following theorem extends this comparison to real powers. It was proved by~\cite{lieb1976inequalities} for $q = 1$, and in general by~\cite{araki1990inequality}.
+\begin{theorem}[Araki--Lieb--Thirring]
+\label{Thm: 11-ALT}
+    Let $A, B\succeq 0$, $r\ge 1$ and $q > 0$. Then
+    \begin{equation}
+        \tr{\left(B^{1/2}AB^{1/2}\right)^{rq}}\le\tr{\left(B^{r/2}A^rB^{r/2}\right)^q}.
+    \end{equation}
+    For $0 < r\le 1$, the inequality is reversed.
+\end{theorem}
+The reversed inequality follows from the first one with the replacements
+\begin{equation*}
+    A\to A^r,\qquad B\to B^r,\qquad r\to\frac{1}{r},\qquad q\to rq.
+\end{equation*}
+For $q = 1$ and an integer $r = k$, the cyclic property of the trace gives
+\begin{equation*}
+    \tr{(AB)^k}\le\tr{A^kB^k},\quad A, B\succeq 0.
+\end{equation*}
+For $r = 2$ and an integer $q$, the theorem is the trace inequality of Lemma~\ref{Lem: 11-Tr-Pow}. The proof of the general case has three steps. The first step is the following operator norm version, which is elementary and useful by itself.
+\begin{lemma}[Cordes]
+\label{Lem: 11-Cor}
+    For $X, Y\succeq 0$ and $0\le t\le 1$, we have
+    \begin{equation}
+        \|X^tY^t\|_2\le\|XY\|_2^t.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    By continuity, we may assume that both matrices are positive definite. The function
+    \begin{equation*}
+        \phi(t) = \log\|X^tY^t\|_2,\quad 0\le t\le 1,
+    \end{equation*}
+    is continuous with $\phi(0) = 0$. Let $s, t\in[0, 1]$ and $u = (s + t)/2$. We use three facts. Every matrix satisfies $\|Z\|_2^2 = \|Z^{\ast}Z\|_2$, and the norm of a positive semidefinite matrix is its spectral radius $\rho$. Moreover, the products $PQ$ and $QP$ of two matrices have the same eigenvalues. Therefore
+    \begin{equation*}
+        \begin{aligned}
+            \|X^uY^u\|_2^2 &= \|Y^uX^{2u}Y^u\|_2 = \rho\left(X^{2u}Y^{2u}\right) = \rho\left(X^tY^tY^sX^s\right)\\
+            &\le\|X^tY^t\|_2\|Y^sX^s\|_2 = \|X^tY^t\|_2\|X^sY^s\|_2.
+        \end{aligned}
+    \end{equation*}
+    Therefore
+    \begin{equation*}
+        \phi\left(\frac{s + t}{2}\right)\le\frac{\phi(s) + \phi(t)}{2}.
+    \end{equation*}
+    It is not difficult to see that a continuous function with this midpoint property is convex, which gives
+    \begin{equation*}
+        \phi(t)\le(1 - t)\phi(0) + t\phi(1) = t\log\|XY\|_2.
+    \end{equation*}
+\end{proof}
+Let $A, B\succeq 0$ and $r\ge 1$. The identities
+\begin{equation*}
+    \left\|B^{1/2}AB^{1/2}\right\|_2 = \left\|A^{1/2}B^{1/2}\right\|_2^2,\qquad\left\|B^{r/2}A^rB^{r/2}\right\|_2 = \left\|A^{r/2}B^{r/2}\right\|_2^2
+\end{equation*}
+and the lemma with $X = A^{r/2}$, $Y = B^{r/2}$ and $t = 1/r$ give
+\begin{equation}\label{EQ: 11-ALT-Nor}
+    \left\|B^{1/2}AB^{1/2}\right\|_2^r\le\left\|B^{r/2}A^rB^{r/2}\right\|_2,
+\end{equation}
+which is the case of the largest eigenvalue in the theorem. This inequality already proves the bound used for power iterations in the randomized SVD.
+\begin{corollary}
+\label{Cor: 11-Pow-Ite}
+    Let $P\in\bbC^{m\times m}$ be an orthogonal projector, let $M\in\bbC^{m\times n}$, and let $q\ge 0$ be an integer. Then
+    \begin{equation}
+        \|PM\|_2\le\left\|P(MM^{\ast})^qM\right\|_2^{1/(2q+1)}.
+    \end{equation}
+\end{corollary}
+\begin{proof}
+    We apply~\eqref{EQ: 11-ALT-Nor} with
+    \begin{equation*}
+        B = P,\qquad A = MM^{\ast},\qquad r = 2q + 1.
+    \end{equation*}
+    Since the square root and all powers of $P$ are equal to $P$, we obtain
+    \begin{equation*}
+        \|PMM^{\ast}P\|_2^{2q+1}\le\|P(MM^{\ast})^{2q+1}P\|_2.
+    \end{equation*}
+    The left-hand side is $\|PM\|_2^{2(2q+1)}$. With $Z = P(MM^{\ast})^qM$, the matrix on the right-hand side is $ZZ^{\ast}$, whose norm is $\|Z\|_2^2$.
+\end{proof}
+With $I - P$ in place of $P$, this is the inequality in the remark on power iterations after Theorem~\ref{Thm: 8-RSVD}. The power iteration raises the singular values to the power $2q + 1$, and the corollary transfers the error bound for the new matrix back to the original one.
+
+We sketch the remaining two steps of the proof of the Araki--Lieb--Thirring inequality, where by continuity we may assume that both matrices are positive definite. We denote by $\lambda_1^{\downarrow}(X)\ge\dots\ge\lambda_n^{\downarrow}(X)$ the eigenvalues of a Hermitian matrix $X$ in decreasing order. In the second step, we apply~\eqref{EQ: 11-ALT-Nor} to the $k$-th antisymmetric tensor powers of the two matrices, which are also called compound matrices. The compounds are multiplicative and commute with powers. The norm of the compound of a positive semidefinite matrix is the product of its $k$ largest eigenvalues, therefore
+\begin{equation*}
+    \prod_{i=1}^k\lambda_i^{\downarrow}\left(B^{1/2}AB^{1/2}\right)^r\le\prod_{i=1}^k\lambda_i^{\downarrow}\left(B^{r/2}A^rB^{r/2}\right),\quad k = 1,\dots,n.
+\end{equation*}
+For $k = n$, both sides are equal to $\det(A)^r\det(B)^r$, which means that the eigenvalues on the left-hand side are log-majorized by those on the right-hand side. In the third step, the third claim of Lemma~\ref{Lem: 11-Maj} with the power $q$ turns the log-majorization into an inequality for sums,
+\begin{equation*}
+    \sum_{i=1}^n\lambda_i^{\downarrow}\left(B^{1/2}AB^{1/2}\right)^{rq}\le\sum_{i=1}^n\lambda_i^{\downarrow}\left(B^{r/2}A^rB^{r/2}\right)^q,
+\end{equation*}
+which is the trace inequality of the theorem. The details can be found in~\cite{bhatia1997matrix}.
+
+The theorem gives the Golden--Thompson inequality again, and it shows that the Trotter approximations are monotone for all $N$, not only when $N$ doubles.
+\begin{corollary}
+\label{Cor: 11-Tro-Mon}
+    Let $H$ and $K$ be Hermitian. The numbers
+    \begin{equation*}
+        \cZ_N = \tr{\left(e^{H/N}e^{K/N}\right)^N},\quad N = 1, 2,\dots,
+    \end{equation*}
+    are nonincreasing in $N$, and they converge to $\tr{e^{H+K}}$. In particular, all of them are upper bounds for the limit, and $N = 1$ gives the Golden--Thompson inequality.
+\end{corollary}
+\begin{proof}
+    Let $M\ge N$. We apply the Araki--Lieb--Thirring inequality with
+    \begin{equation*}
+        A = e^{H/M},\qquad B = e^{K/M},\qquad r = \frac{M}{N}\ge 1,\qquad q = N,
+    \end{equation*}
+    for which $rq = M$, $A^r = e^{H/N}$ and $B^{r/2} = e^{K/2N}$. We obtain
+    \begin{equation*}
+        \tr{\left(e^{K/2M}e^{H/M}e^{K/2M}\right)^M}\le\tr{\left(e^{K/2N}e^{H/N}e^{K/2N}\right)^N},
+    \end{equation*}
+    and by the cyclic property of the trace, the left-hand side is $\cZ_M$ and the right-hand side is $\cZ_N$. The limit follows from the Lie--Trotter product formula, and a nonincreasing sequence is bounded from below by its limit.
+\end{proof}
+With $H = -\beta H_1$ and $K = -\beta H_2$, the corollary says that refining the Trotter approximation of the partition function $\cZ$ never increases its value. Every approximation is an upper bound for $\cZ$.
+\begin{remark}[matrix arithmetic--geometric mean inequality]
+    The matrix arithmetic--geometric mean inequality~\eqref{EQ: 10-recht-re} of the previous chapter compares products and means in a similar way. There, products of positive semidefinite update matrices are averaged over the orders without repetition, and the average is compared with the power of the mean of the matrices. The inequality decides whether sampling without replacement contracts the mean error at least as fast as sampling with replacement. For commuting matrices, it is the scalar Maclaurin inequality. For two matrices and products of length two, it holds for all positive semidefinite matrices (Problem~\ref{Prb: 11-AM-GM}). In general, however, it fails, as explained in the previous chapter. Therefore a scalar inequality between products and means does not automatically survive for matrices, and each matrix version needs its own proof.
+\end{remark}
+\end{corrblock}
+
 \section{Hadamard Products}
-\subsection{Weakly Majorization}
+\begin{corrblock}
+\label{Sec: 11-Had}
+\begin{definition}[Hadamard product]
+    The Hadamard product, or Schur product, of two matrices $A, B\in\bbC^{m\times n}$ is the entrywise product
+    \begin{equation}
+        A\circ B = (a_{ij}b_{ij})\in\bbC^{m\times n}.
+    \end{equation}
+\end{definition}
+We have already used this product of vectors for the circulant matrices. It is commutative, and its identity element is the matrix of all ones. The Hadamard product appears whenever an algorithm changes a matrix entry by entry, for example in the following cases.
+\begin{enumerate}
+    \item Diagonal scalings $D_1BD_2$, for example in the scaling of a linear system.
+    \item Masks, which keep a sparsity pattern or damp the entries far from the diagonal.
+    \item Products of kernels. The Gram matrix of a product of two kernels is the Hadamard product of their Gram matrices.
+    \item Entrywise functions, such as the entrywise exponential of a matrix.
+\end{enumerate}
+The basic questions are whether the Hadamard product is positive semidefinite, how large its norm is, and what its rank is.
+
+A first answer comes from the Kronecker product $A\otimes B = (a_{ij}B)$. If we index the rows and the columns of the Kronecker product by pairs, the entry in the row $(i, i)$ and the column $(j, j)$ is $a_{ij}b_{ij}$. Therefore the Hadamard product is a submatrix of the Kronecker product,
+\begin{equation*}
+    A\circ B = S_m^{\top}(A\otimes B)S_n,\qquad S_n = (e_1\otimes e_1,\dots,e_n\otimes e_n)\in\bbR^{n^2\times n},
+\end{equation*}
+and it is easy to check that the columns of $S_n$ are orthonormal. By the mixed product rule $(A\otimes B)(C\otimes D) = AC\otimes BD$, the SVDs $A = U_A\Sigma_AV_A^{\ast}$ and $B = U_B\Sigma_BV_B^{\ast}$ give
+\begin{equation*}
+    A\otimes B = (U_A\otimes U_B)(\Sigma_A\otimes\Sigma_B)(V_A\otimes V_B)^{\ast},
+\end{equation*}
+which means that its singular values are the products $\sigma_i(A)\sigma_j(B)$. Therefore
+\begin{equation}\label{EQ: 11-Had-Nor}
+    \|A\circ B\|_2\le\|A\otimes B\|_2 = \|A\|_2\|B\|_2.
+\end{equation}
+The other singular values of the Hadamard product are not determined by those of the factors, but their partial sums can be bounded, and such bounds are called weak majorization.
+\end{corrblock}
+\subsection{Weak Majorization}
+\begin{corrblock}
+\label{SSec: 11-Wea-Maj}
+Many error bounds for matrix computations hold in one norm only. For example, the Eckart--Young theorem is proved in the spectral norm, and the Frobenius norm needs another argument. Weak majorization treats all unitarily invariant norms at once, and it compares two vectors through the partial sums of their largest entries.
+
+For $x\in\bbR^n$, we denote by $x^{\downarrow}$ the vector with the same entries in decreasing order,
+\begin{equation*}
+    x^{\downarrow}_1\ge x^{\downarrow}_2\ge\cdots\ge x^{\downarrow}_n.
+\end{equation*}
+\begin{definition}[majorization]\label{Def: 11-Maj}
+    Let $x, y\in\bbR^n$.
+    \begin{enumerate}
+        \item The vector $x$ is weakly majorized by $y$, written $x\prec_w y$, if
+        \begin{equation}
+            \sum_{i=1}^kx^{\downarrow}_i\le\sum_{i=1}^ky^{\downarrow}_i,\quad k = 1,\dots,n.
+        \end{equation}
+        \item The vector $x$ is majorized by $y$, written $x\prec y$, if moreover
+        \begin{equation*}
+            \sum_{i=1}^nx_i = \sum_{i=1}^ny_i.
+        \end{equation*}
+        \item Let the entries of $x$ and $y$ be nonnegative. The vector $x$ is weakly log-majorized by $y$, written $x\prec_{w\log}y$, if
+        \begin{equation*}
+            \prod_{i=1}^kx^{\downarrow}_i\le\prod_{i=1}^ky^{\downarrow}_i,\quad k = 1,\dots,n.
+        \end{equation*}
+        If moreover equality holds for $k = n$, we write $x\prec_{\log}y$ and say that $x$ is log-majorized by $y$.
+    \end{enumerate}
+\end{definition}
+Majorization measures how much the entries of a vector are spread out. For example, it is easy to check that every probability vector $x\in\bbR^n$ satisfies
+\begin{equation*}
+    \left(\frac{1}{n},\dots,\frac{1}{n}\right)\prec x\prec(1, 0,\dots, 0).
+\end{equation*}
+We apply a scalar function to a vector entrywise,
+\begin{equation*}
+    f(x) = (f(x_1),\dots,f(x_n)),
+\end{equation*}
+and the following lemma connects majorization with convex functions.
+\begin{lemma}\label{Lem: 11-Maj}
+    Let $x, y\in\bbR^n$.
+    \begin{enumerate}
+        \item We have $x\prec_w y$ if and only if
+        \begin{equation}
+            \sum_{i=1}^nf(x_i)\le\sum_{i=1}^nf(y_i)
+        \end{equation}
+        for every convex nondecreasing function $f:\bbR\to\bbR$. For such $f$, we also have $f(x)\prec_w f(y)$.
+        \item We have $x\prec y$ if and only if the same inequality holds for every convex function $f:\bbR\to\bbR$.
+        \item Let the entries of $x$ and $y$ be positive, and let $x\prec_{w\log}y$. Then
+        \begin{equation*}
+            x^q\prec_w y^q,\quad q > 0.
+        \end{equation*}
+        In particular, $x\prec_w y$.
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    The sums do not change if we permute the entries, therefore we may assume $x = x^{\downarrow}$ and $y = y^{\downarrow}$. Let $f$ be convex, and define the slopes
+    \begin{equation*}
+        c_i = \begin{cases}\dfrac{f(y_i) - f(x_i)}{y_i - x_i}, & x_i\neq y_i,\\[2mm] f'_+(x_i), & x_i = y_i,\end{cases}
+    \end{equation*}
+    where $f'_+$ is the right derivative. The slope of a chord of a convex function increases with both endpoints, and the endpoints $x_i$ and $y_i$ decrease with $i$, therefore
+    \begin{equation*}
+        c_1\ge c_2\ge\cdots\ge c_n.
+    \end{equation*}
+    With the partial sums
+    \begin{equation*}
+        D_0 = 0,\qquad D_k = \sum_{i=1}^k(y_i - x_i),\quad k = 1,\dots,n,
+    \end{equation*}
+    summation by parts gives
+    \begin{equation*}
+        \begin{aligned}
+            \sum_{i=1}^n\left(f(y_i) - f(x_i)\right) &= \sum_{i=1}^nc_i(D_i - D_{i-1})\\
+            &= \sum_{i=1}^{n-1}(c_i - c_{i+1})D_i + c_nD_n.
+        \end{aligned}
+    \end{equation*}
+    If $x\prec_w y$, then all the partial sums $D_k$ are nonnegative, and if moreover $f$ is nondecreasing, then $c_n\ge 0$ and the sum is nonnegative. If $x\prec y$, then also $D_n = 0$, and the sum is nonnegative for every convex $f$.
+
+    For the converse of the first statement, we fix $k$ and set $s = y_k$. The function $f(t) = \max(t - s, 0)$ is convex and nondecreasing, and it satisfies
+    \begin{equation*}
+        f(y_i) = \begin{cases} y_i - s, & i\le k,\\ 0, & i > k,\end{cases}
+    \end{equation*}
+    therefore
+    \begin{equation*}
+        \begin{aligned}
+            \sum_{i=1}^kx_i &\le\sum_{i=1}^k\left(f(x_i) + s\right)\le\sum_{i=1}^nf(x_i) + ks\\
+            &\le\sum_{i=1}^nf(y_i) + ks = \sum_{i=1}^ky_i.
+        \end{aligned}
+    \end{equation*}
+    For the converse of the second statement, the functions $f(t) = t$ and $f(t) = -t$ also give equal sums.
+
+    Let $f$ be convex and nondecreasing, then the entries of $f(x)$ and $f(y)$ are still in decreasing order. The first $k$ entries of $x$ and $y$ also satisfy weak majorization. Applying the first statement to them, we obtain $f(x)\prec_w f(y)$.
+
+    Finally, the weak log-majorization means $\log x\prec_w\log y$. The function $f(t) = e^{qt}$ is convex and increasing, and it maps $\log x$ to $x^q$.
+\end{proof}
+The third statement turns products into sums. In this way, the log-majorization of the eigenvalues in the proof of the Araki--Lieb--Thirring inequality becomes a trace inequality.
+
+\begin{definition}[unitarily invariant norm]
+    A norm on $\bbC^{m\times n}$ is unitarily invariant if
+    \begin{equation*}
+        \|UAV\| = \|A\|\quad\text{for all unitary } U\in\bbC^{m\times m},\ V\in\bbC^{n\times n}.
+    \end{equation*}
+\end{definition}
+With the SVD $A = U\Sigma V^{\ast}$, we have $\|A\| = \|\Sigma\|$, which means that a unitarily invariant norm depends only on the singular values. In this section, we let $p = \min(m, n)$ and denote by
+\begin{equation*}
+    \sigma(A) = (\sigma_1(A),\dots,\sigma_p(A))
+\end{equation*}
+the vector of the singular values in decreasing order. The spectral norm and the Frobenius norm are unitarily invariant, and we also consider the Schatten norms and the Ky Fan norms
+\begin{equation}
+    \begin{aligned}
+        \|A\|_{S_q} &= \Big(\sum_{j=1}^p\sigma_j(A)^q\Big)^{1/q},\quad 1\le q < \infty,\\
+        \|A\|_{(k)} &= \sum_{j=1}^k\sigma_j(A),\quad k = 1,\dots,p.
+    \end{aligned}
+\end{equation}
+The Schatten $1$-norm is the nuclear norm $\|A\|_{\ast} = \|A\|_{(p)}$, the Schatten $2$-norm is the Frobenius norm, and the Ky Fan $1$-norm is the spectral norm. In contrast, the largest modulus of the entries and the norm $\|A\|_{\infty}$ are not unitarily invariant.
+
+The triangle inequality for the Ky Fan norms follows from a variational formula, which was proved by~\cite{fan1951maximum}.
+\begin{lemma}[Ky Fan]\label{Lem: 11-Ky-Fan-Max}
+    Let $A\in\bbC^{m\times n}$ and $1\le k\le p$. Then
+    \begin{equation}
+        \|A\|_{(k)} = \max\left\{|\tr{U^{\ast}AV}| : U\in\bbC^{m\times k},\ V\in\bbC^{n\times k},\ U^{\ast}U = V^{\ast}V = I_k\right\}.
+    \end{equation}
+    Therefore $\|\cdot\|_{(k)}$ is a unitarily invariant norm, and for $A, B\in\bbC^{m\times n}$,
+    \begin{equation*}
+        \sigma(A + B)\prec_w\sigma(A) + \sigma(B).
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    Let $A = \sum_{j=1}^p\sigma_ju_jv_j^{\ast}$ be the SVD, where we include the zero singular values. For such matrices $U$ and $V$, we have
+    \begin{equation*}
+        \tr{U^{\ast}AV} = \sum_{j=1}^p\sigma_j\,(V^{\ast}v_j)^{\ast}(U^{\ast}u_j),
+    \end{equation*}
+    and by the Cauchy--Schwarz inequality, the $j$-th term has modulus at most $\sigma_jw_j$, where
+    \begin{equation*}
+        w_j = \|U^{\ast}u_j\|_2\|V^{\ast}v_j\|_2\in[0, 1].
+    \end{equation*}
+    The left singular vectors are orthonormal, therefore the sum of $\|U^{\ast}u_j\|_2^2$ over all of them is at most $\|U\|_F^2 = k$, and the same holds for $V$. By the Cauchy--Schwarz inequality again,
+    \begin{equation*}
+        \sum_{j=1}^pw_j\le\Big(\sum_{j=1}^p\|U^{\ast}u_j\|_2^2\Big)^{1/2}\Big(\sum_{j=1}^p\|V^{\ast}v_j\|_2^2\Big)^{1/2}\le k.
+    \end{equation*}
+    Since $\sigma_1\ge\cdots\ge\sigma_p\ge 0$, we obtain
+    \begin{equation*}
+        \begin{aligned}
+            |\tr{U^{\ast}AV}| - \sum_{j=1}^k\sigma_j &\le\sum_{j=1}^k\sigma_j(w_j - 1) + \sum_{j=k+1}^p\sigma_jw_j\\
+            &\le\sigma_k\Big(\sum_{j=1}^pw_j - k\Big)\le 0.
+        \end{aligned}
+    \end{equation*}
+    The choice $U = (u_1,\dots,u_k)$ and $V = (v_1,\dots,v_k)$ gives equality.
+
+    The maximum of $|\tr{U^{\ast}(A + B)V}|$ is at most the sum of the maxima for $A$ and $B$, which is the triangle inequality
+    \begin{equation*}
+        \|A + B\|_{(k)}\le\|A\|_{(k)} + \|B\|_{(k)}.
+    \end{equation*}
+    For all $k$ together, it is the weak majorization, and the other properties of a norm are clear.
+\end{proof}
+The Schatten norms also satisfy the triangle inequality. We apply Lemma~\ref{Lem: 11-Maj} with $f(t) = \max(t, 0)^q$ to this weak majorization, and then the Minkowski inequality in $\bbR^p$, which gives
+\begin{equation*}
+    \|A + B\|_{S_q}\le\Big(\sum_{j=1}^p\left(\sigma_j(A) + \sigma_j(B)\right)^q\Big)^{1/q}\le\|A\|_{S_q} + \|B\|_{S_q}.
+\end{equation*}
+
+In the same paper, it was shown that the Ky Fan norms control all other unitarily invariant norms.
+\begin{theorem}[Ky Fan dominance]\label{Thm: 11-Ky-Fan}
+    Let $A, B\in\bbC^{m\times n}$. Then $\|A\|\le\|B\|$ for every unitarily invariant norm if and only if $\sigma(A)\prec_w\sigma(B)$, which means
+    \begin{equation}
+        \|A\|_{(k)}\le\|B\|_{(k)},\quad k = 1,\dots,p.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    The Ky Fan norms are unitarily invariant norms by the variational formula, therefore the first statement implies the second. For the Schatten norms, the converse follows from Lemma~\ref{Lem: 11-Maj} with $f(t) = \max(t, 0)^q$,
+    \begin{equation*}
+        \|A\|_{S_q}^q = \sum_{j=1}^pf(\sigma_j(A))\le\sum_{j=1}^pf(\sigma_j(B)) = \|B\|_{S_q}^q.
+    \end{equation*}
+    For a general unitarily invariant norm, we only sketch the idea and refer to~\cite{bhatia1997matrix} for the details. Every such norm is $\|A\| = \Phi(\sigma(A))$, where $\Phi$ is a norm on $\bbR^p$ that is invariant under permutations and sign changes of the entries, and such norms are monotone under weak majorization of nonnegative vectors.
+\end{proof}
+The theorem reduces a bound in all unitarily invariant norms to $p$ inequalities between partial sums. A bound in the spectral norm alone is only the case $k = 1$, and it does not give the same bound in the Frobenius norm or the nuclear norm.
+
+For a Hermitian matrix $A\in\bbC^{n\times n}$ with the eigenvalues $\lambda_1\le\cdots\le\lambda_n$, we write $\lambda^{\downarrow}(A) = (\lambda_n,\dots,\lambda_1)\in\bbR^n$ for the vector of its eigenvalues in decreasing order, as in Section~\ref{Sec: 11-ALT}.
+
+Weyl's inequality bounds each eigenvalue of a perturbed matrix separately, while the following theorem bounds all the eigenvalue changes together. Its version for singular values and its consequence for low-rank approximation were proved by~\cite{mirsky1960symmetric}. We denote by $\Sigma(A)\in\bbR^{m\times n}$ the diagonal matrix of the singular values of $A$.
+\begin{theorem}[Lidskii--Mirsky]\label{Thm: 11-Lid-Mir}
+    The eigenvalues and the singular values of a perturbed matrix satisfy the following majorizations.
+    \begin{enumerate}
+        \item Let $A, E\in\bbC^{n\times n}$ be Hermitian. Then
+        \begin{equation}
+            \lambda^{\downarrow}(A + E) - \lambda^{\downarrow}(A)\prec\lambda^{\downarrow}(E).
+        \end{equation}
+        \item Let $A, E\in\bbC^{m\times n}$. Then
+        \begin{equation*}
+            \left(|\sigma_j(A + E) - \sigma_j(A)|\right)_{j=1}^p\prec_w\sigma(E).
+        \end{equation*}
+        Therefore, for every unitarily invariant norm,
+        \begin{equation}\label{EQ: 11-Mir}
+            \|\Sigma(A + E) - \Sigma(A)\|\le\|E\|.
+        \end{equation}
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    Let $X\preceq Y$ be Hermitian. Weyl's inequality (Corollary~\ref{Cor: 8-Wey}) with the perturbation $Y - X$, whose eigenvalues are nonnegative, gives the monotonicity
+    \begin{equation*}
+        \lambda^{\downarrow}_j(X)\le\lambda^{\downarrow}_j(Y),\quad j = 1,\dots,n.
+    \end{equation*}
+
+    For the first statement, let $J\subset\{1,\dots,n\}$ have $k$ elements. We show that
+    \begin{equation*}
+        \sum_{j\in J}\left(\lambda^{\downarrow}_j(A + E) - \lambda^{\downarrow}_j(A)\right)\le\sum_{i=1}^k\lambda^{\downarrow}_i(E).
+    \end{equation*}
+    If we replace $E$ by $E - cI$, both sides decrease by $kc$, therefore we may assume $\lambda^{\downarrow}_k(E) = 0$. Let $E = Q\Lambda Q^{\ast}$ be the spectral decomposition, and let $E_+ = Q\max(\Lambda, 0)Q^{\ast}$ be its positive part, where the maximum is taken entrywise. It is easy to see that
+    \begin{equation*}
+        E\preceq E_+,\qquad 0\preceq E_+,\qquad\tr{E_+} = \sum_{i=1}^k\lambda^{\downarrow}_i(E).
+    \end{equation*}
+    By the monotonicity, every difference $\lambda^{\downarrow}_j(A + E_+) - \lambda^{\downarrow}_j(A)$ is nonnegative, and we obtain
+    \begin{equation*}
+        \begin{aligned}
+            \sum_{j\in J}\left(\lambda^{\downarrow}_j(A + E) - \lambda^{\downarrow}_j(A)\right) &\le\sum_{j\in J}\left(\lambda^{\downarrow}_j(A + E_+) - \lambda^{\downarrow}_j(A)\right)\\
+            &\le\sum_{j=1}^n\left(\lambda^{\downarrow}_j(A + E_+) - \lambda^{\downarrow}_j(A)\right)\\
+            &= \tr{E_+} = \sum_{i=1}^k\lambda^{\downarrow}_i(E).
+        \end{aligned}
+    \end{equation*}
+    The maximum of the left side over all $J$ is the sum of the $k$ largest entries of the difference vector, which gives the weak majorization. For $k = n$, both sides are equal to $\tr{E}$.
+
+    For the second statement, we use the Hermitian matrix of Jordan and Wielandt
+    \begin{equation*}
+        H(A) = \begin{pmatrix} 0 & A\\ A^{\ast} & 0\end{pmatrix}\in\bbC^{(m+n)\times(m+n)}.
+    \end{equation*}
+    The relations $Av_j = \sigma_ju_j$ and $A^{\ast}u_j = \sigma_jv_j$ between the singular vectors give
+    \begin{equation*}
+        H(A)\begin{pmatrix}u_j\\ \pm v_j\end{pmatrix} = \pm\sigma_j\begin{pmatrix}u_j\\ \pm v_j\end{pmatrix},\quad j = 1,\dots,p,
+    \end{equation*}
+    and the remaining $|m - n|$ eigenvalues are zero. Therefore
+    \begin{equation*}
+        \lambda^{\downarrow}(H(A)) = \left(\sigma_1(A),\dots,\sigma_p(A), 0,\dots,0, -\sigma_p(A),\dots,-\sigma_1(A)\right).
+    \end{equation*}
+    Let $J\subset\{1,\dots,p\}$ have $k$ elements, and let $j\in J$. If $\sigma_j(A + E)\ge\sigma_j(A)$, we use the $j$-th eigenvalue of $H$. Otherwise, we use the $(m + n + 1 - j)$-th eigenvalue, which is $-\sigma_j$. These are $k$ different positions, and since $H(A + E) = H(A) + H(E)$, the inequality of the first part at these positions gives
+    \begin{equation*}
+        \sum_{j\in J}|\sigma_j(A + E) - \sigma_j(A)|\le\sum_{i=1}^k\lambda^{\downarrow}_i(H(E)) = \sum_{i=1}^k\sigma_i(E).
+    \end{equation*}
+    This is the weak majorization. The singular values of the diagonal matrix $\Sigma(A + E) - \Sigma(A)$ are the numbers $|\sigma_j(A + E) - \sigma_j(A)|$, and Theorem~\ref{Thm: 11-Ky-Fan} gives the bound in every unitarily invariant norm.
+\end{proof}
+In~\eqref{EQ: 11-Mir}, the spectral norm, the Frobenius norm and the nuclear norm give
+\begin{equation*}
+    \begin{aligned}
+        \max_j|\sigma_j(A + E) - \sigma_j(A)| &\le\|E\|_2,\\
+        \Big(\sum_{j=1}^p|\sigma_j(A + E) - \sigma_j(A)|^2\Big)^{1/2} &\le\|E\|_F,\\
+        \sum_{j=1}^p|\sigma_j(A + E) - \sigma_j(A)| &\le\|E\|_{\ast}.
+    \end{aligned}
+\end{equation*}
+The first bound is Weyl's inequality for singular values. The second bound controls all $p$ errors together by $\|E\|_F$, while the first one only gives $\sqrt{p}\|E\|_2$ for the same quantity.
+
+For example, the randomized SVD returns the exact SVD of $QQ^{\top}A$, where $Q$ has orthonormal columns. With $E = QQ^{\top}A - A$, the second bound gives
+\begin{equation*}
+    \Big(\sum_{j=1}^p|\sigma_j(QQ^{\top}A) - \sigma_j(A)|^2\Big)^{1/2}\le\|A - QQ^{\top}A\|_F,
+\end{equation*}
+and Theorem~\ref{Thm: 8-RSVD} bounds the expectation of the right-hand side. Therefore the computed singular values are as accurate as the low-rank approximation itself.
+
+For Hermitian matrices, the first statement of the Lidskii--Mirsky theorem and the second statement of Lemma~\ref{Lem: 11-Maj} with $f(t) = t^2$ give the Hoffman--Wielandt inequality
+\begin{equation}
+    \sum_{j=1}^n\left(\lambda_j(A + E) - \lambda_j(A)\right)^2\le\|E\|_F^2.
+\end{equation}
+\begin{remark}[computed singular values]
+    The standard SVD algorithm is backward stable, and it is known that the computed singular values are the exact singular values of a matrix $A + E$ with
+    \begin{equation*}
+        \|E\|_2\le c\,\textup{u}\,\|A\|_2,
+    \end{equation*}
+    where the modest constant $c$ depends on the dimensions. By Weyl's inequality for singular values, every computed singular value has an absolute error of at most $c\textup{u}\sigma_1$, and the singular values below this level may have no correct digits. This is another reason to set the singular values below a tolerance $\tau\ge c\textup{u}\sigma_1$ to zero in the pseudo-inverse.
+\end{remark}
+
+The Lidskii--Mirsky theorem also extends the Eckart--Young theorem to all unitarily invariant norms.
+\begin{corollary}[Eckart--Young--Mirsky]\label{Cor: 11-Eck-You-Mir}
+    Let $A\in\bbC^{m\times n}$, and let $A_k$ be as in Theorem~\ref{Thm: 8-Eck-You}. Then for every unitarily invariant norm,
+    \begin{equation}
+        \min_{\mathrm{rank}(B)\le k}\|A - B\| = \|A - A_k\|.
+    \end{equation}
+\end{corollary}
+\begin{proof}
+    Let $\mathrm{rank}(B)\le k$, then all singular values of $B$ after the $k$-th one vanish. We apply Theorem~\ref{Thm: 11-Lid-Mir} to the matrix $B$ and the perturbation $A - B$. For $1\le l\le p - k$, the index set $\{k + 1,\dots,k + l\}$ gives
+    \begin{equation*}
+        \sum_{j=k+1}^{k+l}\sigma_j(A) = \sum_{j=k+1}^{k+l}|\sigma_j(A) - \sigma_j(B)|\le\sum_{i=1}^l\sigma_i(A - B).
+    \end{equation*}
+    The left side is the sum of the $l$ largest singular values of
+    \begin{equation*}
+        A - A_k = \sum_{j>k}\sigma_ju_jv_j^{\ast}.
+    \end{equation*}
+    For larger $l$, the left side stays the same, while the right side does not decrease. Therefore
+    \begin{equation*}
+        \sigma(A - A_k)\prec_w\sigma(A - B),
+    \end{equation*}
+    and Theorem~\ref{Thm: 11-Ky-Fan} gives $\|A - A_k\|\le\|A - B\|$.
+\end{proof}
+The truncated SVD is therefore the best rank-$k$ approximation in all unitarily invariant norms at the same time, and for the Schatten norms, the minimal error is
+\begin{equation*}
+    \|A - A_k\|_{S_q} = \Big(\sum_{j>k}\sigma_j^q\Big)^{1/q}.
+\end{equation*}
+In a compression code, the error measure only decides the rank, while the approximation $A_k$ stays the same.
+
+Now we return to the Hadamard product, whose singular values satisfy the following weak majorization. A proof can be found in~\cite{horn1991topics}.
+\begin{theorem}\label{Thm: 11-Had-Sin}
+    Let $A, B\in\bbC^{m\times n}$. Then
+    \begin{equation}
+        \sum_{i=1}^k\sigma_i(A\circ B)\le\sum_{i=1}^k\sigma_i(A)\sigma_i(B),\quad k = 1,\dots,p.
+    \end{equation}
+\end{theorem}
+For $k = 1$, this is the bound~\eqref{EQ: 11-Had-Nor}. Since $\sigma_i(A)\sigma_i(B)\le\|A\|_2\sigma_i(B)$, the Ky Fan dominance theorem gives
+\begin{equation*}
+    \|A\circ B\|\le\|A\|_2\|B\|
+\end{equation*}
+for every unitarily invariant norm, which means that the Hadamard product with a matrix of spectral norm at most one does not increase any unitarily invariant norm. For $k = p$, the Cauchy--Schwarz inequality gives
+\begin{equation*}
+    \|A\circ B\|_{\ast}\le\sum_{i=1}^p\sigma_i(A)\sigma_i(B)\le\|A\|_F\|B\|_F.
+\end{equation*}
+
+However, the spectral norm of the mask is often a poor measure. The matrix of all ones $\mathbf{1}\mathbf{1}^{\top}\in\bbR^{n\times n}$ leaves every matrix unchanged, although its spectral norm is $n$. A sharper tool is the Schur product theorem.
+\end{corrblock}
 \subsection{Schur Product Theorem}
+\begin{corrblock}
+\label{SSec: 11-Sch-Pro}
+For a vector $a\in\bbC^n$, we write $D_a = \diag(a_1,\dots,a_n)$. The Hadamard product with a rank-one matrix is a diagonal scaling,
+\begin{equation}\label{EQ: 11-Had-Sca}
+    (ac^{\ast})\circ B = D_aBD_c^{\ast},\quad a\in\bbC^m,\ c\in\bbC^n,\ B\in\bbC^{m\times n},
+\end{equation}
+since both sides have the entries $a_ib_{ij}\overline{c_j}$. This identity is the key to the following theorem, which was proved by~\cite{schur1911bemerkungen}.
+\begin{theorem}[Schur product theorem]\label{Thm: 11-Sch-Pro}
+    Let $A, B\in\bbC^{n\times n}$ with $A\succeq 0$ and $B\succeq 0$. Then $A\circ B\succeq 0$.
+\end{theorem}
+\begin{proof}
+    Let $B = \sum_{t=1}^n\mu_tw_tw_t^{\ast}$ be the spectral decomposition, where $\mu_t\ge 0$. By the last identity,
+    \begin{equation*}
+        A\circ B = \sum_{t=1}^n\mu_t\,A\circ(w_tw_t^{\ast}) = \sum_{t=1}^n\mu_tD_{w_t}AD_{w_t}^{\ast},
+    \end{equation*}
+    and for every $x\in\bbC^n$, we obtain
+    \begin{equation*}
+        x^{\ast}(A\circ B)x = \sum_{t=1}^n\mu_t\left(D_{w_t}^{\ast}x\right)^{\ast}A\left(D_{w_t}^{\ast}x\right)\ge 0.
+    \end{equation*}
+\end{proof}
+In other words, the Hadamard product with $A\succeq 0$ is monotone, which means that $B\preceq C$ implies $A\circ B\preceq A\circ C$. We compare $B$ with multiples of the identity, and since
+\begin{equation*}
+    A\circ I = \diag(a_{11},\dots,a_{nn}),
+\end{equation*}
+we obtain the following bounds, which are also due to Schur.
+\begin{theorem}[Schur's bounds]\label{Thm: 11-Sch-Bou}
+    Let $A\in\bbC^{n\times n}$ with $A\succeq 0$.
+    \begin{enumerate}
+        \item If $B\succeq 0$, then
+        \begin{equation}
+            \min_ia_{ii}\,\lambda_{\min}(B)\le\lambda_{\min}(A\circ B)\le\lambda_{\max}(A\circ B)\le\max_ia_{ii}\,\lambda_{\max}(B).
+        \end{equation}
+        \item For every $B\in\bbC^{n\times n}$,
+        \begin{equation}
+            \|A\circ B\|_2\le\max_ia_{ii}\,\|B\|_2.
+        \end{equation}
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    Since $B - \lambda_{\min}(B)I\succeq 0$, the Schur product theorem gives
+    \begin{equation*}
+        A\circ B\succeq\lambda_{\min}(B)\,A\circ I\succeq\lambda_{\min}(B)\min_ia_{ii}\,I.
+    \end{equation*}
+    The upper bound follows in the same way from $\lambda_{\max}(B)I - B\succeq 0$.
+
+    For the second statement, we write $A = PP^{\ast}$, for example with $P = A^{1/2}$, and denote its columns by $p_l$. The $i$-th row of $P$ has the squared norm
+    \begin{equation*}
+        \sum_l|p_{il}|^2 = a_{ii},
+    \end{equation*}
+    and by~\eqref{EQ: 11-Had-Sca}, we have
+    \begin{equation*}
+        A\circ B = \sum_l(p_lp_l^{\ast})\circ B = \sum_lD_{p_l}BD_{p_l}^{\ast}.
+    \end{equation*}
+    Let $u, v\in\bbC^n$ be unit vectors, then the Cauchy--Schwarz inequality gives
+    \begin{equation*}
+        \begin{aligned}
+            |u^{\ast}(A\circ B)v| &\le\sum_l\left|(D_{p_l}^{\ast}u)^{\ast}B(D_{p_l}^{\ast}v)\right|\\
+            &\le\|B\|_2\sum_l\|D_{p_l}^{\ast}u\|_2\|D_{p_l}^{\ast}v\|_2\\
+            &\le\|B\|_2\Big(\sum_l\|D_{p_l}^{\ast}u\|_2^2\Big)^{1/2}\Big(\sum_l\|D_{p_l}^{\ast}v\|_2^2\Big)^{1/2}.
+        \end{aligned}
+    \end{equation*}
+    Moreover,
+    \begin{equation*}
+        \sum_l\|D_{p_l}^{\ast}u\|_2^2 = \sum_i|u_i|^2\sum_l|p_{il}|^2 = \sum_ia_{ii}|u_i|^2\le\max_ia_{ii},
+    \end{equation*}
+    and the same holds for $v$. Taking the maximum over $u$ and $v$, we obtain the bound.
+\end{proof}
+In particular, $A\circ B$ is positive definite if $B\succ 0$ and the diagonal of $A$ is positive.
+
+The proof of the second bound uses only the factorization of $A$. For a factorization $M = PQ^{\ast}$ of a rectangular matrix, the same computation gives
+\begin{equation}\label{EQ: 11-Sch-Fac}
+    \|M\circ B\|_2\le\max_i\|P(i,:)\|_2\,\max_j\|Q(j,:)\|_2\,\|B\|_2
+\end{equation}
+for every $B$ of the same size. For the matrix of all ones, we take $P = Q = \mathbf{1}$, the vector of ones, and obtain the correct constant one.
+
+The Schur product theorem is the basic tool to construct positive definite kernels. Recall that a kernel $\cK:\cX\times\cX\to\bbC$ is positive definite if all its Gram matrices
+\begin{equation*}
+    G = (\cK(x_i, x_j))_{i,j=1}^m,\quad x_1,\dots,x_m\in\cX,
+\end{equation*}
+are Hermitian positive semidefinite, and that such a kernel is the reproducing kernel of an RKHS by the Moore--Aronszajn theorem (Theorem~\ref{Thm: 2-MOO-ARO}). The Gram matrix of the product $\cK_1\cK_2$ of two kernels is $G_1\circ G_2$, therefore the product of two positive definite kernels is positive definite.
+
+The positive semidefinite matrices form a closed convex cone, therefore sums, nonnegative multiples and pointwise limits of positive definite kernels are positive definite as well. Let
+\begin{equation*}
+    f(t) = \sum_{k=0}^{\infty}c_kt^k,\quad c_k\ge 0,
+\end{equation*}
+be a power series, then $f(\cK(x, y))$ is a positive definite kernel whenever the series converges, since its Gram matrix is
+\begin{equation*}
+    \sum_{k=0}^{\infty}c_kG^{\circ k},\qquad G^{\circ k} = G\circ\cdots\circ G,\quad G^{\circ 0} = \mathbf{1}\mathbf{1}^{\top}.
+\end{equation*}
+For $f(t) = e^t$, we obtain the entrywise exponential $e^{\circ G}$.
+\begin{example}[Gaussian kernel]\label{Ex: 11-Gau-Ker}
+    Let $x_1,\dots,x_m\in\bbR^d$ and $\gamma > 0$, then the Gaussian kernel matrix is
+    \begin{equation*}
+        G = \left(e^{-\gamma\|x_i - x_j\|_2^2}\right)_{i,j=1}^m.
+    \end{equation*}
+    We expand the square in the exponent,
+    \begin{equation*}
+        e^{-\gamma\|x_i - x_j\|_2^2} = e^{-\gamma\|x_i\|_2^2}\,e^{2\gamma x_i^{\top}x_j}\,e^{-\gamma\|x_j\|_2^2}.
+    \end{equation*}
+    Let $X\in\bbR^{m\times d}$ have the rows $x_i^{\top}$, and let
+    \begin{equation*}
+        D = \diag\left(e^{-\gamma\|x_1\|_2^2},\dots,e^{-\gamma\|x_m\|_2^2}\right),
+    \end{equation*}
+    then
+    \begin{equation*}
+        G = De^{\circ(2\gamma XX^{\top})}D,\qquad e^{\circ(2\gamma XX^{\top})} = \sum_{k=0}^{\infty}\frac{(2\gamma)^k}{k!}(XX^{\top})^{\circ k}.
+    \end{equation*}
+    The matrix $XX^{\top}$ is positive semidefinite, and so is every Hadamard power by the Schur product theorem. Therefore $G\succeq 0$ for all points, all dimensions $d$ and all $\gamma > 0$. In fact, $G$ is positive definite if the points are distinct (Problem~\ref{Prb: 11-Gau-PD}).
+\end{example}
+Schur's bounds also control the conditioning of product kernels. Let $\cK_2(x, x) = 1$ for all $x$, as for the Gaussian kernel, then $G_2$ has a unit diagonal, and
+\begin{equation*}
+    \lambda_{\min}(G_1)\le\lambda_{\min}(G_1\circ G_2),\qquad\lambda_{\max}(G_1\circ G_2)\le\lambda_{\max}(G_1).
+\end{equation*}
+The interpolation in an RKHS solves a linear system with the Gram matrix, and its stability depends on the smallest eigenvalue. Therefore multiplying a kernel by a normalized positive definite kernel never makes this system worse conditioned. For example, the Gaussian kernel in $\bbR^d$ is the product of the one-dimensional Gaussian kernels of the coordinates, and its Gram matrix has a condition number at most that of the Gram matrix of any single coordinate.
+
+Many algorithms multiply a matrix entrywise by a fixed matrix $M$, which we call a mask, for example the diagonal scaling $(ac^{\ast})\circ B = D_aBD_c^{\ast}$, the restriction to a sparsity pattern and the tapering of covariance matrices. The bound~\eqref{EQ: 11-Sch-Fac} measures the stability of such operations in the spectral norm.
+
+A positive semidefinite matrix with a unit diagonal is called a \emph{correlation matrix}. For a correlation matrix $M$, Schur's bounds give $\|M\circ B\|_2\le\|B\|_2$, and if $B\succ 0$, they also give
+\begin{equation*}
+    \lambda_{\min}(B)\le\lambda_{\min}(M\circ B)\le\lambda_{\max}(M\circ B)\le\lambda_{\max}(B),
+\end{equation*}
+which means $\kappa_2(M\circ B)\le\kappa_2(B)$.
+\begin{example}[covariance tapering]
+    Let $C$ be a sample covariance matrix of a random field at the points $x_1,\dots,x_m$. Let $\rho$ be a function with compact support and $\rho(0) = 1$ such that the kernel $\rho(\|x - y\|_2)$ is positive definite, and let
+    \begin{equation*}
+        M = \left(\rho(\|x_i - x_j\|_2)\right)_{i,j=1}^m.
+    \end{equation*}
+    The matrix $M$ is a correlation matrix, and the tapered matrix $M\circ C$ is sparse and positive semidefinite. A sample covariance matrix from few samples is singular. However, if $M\succ 0$ and $C$ has a positive diagonal, then $M\circ C$ is positive definite by the first of Schur's bounds.
+\end{example}
+\begin{remark}[masks that are not positive semidefinite]
+    A mask which is not positive semidefinite can be unstable. If we cut off the entries outside a band, the result may lose positive semidefiniteness. For example, the tridiagonal part of the matrix $\mathbf{1}\mathbf{1}^{\top}\in\bbR^{3\times 3}$ has the eigenvalue $1 - \sqrt{2} < 0$. The lower triangular part of a matrix, as in the Gauss--Seidel iteration, can have a norm larger by a factor of order $\log n$ (Problem~\ref{Prb: 11-Tri-Tru}).
+\end{remark}
+\begin{example}[Lyapunov equation]\label{Ex: 11-Lya-Equ}
+    Let $A\in\bbC^{n\times n}$ be HPD and $C\in\bbC^{n\times n}$. The Lyapunov equation
+    \begin{equation*}
+        AX + XA = C
+    \end{equation*}
+    appears in the stability analysis of linear ODEs. Let $A = U\Lambda U^{\ast}$ be the spectral decomposition, then the matrices $\tilde{X} = U^{\ast}XU$ and $\tilde{C} = U^{\ast}CU$ satisfy
+    \begin{equation*}
+        (\lambda_i + \lambda_j)\tilde{x}_{ij} = \tilde{c}_{ij},\quad i, j = 1,\dots,n,
+    \end{equation*}
+    which means
+    \begin{equation*}
+        \tilde{X} = L\circ\tilde{C},\qquad L = \left(\frac{1}{\lambda_i + \lambda_j}\right)_{i,j=1}^n.
+    \end{equation*}
+    The Cauchy matrix $L$ is positive semidefinite, since
+    \begin{equation*}
+        \frac{1}{\lambda_i + \lambda_j} = \int_0^{\infty}e^{-t\lambda_i}e^{-t\lambda_j}\,dt
+    \end{equation*}
+    is an integral of rank-one positive semidefinite matrices, and its diagonal entries are $\frac{1}{2\lambda_i}$. Schur's bounds and the unitary invariance of the spectral norm give
+    \begin{equation*}
+        \|X\|_2 = \|L\circ\tilde{C}\|_2\le\frac{\|C\|_2}{2\lambda_{\min}(A)},
+    \end{equation*}
+    and equality holds for $C = qq^{\ast}$, where $q$ is a unit eigenvector for $\lambda_{\min}(A)$. The vectorized system has the matrix $I\otimes A + A^{\top}\otimes I$ with the eigenvalues $\lambda_i + \lambda_j$, and it gives the same bound only in the Frobenius norm.
+
+    The same equation describes the sensitivity of the matrix square root. Let $E$ be a small perturbation of $A$. The first-order change $X$ in $(A + E)^{1/2}\approx A^{1/2} + X$ satisfies
+    \begin{equation*}
+        A^{1/2}X + XA^{1/2} = E,
+    \end{equation*}
+    and therefore
+    \begin{equation*}
+        \|X\|_2\le\frac{\|E\|_2}{2\lambda_{\min}(A)^{1/2}}.
+    \end{equation*}
+\end{example}
+
+Finally, we consider the rank of a Hadamard product.
+\begin{proposition}\label{Prop: 11-Had-Ran}
+    For $A, B\in\bbC^{m\times n}$, we have
+    \begin{equation}
+        \mathrm{rank}(A\circ B)\le\mathrm{rank}(A)\,\mathrm{rank}(B).
+    \end{equation}
+    Let $A = PQ^{\ast}$ with $P\in\bbC^{m\times r}$ and $Q\in\bbC^{n\times r}$. We denote their columns by $p_l$ and $q_l$. Then
+    \begin{equation}\label{EQ: 11-Had-Mat}
+        (A\circ B)x = \sum_{l=1}^rp_l\circ\left(B(\overline{q_l}\circ x)\right),\quad x\in\bbC^n.
+    \end{equation}
+\end{proposition}
+\begin{proof}
+    By~\eqref{EQ: 11-Had-Sca}, we have
+    \begin{equation*}
+        A\circ B = \sum_{l=1}^r(p_lq_l^{\ast})\circ B = \sum_{l=1}^rD_{p_l}BD_{q_l}^{\ast},
+    \end{equation*}
+    which gives the formula for $(A\circ B)x$. We may choose the factorization with $r = \mathrm{rank}(A)$. Each term has rank at most $\mathrm{rank}(B)$, therefore the sum of the $r$ terms has rank at most $r\,\mathrm{rank}(B)$.
+\end{proof}
+\begin{remark}[matrix-vector products]
+    Let $A$ have a low rank $r$, and let $B$ have a fast matrix-vector product. By~\eqref{EQ: 11-Had-Mat}, one product with $A\circ B$ costs $r$ products with $B$. The remaining work is $\cO(r(m + n))$ flops. For example, the Hadamard product of a low-rank matrix and a Toeplitz matrix needs $r$ Toeplitz products with the FFT.
+\end{remark}
+Low-rank blocks also survive Hadamard products, with the ranks multiplied. Each block of $A\circ B$ is the Hadamard product of the corresponding blocks,
+\begin{equation*}
+    (A\circ B)(I, J) = A(I, J)\circ B(I, J),
+\end{equation*}
+therefore, if the off-diagonal blocks of the two factors have rank at most $k_A$ and $k_B$, then those of the product have rank at most $k_Ak_B$. In particular, the Hadamard product of two HSS matrices is an HSS matrix (Problem~\ref{Prb: 11-Had-HSS}).
+\begin{remark}[recompression]
+    A product of two kernels also inherits the expansions of Theorem~\ref{Thm: 8-Ker-Low}, with the product of the two ranks. The ranks grow quickly under repeated products, and the result must be recompressed, for example by a truncated SVD. The same rule holds for the entrywise products of tensors in low-rank formats.
+\end{remark}
+\begin{example}[Khatri--Rao product]\label{Ex: 11-Kha-Rao}
+    Let $B\in\bbC^{m\times r}$ and $C\in\bbC^{n\times r}$. We denote their columns by $b_j$ and $c_j$, and the matrix
+    \begin{equation*}
+        W = (c_1\otimes b_1,\dots,c_r\otimes b_r)\in\bbC^{mn\times r}
+    \end{equation*}
+    is called the Khatri--Rao product of $C$ and $B$. The alternating least squares method for the canonical polyadic decomposition of tensors solves least squares problems with such matrices. By the mixed product rule, we have
+    \begin{equation*}
+        (c_i\otimes b_i)^{\ast}(c_j\otimes b_j) = (c_i^{\ast}c_j)(b_i^{\ast}b_j),
+    \end{equation*}
+    therefore the matrix of the normal equations is
+    \begin{equation*}
+        W^{\ast}W = (C^{\ast}C)\circ(B^{\ast}B),
+    \end{equation*}
+    and in this form, it costs $\cO((m + n)r^2)$ flops instead of $\cO(mnr^2)$. The diagonal entries of $C^{\ast}C$ are $\|c_j\|_2^2$, and Schur's bounds give
+    \begin{equation*}
+        \begin{aligned}
+            \lambda_{\min}(W^{\ast}W) &\ge\min_j\|c_j\|_2^2\,\lambda_{\min}(B^{\ast}B),\\
+            \lambda_{\max}(W^{\ast}W) &\le\max_j\|c_j\|_2^2\,\lambda_{\max}(B^{\ast}B).
+        \end{aligned}
+    \end{equation*}
+    Therefore $W$ has full column rank if $B$ has full column rank and $C$ has no zero column. Moreover,
+    \begin{equation*}
+        \kappa_2(W)\le\frac{\max_j\|c_j\|_2}{\min_j\|c_j\|_2}\,\kappa_2(B),
+    \end{equation*}
+    and with normalized columns of $C$, the least squares problem is not worse conditioned than one with the matrix $B$.
+\end{example}
+\end{corrblock}
 \section{Exercises}
+\begin{corrblock}
+\subsection{Theoretical Part}
+\end{corrblock}
 \begin{problem}[Peierls–Bogoliubov]
-Prove the following inequality 
+Prove the following inequality
     \begin{equation*}
         \tr{e^A e^B} \ge \tr{e^{A + B}} \ge e^f
     \end{equation*}
     if $A, B$ are Hermitian matrices and $\tr{e^B} = 1$, $f = \tr{A e^B}$.
 \end{problem}
-\newpage
-\chapter{Computational Inverse Problems}
-\section{Regularization}
-\section{Unique Continuation}
-\section{Phase Retrieval}
-\subsection{Linear Sch\"{o}dinger Equation}
+\begin{corrblock}
+\begin{problem}[commuting exponentials]
+\label{Prb: 11-Com-Exp}
+    Let $A, B\in\bbC^{n\times n}$ be Hermitian. Show that
+    \begin{equation*}
+        e^{A+B} = e^Ae^B
+    \end{equation*}
+    if and only if $AB = BA$. Hint: if the identity holds, then the product $e^Ae^B$ is Hermitian, and the two exponentials commute. Show that $A = p(e^A)$ for a polynomial $p$ that interpolates the logarithm at the eigenvalues of $e^A$ (Chapter~\ref{Ch: 2-Int}).
+\end{problem}
+
+\begin{problem}[Lie and Strang splitting]
+\label{Prb: 11-Lie-Str}
+    Let $L(h) = e^{hA}e^{hB}$, and let
+    \begin{equation*}
+        \widetilde{S}(h) = e^{hB/2}e^{hA}e^{hB/2}
+    \end{equation*}
+    be the Strang splitting with the roles of $A$ and $B$ exchanged.
+    \begin{enumerate}
+        \item Show that
+        \begin{equation*}
+            \widetilde{S}(h)^N = e^{hB/2}L(h)^{N-1}e^{hA}e^{hB/2}.
+        \end{equation*}
+        Conclude that $N$ steps of the Strang splitting need only one matrix exponential more than $N$ steps of the Lie splitting.
+        \item Show that
+        \begin{equation*}
+            L(h)^N = e^{-hB/2}\widetilde{S}(h)^Ne^{hB/2}.
+        \end{equation*}
+        Explain with Theorem~\ref{Thm: 11-Lie-Tro} why the global error of the Lie splitting is only $\cO(h)$, although the error of $\widetilde{S}(h)^N$ is $\cO(h^2)$.
+        \item Show that $\widetilde{S}(h)\widetilde{S}(-h) = I$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[matrix Bernstein inequality]
+\label{Prb: 11-Mat-Ber}
+    Let $X_1,\dots,X_m$ be independent random Hermitian $d\times d$ matrices with
+    \begin{equation*}
+        \bbE X_k = 0,\qquad\lambda_{\max}(X_k)\le R,\qquad\tilde{\sigma}^2 = \sum_{k=1}^m\left\|\bbE X_k^2\right\|_2.
+    \end{equation*}
+    Show that for $t\ge 0$,
+    \begin{equation*}
+        \bbP\Big(\lambda_{\max}\Big(\sum_{k=1}^mX_k\Big)\ge t\Big)\le d\exp\left(-\frac{t^2/2}{\tilde{\sigma}^2 + Rt/3}\right).
+    \end{equation*}
+    Hint: show that $x\mapsto(e^{\theta x} - 1 - \theta x)/x^2$ is increasing, and deduce that
+    \begin{equation*}
+        \bbE e^{\theta X_k}\preceq I + g(\theta)\,\bbE X_k^2,\qquad g(\theta) = \frac{e^{\theta R} - \theta R - 1}{R^2}.
+    \end{equation*}
+    Then use Proposition~\ref{Prop: 11-AW}, the bound
+    \begin{equation*}
+        g(\theta)\le\frac{\theta^2}{2 - 2\theta R/3},\quad 0 < \theta < \frac{3}{R},
+    \end{equation*}
+    and the choice $\theta = t/(\tilde{\sigma}^2 + Rt/3)$.
+\end{problem}
+
+\begin{problem}[log-determinant divergence]
+\label{Prb: 11-Log-Det}
+    Let $A, B\in\bbR^{n\times n}$ be symmetric positive definite, and let $D_{\mathrm{ld}}$ be the log-determinant divergence of Corollary~\ref{Cor: 11-Rel-Ent}.
+    \begin{enumerate}
+        \item Let $\mu_1,\dots,\mu_n$ be the eigenvalues of $B^{-1}A$. Show that they are positive and
+        \begin{equation*}
+            D_{\mathrm{ld}}(A, B) = \sum_{i=1}^n\left(\mu_i - \log\mu_i - 1\right).
+        \end{equation*}
+        This gives a second proof of $D_{\mathrm{ld}}(A, B)\ge 0$.
+        \item Let $p_A$ and $p_B$ be the densities of the centered Gaussian distributions on $\bbR^n$ with the covariance matrices $A$ and $B$. Show that
+        \begin{equation*}
+            D_{\mathrm{ld}}(A, B) = 2\int_{\bbR^n}p_A(x)\log\frac{p_A(x)}{p_B(x)}\,dx.
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[matrix AM--GM inequality for two matrices]
+\label{Prb: 11-AM-GM}
+    Let $A_1, A_2\succeq 0$ and $\bar{A} = (A_1 + A_2)/2$. Show that
+    \begin{equation*}
+        \left\|\frac{A_1A_2 + A_2A_1}{2}\right\|_2\le\|\bar{A}\|_2^2,
+    \end{equation*}
+    which is~\eqref{EQ: 10-recht-re} for $m = n = 2$. Hint: show that
+    \begin{equation*}
+        \frac{A_1A_2 + A_2A_1}{2} = \bar{A}^2 - \left(\frac{A_1 - A_2}{2}\right)^2,
+    \end{equation*}
+    and that $\|A_1 - A_2\|_2\le\|A_1 + A_2\|_2$.
+\end{problem}
+\begin{problem}[von Neumann's trace inequality]
+\label{Prb: 11-Neu-SVT}
+    Let $A, X\in\bbC^{m\times n}$ and $p = \min(m, n)$.
+    \begin{enumerate}
+        \item Let $X = \sum_{j=1}^p\sigma_j(X)x_jy_j^{\ast}$ be the SVD, and let $U_k = (x_1,\dots,x_k)$ and $V_k = (y_1,\dots,y_k)$. Show that
+        \begin{equation*}
+            X = \sum_{k=1}^p\left(\sigma_k(X) - \sigma_{k+1}(X)\right)U_kV_k^{\ast},\quad\sigma_{p+1}(X) = 0.
+        \end{equation*}
+        Then use Lemma~\ref{Lem: 11-Ky-Fan-Max} to prove
+        \begin{equation*}
+            |\tr{X^{\ast}A}|\le\sum_{j=1}^p\sigma_j(X)\sigma_j(A).
+        \end{equation*}
+        \item Show that
+        \begin{equation*}
+            \|X - A\|_F^2\ge\sum_{j=1}^p\left(\sigma_j(X) - \sigma_j(A)\right)^2.
+        \end{equation*}
+        \item Let $\tau > 0$ and $A = U\Sigma V^{\ast}$. Show that the minimizer of
+        \begin{equation*}
+            \frac{1}{2}\|X - A\|_F^2 + \tau\|X\|_{\ast}
+        \end{equation*}
+        is $X = U\Sigma_{\tau}V^{\ast}$, where $\Sigma_{\tau}$ is diagonal with the entries
+        \begin{equation*}
+            \max(\sigma_j(A) - \tau, 0),\quad j = 1,\dots,p.
+        \end{equation*}
+        This singular value thresholding is the main step of many algorithms for low-rank matrix completion.
+    \end{enumerate}
+\end{problem}
+\begin{problem}[triangular truncation]
+\label{Prb: 11-Tri-Tru}
+    Let $B, M\in\bbR^{n\times n}$ have the entries
+    \begin{equation*}
+        b_{ij} = \begin{cases}\dfrac{1}{i - j}, & i\neq j,\\[2mm] 0, & i = j,\end{cases}\qquad m_{ij} = \begin{cases} 1, & i\ge j,\\ 0, & i < j,\end{cases}
+    \end{equation*}
+    so that $L = M\circ B$ is the lower triangular part of $B$.
+    \begin{enumerate}
+        \item Show that for $x\in\bbC^n$,
+        \begin{equation*}
+            x^{\ast}Bx = \frac{1}{2\pi}\int_0^{2\pi}i(\pi - \theta)\Big|\sum_{k=1}^nx_ke^{ik\theta}\Big|^2d\theta.
+        \end{equation*}
+        Hint: use the Fourier series
+        \begin{equation*}
+            \sum_{l\neq 0}\frac{1}{l}e^{il\theta} = i(\pi - \theta),\quad 0 < \theta < 2\pi.
+        \end{equation*}
+        Conclude that $\|B\|_2\le\pi$, using that $B$ is skew-symmetric and therefore normal.
+        \item Show that
+        \begin{equation*}
+            \|L\|_2\ge\frac{1}{n}\mathbf{1}^{\top}L\mathbf{1}\ge\ln n - 1.
+        \end{equation*}
+        \item Conclude that every factorization $M = PQ^{\ast}$ in~\eqref{EQ: 11-Sch-Fac} satisfies
+        \begin{equation*}
+            \max_i\|P(i,:)\|_2\,\max_j\|Q(j,:)\|_2\ge\frac{\ln n - 1}{\pi}.
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+\begin{problem}[Gaussian kernel]
+\label{Prb: 11-Gau-PD}
+    Let $x_1,\dots,x_m\in\bbR^d$ be distinct, let $\gamma > 0$, and let $G$ be the Gaussian kernel matrix of Example~\ref{Ex: 11-Gau-Ker}.
+    \begin{enumerate}
+        \item Show that there is a unit vector $w\in\bbR^d$ such that the numbers $t_i = w^{\top}x_i$ are distinct.
+        \item Show that the matrix
+        \begin{equation*}
+            G_w = \left(e^{-\gamma(t_i - t_j)^2}\right)_{i,j=1}^m
+        \end{equation*}
+        is positive definite. Hint: use the total positivity of the Gaussian kernel (Section~\ref{SSec: 8-TP}) and the leading principal minors.
+        \item Show that $G = G_w\circ R$, where $R$ is the Gaussian kernel matrix of the points $(I - ww^{\top})x_i$. Conclude that
+        \begin{equation*}
+            \lambda_{\min}(G)\ge\lambda_{\min}(G_w) > 0.
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+\begin{problem}[Hadamard products of HSS matrices]
+\label{Prb: 11-Had-HSS}
+    Let $X\in\bbC^{m\times k_1}$ and $Y\in\bbC^{m\times k_2}$. We define the matrix $X\bullet Y\in\bbC^{m\times k_1k_2}$ by its rows,
+    \begin{equation*}
+        (X\bullet Y)(i, :) = X(i, :)\otimes Y(i, :),\quad i = 1,\dots,m.
+    \end{equation*}
+    \begin{enumerate}
+        \item Let $R\in\bbC^{k_1\times k_1}$ and $S\in\bbC^{k_2\times k_2}$. Show that
+        \begin{equation*}
+            (XR)\bullet(YS) = (X\bullet Y)(R\otimes S).
+        \end{equation*}
+        Show also that
+        \begin{equation*}
+            (U_1C_1V_1^{\ast})\circ(U_2C_2V_2^{\ast}) = (U_1\bullet U_2)(C_1\otimes C_2)(V_1\bullet V_2)^{\ast}
+        \end{equation*}
+        for matrices of compatible sizes.
+        \item Let $A$ and $B$ be HSS matrices with respect to the same tree (Definition~\ref{Def: 8-HSS}). Their HSS ranks are $k_A$ and $k_B$. Show that $A\circ B$ is an HSS matrix of HSS rank at most $k_Ak_B$. Express its generators by those of the two factors.
+    \end{enumerate}
+\end{problem}
+\subsection{Computational Part}
+\samplecodes
+\begin{problem}
+    Implement the Lie and Strang splitting approximations of $e^{t(A+B)}$.
+\end{problem}
+\end{corrblock}
+\bibliographystyle{apalike}
+\bibliography{chap11}

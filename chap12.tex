@@ -1,0 +1,1826 @@
+\chapter{Sampling Algorithms}
+\label{Ch: 12-Sam-Alg}
+\begin{corrblock}
+In many computations, we need the average of a function under a probability distribution on a very large set. A typical example is the \emph{Gibbs measure} on a finite set $\Omega$,
+\begin{equation}\label{EQ: 12-Gib}
+    \pi(x) = \frac{1}{Z_{\beta}}e^{-\beta H(x)},\qquad Z_{\beta} = \sum_{x\in\Omega}e^{-\beta H(x)},
+\end{equation}
+where $H$ is the energy and $\beta > 0$ is the inverse temperature. The normalizing constant $Z_{\beta}$ is called the \emph{partition function}. For a system of $n$ spins, the set $\Omega = \{-1, +1\}^n$ has $2^n$ elements, and the average
+\begin{equation*}
+    \bbE_{\pi}f = \sum_{x\in\Omega}f(x)\pi(x)
+\end{equation*}
+cannot be summed term by term unless the number of spins is small.
+
+The Monte Carlo method of Section~\ref{Sec: 3-Pro-Int} replaces the sum by the mean of $f$ over independent samples from $\pi$, and its error decays like the inverse square root of the number of samples, whatever the size of $\Omega$. However, we need the samples first. For the Gibbs measure, even the partition function is out of reach, and only the ratios
+\begin{equation*}
+    \frac{\pi(y)}{\pi(x)} = e^{-\beta(H(y) - H(x))}
+\end{equation*}
+are cheap to evaluate.
+
+The sampling algorithms of this chapter use nothing but such ratios, and most of them run a Markov chain whose distribution converges to $\pi$. The cost of one sample is then the product of two numbers, the number of steps that the chain needs to come close to $\pi$, which is called the \emph{mixing time}, and the cost of one step. A good algorithm keeps both numbers small.
+
+The four sections of this chapter treat the following topics.
+\begin{enumerate}
+    \item We construct Markov chains with a prescribed stationary distribution and bound their mixing time by the spectral gap, by the conductance and by coupling. Tempering helps when the distribution has several separated modes.
+    \item We apply these tools to the Ising model, where single spin updates mix fast at high temperature and slowly at low temperature. Cluster algorithms and coupling from the past go beyond single spin updates.
+    \item We turn to spin glasses, where the interactions between the spins are random.
+    \item We sample from densities on $\bbR^d$ with discretized Langevin and Hamiltonian dynamics.
+\end{enumerate}
+\end{corrblock}
+
+\section{\texorpdfstring{\corr{Markov Chain Monte Carlo}}{Markov Chain Monte Carlo}}
+\label{Sec: 12-MCMC}
+\begin{corrblock}
+A Markov chain on the finite set $\Omega$ is a sequence of random states $X_0, X_1, \dots$, in which the next state depends only on the current one.
+\begin{definition}[Markov chain]
+    The transition matrix of a Markov chain is
+    \begin{equation*}
+        P(x, y) = \bbP(X_{t+1} = y\mid X_t = x),\quad x, y\in\Omega,
+    \end{equation*}
+    whose entries are nonnegative and whose rows sum to one. A distribution $\pi$ on $\Omega$ is \emph{stationary} if
+    \begin{equation}
+        \pi^{\top}P = \pi^{\top},
+    \end{equation}
+    and the chain is \emph{ergodic} if
+    \begin{equation}
+        P^k > 0\quad\text{for some } k\ge 1.
+    \end{equation}
+\end{definition}
+Let the column vector $\mu_t$ be the distribution of $X_t$, then
+\begin{equation*}
+    \mu_{t+1}^{\top} = \mu_t^{\top}P,\qquad \mu_t^{\top} = \mu_0^{\top}P^t.
+\end{equation*}
+We write $P^t(x, \cdot)$ for the row $x$ of $P^t$, which is the distribution of $X_t$ for the initial state $x$. Since $P\mathbf{1} = \mathbf{1}$, the spectral radius of the nonnegative matrix $P$ is one. If $P$ is irreducible, Theorem~\ref{Thm: 8-Per-Fro} for the transpose gives a unique stationary distribution, which is positive. If the chain is ergodic, Theorem~\ref{Thm: 8-Per} for $P^k$ shows that the eigenvalue $1$ of $P$ is simple and that every other eigenvalue has modulus less than one.
+
+Let
+\begin{equation*}
+    B = P - \mathbf{1}\pi^{\top}.
+\end{equation*}
+Since $P\mathbf{1} = \mathbf{1}$ and $\pi^{\top}P = \pi^{\top}$, induction gives
+\begin{equation*}
+    P^t - \mathbf{1}\pi^{\top} = B^t,\quad t\ge 1.
+\end{equation*}
+The vectors $v$ with $\pi^{\top}v = 0$ form a subspace that is invariant under $P$. The matrix $B$ agrees with $P$ on this subspace, and moreover $B\mathbf{1} = 0$. Therefore the eigenvalues of $B$ are zero and the eigenvalues of $P$ other than one. For an ergodic chain, this means $\rho(B) < 1$, and Lemma~\ref{Lem: 8-Spe-Rad} gives
+\begin{equation*}
+    \mu_0^{\top}P^t\to\pi^{\top},\quad t\to\infty,
+\end{equation*}
+for every initial distribution $\mu_0$. The speed of this convergence is the subject of this section, in which we follow~\cite{levin2017markov}.
+
+The \emph{Markov chain Monte Carlo} method (MCMC) constructs an ergodic chain whose stationary distribution is the target, runs the chain for many steps and uses the visited states as samples. These samples are dependent, but as for the dependent samples in Section~\ref{Sec: 3-Pro-Int}, the dependence only increases the variance of the sample mean by a factor. Two questions remain: how do we construct a chain with a given stationary distribution, and how many steps does it need?
+
+\subsection{\texorpdfstring{\corr{Metropolis--Hastings Algorithm}}{Metropolis--Hastings Algorithm}}
+Most constructions rest on a condition that involves only two states at a time.
+\begin{definition}[detailed balance]
+    The transition matrix $P$ is reversible with respect to the distribution $\pi$ if
+    \begin{equation}\label{EQ: 12-Det-Bal}
+        \pi(x)P(x, y) = \pi(y)P(y, x),\quad x, y\in\Omega.
+    \end{equation}
+\end{definition}
+We sum the detailed balance condition over $x$ and obtain
+\begin{equation*}
+    \sum_{x\in\Omega}\pi(x)P(x, y) = \pi(y)\sum_{x\in\Omega}P(y, x) = \pi(y),
+\end{equation*}
+which means that a reversible chain has the stationary distribution $\pi$.
+
+Let $Q$ be a transition matrix on $\Omega$, called the \emph{proposal}, such that
+\begin{equation*}
+    Q(x, y) > 0\quad\text{if and only if}\quad Q(y, x) > 0.
+\end{equation*}
+From the current state $x$, we propose a state $y$ with the probability $Q(x, y)$ and accept it with the probability
+\begin{equation}\label{EQ: 12-MH-Acc}
+    a(x, y) = \min\left(1, \frac{\pi(y)Q(y, x)}{\pi(x)Q(x, y)}\right).
+\end{equation}
+If the proposal is rejected, the chain stays where it is, and we obtain Algorithm~\ref{ALG: 12-MH}.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Metropolis--Hastings}
+    \label{ALG: 12-MH}
+    \KwData{ratios $\pi(y)/\pi(x)$, proposal $Q$, initial state $X_0$, number of steps $m$}
+    \KwResult{states $X_1,\dots,X_m$}
+    \For{$t = 0, 1, \dots, m-1$}{
+        draw $y$ from $Q(X_t, \cdot)$ and $u$ uniformly from $[0, 1]$\\
+        \eIf{$u\le a(X_t, y)$}{
+            $X_{t+1}\gets y$ // accept
+        }{
+            $X_{t+1}\gets X_t$ // reject
+        }
+    }
+\end{algorithm}
+\begin{theorem}\label{Thm: 12-MH}
+    The transition matrix of Algorithm~\ref{ALG: 12-MH} is
+    \begin{equation}
+        P(x, y) = Q(x, y)a(x, y),\quad y\neq x,\qquad P(x, x) = 1 - \sum_{y\neq x}P(x, y).
+    \end{equation}
+    It is reversible with respect to $\pi$.
+\end{theorem}
+\begin{proof}
+    The chain moves to a new state if this state is proposed and accepted, which gives the formula. The detailed balance condition is trivial for $x = y$. For $x\neq y$, both sides vanish if $Q(x, y) = 0$, and otherwise
+    \begin{equation*}
+        \pi(x)P(x, y) = \min\left(\pi(x)Q(x, y), \pi(y)Q(y, x)\right),
+    \end{equation*}
+    which is symmetric in $x$ and $y$.
+\end{proof}
+If the proposal is irreducible, then so is $P$, because every proposal is accepted with a positive probability. The algorithm was proposed by~\cite{metropolis1953equation} for symmetric proposals and extended to general proposals by~\cite{hastings1970monte}.
+\begin{example}[Metropolis algorithm]
+    For a symmetric proposal and the Gibbs measure~\eqref{EQ: 12-Gib}, the acceptance probability is
+    \begin{equation*}
+        a(x, y) = \min\left(1, e^{-\beta(H(y) - H(x))}\right).
+    \end{equation*}
+    A move that lowers the energy is always accepted, and a move that raises the energy is accepted with a probability that decreases exponentially in $\beta$. One step costs one proposal and one energy difference, and if the proposal changes only one spin, the energy difference involves only the spins that interact with it.
+\end{example}
+
+The second construction applies to product spaces $\Omega = S^n$, for example with $S = \{-1, +1\}$. We write $y\sim_ix$ if the two states differ at most in the coordinate $i$.
+\begin{definition}[Gibbs sampler]
+    The heat-bath update of the coordinate $i$ draws this coordinate from its conditional distribution given the other coordinates,
+    \begin{equation*}
+        P_i(x, y) = \frac{\pi(y)}{\sum_{z\sim_ix}\pi(z)},\quad y\sim_ix,
+    \end{equation*}
+    and $P_i(x, y) = 0$ otherwise. The Gibbs sampler chooses the coordinate uniformly at random,
+    \begin{equation}\label{EQ: 12-Gib-Sam}
+        P = \frac{1}{n}\sum_{i=1}^nP_i.
+    \end{equation}
+\end{definition}
+Again, only ratios of $\pi$ enter. If $y\sim_ix$, the two states have the same denominator in $P_i$. Therefore each $P_i$ is reversible, and so is $P$.
+
+In fact, more is true. We use the inner product
+\begin{equation*}
+    \langle f, g\rangle_{\pi} = \sum_{x\in\Omega}f(x)g(x)\pi(x)
+\end{equation*}
+of real functions on $\Omega$, on which a transition matrix acts by
+\begin{equation*}
+    (Pf)(x) = \sum_{y\in\Omega}P(x, y)f(y) = \bbE\left[f(X_1)\mid X_0 = x\right].
+\end{equation*}
+It is not difficult to check that the detailed balance condition~\eqref{EQ: 12-Det-Bal} is equivalent to
+\begin{equation*}
+    \langle f, Pg\rangle_{\pi} = \langle Pf, g\rangle_{\pi}\quad\text{for all } f, g.
+\end{equation*}
+The function $P_if$ is the conditional expectation of $f$ given all coordinates except the coordinate $i$, and it does not depend on this coordinate, which means $P_i(P_if) = P_if$. Therefore $P_i$ is self-adjoint and idempotent, that is, an orthogonal projection, and we obtain
+\begin{equation*}
+    \langle f, Pf\rangle_{\pi} = \frac{1}{n}\sum_{i=1}^n\langle P_if, P_if\rangle_{\pi}\ge 0,
+\end{equation*}
+which means that all eigenvalues of the Gibbs sampler are nonnegative.
+\begin{remark}[systematic scan]
+    The systematic scan $P_1P_2\cdots P_n$ updates the coordinates in a fixed order. Each factor has the stationary distribution $\pi$, and so has the product, but the product is not reversible in general.
+\end{remark}
+
+\subsection{\texorpdfstring{\corr{Mixing Time}}{Mixing Time}}
+We measure the distance between two distributions by the largest error in the probability of an event.
+\begin{definition}[total variation distance]
+    The total variation distance of two distributions $\mu$ and $\nu$ on $\Omega$ is
+    \begin{equation}
+        \|\mu - \nu\|_{\mathrm{TV}} = \max_{A\subset\Omega}|\mu(A) - \nu(A)| = \frac{1}{2}\sum_{x\in\Omega}|\mu(x) - \nu(x)|.
+    \end{equation}
+\end{definition}
+To see the second identity, let $B$ be the set where $\mu$ is larger than $\nu$, then for every event $A$,
+\begin{equation*}
+    \begin{aligned}
+        \mu(A) - \nu(A) &\le\mu(A\cap B) - \nu(A\cap B)\le\mu(B) - \nu(B),\\
+        \nu(A) - \mu(A) &\le\nu(B^c) - \mu(B^c) = \mu(B) - \nu(B).
+    \end{aligned}
+\end{equation*}
+The maximum is attained at $A = B$, and
+\begin{equation*}
+    \mu(B) - \nu(B) = \frac{1}{2}\left(\mu(B) - \nu(B) + \nu(B^c) - \mu(B^c)\right) = \frac{1}{2}\sum_{x\in\Omega}|\mu(x) - \nu(x)|.
+\end{equation*}
+It is easy to see that every bounded function $f$ satisfies
+\begin{equation*}
+    \left|\bbE_{\mu}f - \bbE_{\nu}f\right|\le 2\|f\|_{\infty}\|\mu - \nu\|_{\mathrm{TV}}.
+\end{equation*}
+\begin{definition}[mixing time]\label{Def: 12-Mix}
+    Let $P$ be ergodic with the stationary distribution $\pi$. The distance to stationarity after $t$ steps is
+    \begin{equation}
+        d(t) = \max_{x\in\Omega}\|P^t(x, \cdot) - \pi\|_{\mathrm{TV}}.
+    \end{equation}
+    For $0 < \eps < 1$, the mixing time is
+    \begin{equation}
+        t_{\mathrm{mix}}(\eps) = \min\{t : d(t)\le\eps\},\qquad t_{\mathrm{mix}} = t_{\mathrm{mix}}(1/4).
+    \end{equation}
+\end{definition}
+Since $\pi$ is stationary, we have
+\begin{equation*}
+    P^{t+1}(x, \cdot) - \pi = \sum_{z\in\Omega}P(x, z)\left(P^t(z, \cdot) - \pi\right),
+\end{equation*}
+and the triangle inequality shows that $d(t)$ does not increase with $t$. Therefore the distance stays below $\eps$ from every initial state after $t_{\mathrm{mix}}(\eps)$ steps. The choice $1/4$ in the definition is only a convention, since Problem~\ref{Prb: 12-Sub-Mul} shows
+\begin{equation}\label{EQ: 12-Mix-Eps}
+    t_{\mathrm{mix}}(\eps)\le\lceil\log_2(1/\eps)\rceil\,t_{\mathrm{mix}}.
+\end{equation}
+\begin{remark}[burn-in]
+    In practice, we discard the first $t_{\mathrm{mix}}(\eps)$ states, which is called the burn-in, and use the later ones as samples, so that the burn-in costs $t_{\mathrm{mix}}(\eps)$ steps.
+\end{remark}
+In the rest of this section, we bound the mixing time in three ways.
+
+\subsection{\texorpdfstring{\corr{Spectral Gap}}{Spectral Gap}}
+Let $P$ be reversible with respect to $\pi > 0$, and let $D = \diag(\pi)$. By the detailed balance condition, the matrix
+\begin{equation*}
+    A = D^{1/2}PD^{-1/2},\qquad a_{xy} = \sqrt{\frac{\pi(x)}{\pi(y)}}\,P(x, y),
+\end{equation*}
+is symmetric. Let $N = |\Omega|$. By the spectral decomposition of Section~\ref{SSSec: 8-Her}, the matrix $A$ has real eigenvalues and an orthonormal basis of eigenvectors $u_1,\dots,u_N$, and the functions $\phi_j = D^{-1/2}u_j$ satisfy
+\begin{equation*}
+    P\phi_j = \lambda_j\phi_j,\qquad\langle\phi_j, \phi_k\rangle_{\pi} = \delta_{jk}.
+\end{equation*}
+Since $\|P\|_{\infty} = 1$, all eigenvalues lie in $[-1, 1]$, and we order them as
+\begin{equation*}
+    1 = \lambda_1\ge\lambda_2\ge\cdots\ge\lambda_N\ge -1,\qquad\phi_1 = \mathbf{1}.
+\end{equation*}
+If $P$ is ergodic, the other eigenvalues lie in the open interval $(-1, 1)$.
+\begin{definition}[spectral gap]
+    The spectral gap, the absolute spectral gap and the relaxation time of $P$ are
+    \begin{equation}
+        \gamma = 1 - \lambda_2,\qquad\gamma_{\ast} = 1 - \max(|\lambda_2|, |\lambda_N|),\qquad t_{\mathrm{rel}} = \frac{1}{\gamma_{\ast}}.
+    \end{equation}
+\end{definition}
+For the Gibbs sampler, all eigenvalues are nonnegative, and the two gaps agree.
+\begin{remark}[lazy chain]
+    For other chains, we may use the lazy chain $(I + P)/2$, which stays put with probability one half. Its eigenvalues are nonnegative, at the price of a factor two in the number of steps.
+\end{remark}
+\begin{theorem}\label{Thm: 12-Rel}
+    Let $P$ be ergodic and reversible with respect to $\pi$, and let $\pi_{\min} = \min_x\pi(x)$. Then
+    \begin{equation}
+        \frac{1}{2}(1 - \gamma_{\ast})^t\le d(t)\le\frac{1}{2\sqrt{\pi_{\min}}}\,e^{-t/t_{\mathrm{rel}}}.
+    \end{equation}
+    Consequently, for $0 < \eps < 1$,
+    \begin{equation}
+        (t_{\mathrm{rel}} - 1)\log\frac{1}{2\eps}\le t_{\mathrm{mix}}(\eps)\le t_{\mathrm{rel}}\log\frac{1}{\eps\pi_{\min}}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    We first prove the upper bound. We have
+    \begin{equation*}
+        P^t = D^{-1/2}A^tD^{1/2},\qquad A^t = \sum_{j=1}^N\lambda_j^tu_ju_j^{\top},
+    \end{equation*}
+    which reads in terms of the functions $\phi_j$
+    \begin{equation*}
+        \frac{P^t(x, y)}{\pi(y)} = \sum_{j=1}^N\lambda_j^t\phi_j(x)\phi_j(y) = 1 + \sum_{j=2}^N\lambda_j^t\phi_j(x)\phi_j(y).
+    \end{equation*}
+    By the Cauchy--Schwarz inequality and the orthonormality of the eigenfunctions, we obtain
+    \begin{equation*}
+        \begin{aligned}
+            2\|P^t(x, \cdot) - \pi\|_{\mathrm{TV}} &= \sum_y\pi(y)\left|\frac{P^t(x, y)}{\pi(y)} - 1\right|\le\left(\sum_y\pi(y)\left|\frac{P^t(x, y)}{\pi(y)} - 1\right|^2\right)^{1/2}\\
+            &= \left(\sum_{j=2}^N\lambda_j^{2t}\phi_j(x)^2\right)^{1/2}\le(1 - \gamma_{\ast})^t\left(\sum_{j=2}^N\phi_j(x)^2\right)^{1/2}.
+        \end{aligned}
+    \end{equation*}
+    The matrix $(u_1,\dots,u_N)$ is orthogonal, so its rows are unit vectors, and
+    \begin{equation*}
+        \sum_{j=1}^N\phi_j(x)^2 = \frac{1}{\pi(x)}\sum_{j=1}^Nu_j(x)^2 = \frac{1}{\pi(x)}.
+    \end{equation*}
+    Together with $1 - \gamma_{\ast}\le e^{-\gamma_{\ast}}$, we obtain the upper bound on $d(t)$, which is at most $\eps$ if
+    \begin{equation*}
+        t\ge t_{\mathrm{rel}}\log\frac{1}{2\eps\sqrt{\pi_{\min}}} = t_{\mathrm{rel}}\log\frac{1}{\eps\pi_{\min}} - t_{\mathrm{rel}}\log\frac{2}{\sqrt{\pi_{\min}}}.
+    \end{equation*}
+    The last term is larger than one, because the relaxation time is at least one and $\pi_{\min}\le\frac{1}{2}$. Therefore the smallest such integer $t$ is at most $t_{\mathrm{rel}}\log(1/(\eps\pi_{\min}))$, which is the upper bound on $t_{\mathrm{mix}}(\eps)$.
+
+    Next we prove the lower bound. Let $\lambda$ be an eigenvalue with $|\lambda| = 1 - \gamma_{\ast}$, and let $\phi$ be a real eigenvector. Since $\lambda\neq 1$, the eigenvector is orthogonal to $\phi_1 = \mathbf{1}$, which means $\bbE_{\pi}\phi = 0$ and
+    \begin{equation*}
+        |\lambda^t\phi(x)| = \Big|\sum_{y\in\Omega}\left(P^t(x, y) - \pi(y)\right)\phi(y)\Big|\le 2\|\phi\|_{\infty}\,d(t).
+    \end{equation*}
+    We choose $x$ with $|\phi(x)| = \|\phi\|_{\infty}$ and obtain $(1 - \gamma_{\ast})^t\le 2d(t)$, which gives for $t = t_{\mathrm{mix}}(\eps)$
+    \begin{equation*}
+        t_{\mathrm{mix}}(\eps)\log\frac{1}{1 - \gamma_{\ast}}\ge\log\frac{1}{2\eps}.
+    \end{equation*}
+    Finally, the inequality $\log u\le u - 1$ for $u = 1/(1 - \gamma_{\ast})$ gives
+    \begin{equation*}
+        \log\frac{1}{1 - \gamma_{\ast}}\le\frac{\gamma_{\ast}}{1 - \gamma_{\ast}} = \frac{1}{t_{\mathrm{rel}} - 1}.
+    \end{equation*}
+\end{proof}
+The two bounds of the theorem differ by the factor $\log(1/\pi_{\min})$.
+\begin{example}[$n$ spins]
+    For the Gibbs measure of $n$ spins, we have $Z_{\beta}\le 2^ne^{-\beta H_{\min}}$, and therefore
+    \begin{equation*}
+        \log\frac{1}{\pi_{\min}}\le n\log 2 + \beta(H_{\max} - H_{\min}).
+    \end{equation*}
+    This is of order $n$ when the energy is a sum of order $n$ bounded terms, which means that the relaxation time determines the mixing time up to a factor of order $n$.
+\end{example}
+The relaxation time also controls the variance of the averages along the chain, as we show in Problem~\ref{Prb: 12-Erg-Var}.
+
+For $|\Omega| = 2^n$, the eigenvalue problem is too large, and we bound the spectral gap analytically with the Dirichlet form
+\begin{equation}
+    \cE(f, f) = \frac{1}{2}\sum_{x, y\in\Omega}\pi(x)P(x, y)\left(f(x) - f(y)\right)^2.
+\end{equation}
+Expanding the square and using the stationarity of $\pi$, we obtain
+\begin{equation*}
+    \cE(f, f) = \langle f, (I - P)f\rangle_{\pi}.
+\end{equation*}
+The vector $u = D^{1/2}f$ satisfies
+\begin{equation*}
+    \frac{u^{\top}Au}{u^{\top}u} = \frac{\langle f, Pf\rangle_{\pi}}{\langle f, f\rangle_{\pi}},\qquad u^{\top}u_1 = \bbE_{\pi}f.
+\end{equation*}
+If we expand $u$ in the eigenvectors of $A$, we see that the Rayleigh quotient of $A$ on the orthogonal complement of the first eigenvector is at most $\lambda_2$, and the second eigenvector attains this value. Adding a constant to $f$ changes neither $\cE(f, f)$ nor the variance, therefore
+\begin{equation}\label{EQ: 12-Gap-Var}
+    \gamma = \min\left\{\frac{\cE(f, f)}{\var_{\pi}(f)} : f\text{ is not constant}\right\},\qquad\var_{\pi}(f) = \bbE_{\pi}\left(f - \bbE_{\pi}f\right)^2,
+\end{equation}
+and every test function gives an upper bound on the spectral gap.
+
+\subsection{\texorpdfstring{\corr{Conductance}}{Conductance}}
+A geometric quantity bounds the spectral gap from both sides. We define the edge measure
+\begin{equation*}
+    Q(x, y) = \pi(x)P(x, y),\qquad Q(A, B) = \sum_{x\in A}\sum_{y\in B}Q(x, y),
+\end{equation*}
+which is the probability that a chain started from $\pi$ is in $A$ and moves to $B$ in one step. For a set $S$ with $\pi(S) > 0$, the ratio
+\begin{equation*}
+    \Phi(S) = \frac{Q(S, S^c)}{\pi(S)}
+\end{equation*}
+is the probability of leaving $S$ in one step, given that a stationary chain is in $S$.
+\begin{definition}[conductance]
+    The conductance of the chain is
+    \begin{equation}
+        \Phi_{\ast} = \min\left\{\Phi(S) : 0 < \pi(S)\le\frac{1}{2}\right\}.
+    \end{equation}
+\end{definition}
+A set with a small ratio $\Phi(S)$ is a bottleneck, since a chain started in it stays there for a long time, although the complement has at least half of the probability.
+\begin{theorem}\label{Thm: 12-Con}
+    Let $P$ be ergodic with the stationary distribution $\pi$. Then
+    \begin{equation}\label{EQ: 12-Bot}
+        t_{\mathrm{mix}}\ge\frac{1}{4\Phi_{\ast}}.
+    \end{equation}
+    If $P$ is also reversible with respect to $\pi$, then
+    \begin{equation}\label{EQ: 12-Che}
+        \frac{\Phi_{\ast}^2}{2}\le\gamma\le 2\Phi_{\ast}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    We first prove the bottleneck bound. Let $0 < \pi(S)\le\frac{1}{2}$, and let the chain start from $\pi$. Suppose that it starts in $S$ and is in $S^c$ at the time $t$. It leaves this set at some step $r\le t$, and the state at the time $r - 1$ has the distribution $\pi$, therefore
+    \begin{equation*}
+        \bbP(X_0\in S, X_t\in S^c)\le\sum_{r=1}^t\bbP(X_{r-1}\in S, X_r\in S^c) = tQ(S, S^c).
+    \end{equation*}
+    Let $\pi_S$ be $\pi$ conditioned on $S$, and let
+    \begin{equation*}
+        \nu_t^{\top} = \pi_S^{\top}P^t.
+    \end{equation*}
+    We divide by $\pi(S)$ and obtain
+    \begin{equation*}
+        \nu_t(S^c)\le t\Phi(S).
+    \end{equation*}
+    Since $\pi(S^c)\ge\frac{1}{2}$, we have
+    \begin{equation*}
+        \|\nu_t - \pi\|_{\mathrm{TV}}\ge\pi(S^c) - \nu_t(S^c)\ge\frac{1}{2} - t\Phi(S).
+    \end{equation*}
+    The distribution $\nu_t$ is an average of the rows of $P^t$ with indices in $S$. Therefore the left-hand side is at most $d(t)$, and for $t = t_{\mathrm{mix}}$, we obtain
+    \begin{equation*}
+        \frac{1}{4}\ge\frac{1}{2} - t_{\mathrm{mix}}\Phi(S)
+    \end{equation*}
+    for every such set $S$.
+
+    Next we prove the upper bound on $\gamma$. We take the indicator function $f = \mathbf{1}_S$ in~\eqref{EQ: 12-Gap-Var}. Since $Q$ is symmetric, we have
+    \begin{equation*}
+        \begin{aligned}
+            \cE(f, f) &= \frac{1}{2}\left(Q(S, S^c) + Q(S^c, S)\right) = Q(S, S^c),\\
+            \var_{\pi}(f) &= \pi(S)\pi(S^c)\ge\frac{\pi(S)}{2},
+        \end{aligned}
+    \end{equation*}
+    which gives $\gamma\le 2\Phi(S)$ for every admissible set $S$.
+
+    Finally, we prove the lower bound on $\gamma$. Let $\phi$ be a real eigenvector for the eigenvalue $\lambda_2$, then $\bbE_{\pi}\phi = 0$, and it takes positive and negative values. Replacing $\phi$ by $-\phi$ if necessary, we may assume that the set where $\phi$ is positive has probability at most one half. Let
+    \begin{equation*}
+        g = \max(\phi, 0)\neq 0.
+    \end{equation*}
+    Since $g\ge\phi$, we have $Pg\ge P\phi$. Where $g$ is positive, we also have $g = \phi$, which means
+    \begin{equation*}
+        (I - P)g(x)\le(I - P)\phi(x) = \gamma\phi(x) = \gamma g(x).
+    \end{equation*}
+    We multiply by $\pi(x)g(x)$ and sum over $x$, then
+    \begin{equation*}
+        \cE(g, g) = \langle g, (I - P)g\rangle_{\pi}\le\gamma\langle g, g\rangle_{\pi}.
+    \end{equation*}
+    Next we bound $\cE(g, g)$ from below. For $s\ge 0$, the sets
+    \begin{equation*}
+        S_s = \{x : g(x)^2 > s\}
+    \end{equation*}
+    lie in the set where $\phi$ is positive, and therefore
+    \begin{equation*}
+        Q(S_s, S_s^c)\ge\Phi_{\ast}\pi(S_s).
+    \end{equation*}
+    If $g(x) > g(y)$, then $x\in S_s$ and $y\notin S_s$ if and only if
+    \begin{equation*}
+        g(y)^2\le s < g(x)^2.
+    \end{equation*}
+    This interval has the length $g(x)^2 - g(y)^2$. Therefore
+    \begin{equation*}
+        \begin{aligned}
+            \sum_{g(x) > g(y)}Q(x, y)\left(g(x)^2 - g(y)^2\right) &= \int_0^{\infty}Q(S_s, S_s^c)\,ds\\
+            &\ge\Phi_{\ast}\int_0^{\infty}\pi(S_s)\,ds = \Phi_{\ast}\langle g, g\rangle_{\pi}.
+        \end{aligned}
+    \end{equation*}
+    We factor the difference of squares and apply the Cauchy--Schwarz inequality. Since $Q$ is symmetric with the marginals $\pi$, we have
+    \begin{equation*}
+        \begin{aligned}
+            \sum_{g(x) > g(y)}Q(x, y)\left(g(x) - g(y)\right)^2 &= \cE(g, g),\\
+            \sum_{g(x) > g(y)}Q(x, y)\left(g(x) + g(y)\right)^2 &\le\frac{1}{2}\sum_{x, y}Q(x, y)\left(2g(x)^2 + 2g(y)^2\right) = 2\langle g, g\rangle_{\pi},
+        \end{aligned}
+    \end{equation*}
+    and therefore
+    \begin{equation*}
+        \Phi_{\ast}\langle g, g\rangle_{\pi}\le\sqrt{2\,\cE(g, g)\,\langle g, g\rangle_{\pi}}.
+    \end{equation*}
+    Together with the bound $\cE(g, g)\le\gamma\langle g, g\rangle_{\pi}$, we obtain $\Phi_{\ast}^2\le 2\gamma$.
+\end{proof}
+The theorem has two uses. To show that a chain mixes slowly, it suffices to find one set with a small ratio $\Phi(S)$ and to apply the bottleneck bound. To show that a chain mixes fast, we need a lower bound on $\Phi(S)$ for all sets, and then the lower bound in~\eqref{EQ: 12-Che} and Theorem~\ref{Thm: 12-Rel} bound the mixing time. The square $\Phi_{\ast}^2$ in this lower bound often makes these bounds far from sharp.
+\begin{remark}[Cheeger's inequality]
+    The lower bound on $\gamma$ was proved independently by~\cite{sinclair1989approximate} and~\cite{lawler1988bounds}, and it is the discrete analogue of Cheeger's inequality for the Laplacian on a manifold. \cite{jerrum1993polynomial} proved such a lower bound for a chain on subgraphs, and as a consequence, the partition function of the ferromagnetic Ising model can be approximated in polynomial time.
+\end{remark}
+
+\subsection{\texorpdfstring{\corr{Coupling}}{Coupling}}
+A \emph{coupling} of two distributions $\mu$ and $\nu$ is a pair of random variables $(X, Y)$ on a common probability space such that
+\begin{equation*}
+    \bbP(X\in A) = \mu(A),\qquad\bbP(Y\in A) = \nu(A)\quad\text{for every event } A.
+\end{equation*}
+For every event $A$, we have
+\begin{equation*}
+    \mu(A) - \nu(A) = \bbP(X\in A) - \bbP(Y\in A)\le\bbP(X\in A, Y\notin A)\le\bbP(X\neq Y),
+\end{equation*}
+which gives the coupling inequality
+\begin{equation}
+    \|\mu - \nu\|_{\mathrm{TV}}\le\bbP(X\neq Y).
+\end{equation}
+A coupling of the Markov chain is a pair of processes $(X_t, Y_t)$, where each component is a Markov chain with the transition matrix $P$, and we let the two chains start at $x$ and at $y$. The distribution $\pi$ is the average of the rows of $P^t$ with the weights $\pi(y)$, and together with the coupling inequality, we obtain
+\begin{equation*}
+    d(t)\le\max_{x, y\in\Omega}\|P^t(x, \cdot) - P^t(y, \cdot)\|_{\mathrm{TV}}\le\max_{x, y\in\Omega}\bbP(X_t\neq Y_t).
+\end{equation*}
+We want to couple the two chains such that they meet quickly, and often it is enough to show that they approach each other in a metric. It can be difficult to construct the coupling for all pairs of states, and the following theorem of~\cite{bubley1997path} reduces the work to neighboring states.
+\begin{theorem}[path coupling]\label{Thm: 12-Pat-Cou}
+    Let $\Gamma$ be a connected graph with the vertex set $\Omega$ and edge lengths at least one. Let $\rho(x, y)$ be the length of a shortest path from $x$ to $y$ in $\Gamma$, and let
+    \begin{equation*}
+        \mathrm{diam}(\Omega) = \max_{x, y\in\Omega}\rho(x, y).
+    \end{equation*}
+    Let $0 < \alpha\le 1$, and let $\ell(x, y)$ be the length of an edge $\{x, y\}$. Suppose that for every edge $\{x, y\}$, there is a coupling $(X_1, Y_1)$ of $P(x, \cdot)$ and $P(y, \cdot)$ with
+    \begin{equation*}
+        \bbE\rho(X_1, Y_1)\le(1 - \alpha)\ell(x, y).
+    \end{equation*}
+    Then
+    \begin{equation}
+        d(t)\le(1 - \alpha)^t\,\mathrm{diam}(\Omega),\qquad t_{\mathrm{mix}}(\eps)\le\left\lceil\frac{1}{\alpha}\log\frac{\mathrm{diam}(\Omega)}{\eps}\right\rceil.
+    \end{equation}
+    Moreover, every eigenvalue $\lambda\neq 1$ of $P$ satisfies $|\lambda|\le 1 - \alpha$.
+\end{theorem}
+\begin{proof}
+    We first construct a coupling for an arbitrary pair of states $x$ and $y$. Let $x = z_0, z_1,\dots,z_k = y$ be a shortest path in $\Gamma$. We draw $Z_0$ from the distribution $P(z_0, \cdot)$. For $i = 1,\dots,k$, we draw $Z_i$ given $Z_{i-1}$ from the coupling of the edge $\{z_{i-1}, z_i\}$, which means from the conditional distribution of its second component given the first one. By induction, each pair $(Z_{i-1}, Z_i)$ is distributed as the coupling of its edge. In particular, the pair $(Z_0, Z_k)$ is a coupling of $P(x, \cdot)$ and $P(y, \cdot)$. By the triangle inequality,
+    \begin{equation*}
+        \bbE\rho(Z_0, Z_k)\le\sum_{i=1}^k\bbE\rho(Z_{i-1}, Z_i)\le(1 - \alpha)\sum_{i=1}^k\ell(z_{i-1}, z_i) = (1 - \alpha)\rho(x, y).
+    \end{equation*}
+
+    Next we run the two chains from $(x, y)$ and draw each new pair from this coupling of the current pair. Each component is a Markov chain with the transition matrix $P$, and
+    \begin{equation*}
+        \bbE\left[\rho(X_{t+1}, Y_{t+1})\mid X_t, Y_t\right]\le(1 - \alpha)\rho(X_t, Y_t).
+    \end{equation*}
+    Taking expectations, we obtain
+    \begin{equation*}
+        \bbE\rho(X_t, Y_t)\le(1 - \alpha)^t\rho(x, y).
+    \end{equation*}
+    Distinct states have the distance at least one, therefore
+    \begin{equation*}
+        \bbP(X_t\neq Y_t)\le\bbE\rho(X_t, Y_t)\le(1 - \alpha)^t\mathrm{diam}(\Omega)\le e^{-\alpha t}\mathrm{diam}(\Omega),
+    \end{equation*}
+    which gives the bounds on $d(t)$ and on the mixing time.
+
+    Finally, we bound the eigenvalues. Let $P\phi = \lambda\phi$ with $\lambda\neq 1$, then $\phi$ is not constant, and its Lipschitz constant
+    \begin{equation*}
+        L(\phi) = \max_{x\neq y}\frac{|\phi(x) - \phi(y)|}{\rho(x, y)}
+    \end{equation*}
+    is positive. For the coupling $(Z_0, Z_k)$ constructed above,
+    \begin{equation*}
+        |\lambda||\phi(x) - \phi(y)| = \left|\bbE\left[\phi(Z_0) - \phi(Z_k)\right]\right|\le L(\phi)\,\bbE\rho(Z_0, Z_k)\le(1 - \alpha)L(\phi)\rho(x, y),
+    \end{equation*}
+    and maximizing over $x\neq y$, we obtain $|\lambda|L(\phi)\le(1 - \alpha)L(\phi)$.
+\end{proof}
+For a reversible chain, the last statement means $t_{\mathrm{rel}}\le 1/\alpha$.
+\begin{example}[random walk on the hypercube]\label{Ex: 12-Hyp}
+    Let $\Omega = \{-1, +1\}^n$ and let $\pi$ be uniform. In each step, we choose a coordinate uniformly at random and replace it by a uniformly random sign, which is the Gibbs sampler for independent spins. Let $\Gamma$ be the hypercube graph with unit edge lengths, then $\rho$ is the Hamming distance, which counts the different coordinates, and $\mathrm{diam}(\Omega) = n$.
+
+    Let two states differ only in the coordinate $k$, and couple the two chains by choosing the same coordinate and the same sign. If the coordinate is $k$, which happens with probability $1/n$, the two states become equal, and otherwise they still differ only in the coordinate $k$. Therefore
+    \begin{equation*}
+        \bbE\rho(X_1, Y_1) = 1 - \frac{1}{n},
+    \end{equation*}
+    and path coupling with $\alpha = 1/n$ gives
+    \begin{equation*}
+        t_{\mathrm{mix}}(\eps)\le\left\lceil n\log\frac{n}{\eps}\right\rceil.
+    \end{equation*}
+    The chains have met once every coordinate has been chosen, which takes about $n\log n$ steps by the coupon collector problem. In Problem~\ref{Prb: 12-Hyp}, we compare this bound with the bounds by the relaxation time.
+\end{example}
+
+\subsection{\texorpdfstring{\corr{Tempering}}{Tempering}}
+\label{SSec: 12-Tem}
+We write $\pi_{\beta}$ for the Gibbs measure at the inverse temperature $\beta$. If the energy has several deep local minima, the measure $\pi_{\beta}$ at a large $\beta$ has several separated modes, and by the bottleneck bound~\eqref{EQ: 12-Bot}, a chain with local moves stays near one mode for a long time. Tempering methods use the temperature as a computational parameter, and we describe two of them.
+
+The first one, \emph{simulated annealing}, minimizes $H$ over $\Omega$. Let $H_{\min}$ be the minimum, and let $\delta > 0$ be the gap between the two smallest values of $H$. Since $Z_{\beta}\ge e^{-\beta H_{\min}}$, every state that is not a global minimizer satisfies
+\begin{equation*}
+    \pi_{\beta}(x)\le e^{-\beta(H(x) - H_{\min})}\le e^{-\beta\delta},
+\end{equation*}
+therefore a sample from $\pi_{\beta}$ is a global minimizer with probability at least $1 - \eps$ if
+\begin{equation*}
+    \beta\ge\frac{1}{\delta}\log\frac{|\Omega|}{\eps}.
+\end{equation*}
+At such a large $\beta$, however, the Metropolis chain is trapped in local minima. \cite{kirkpatrick1983optimization} proposed to run the Metropolis chain with an increasing sequence of inverse temperatures, so that the chain explores $\Omega$ at the beginning and settles in a minimum at the end.
+
+Let $d^{\ast}$ be the depth of the deepest local minimum that is not global, which is the height of the energy barrier that the chain must climb from this minimum to reach a state of lower energy. \cite{hajek1988cooling} proved that, for the schedule
+\begin{equation}
+    \beta_t = \frac{\log(1 + t)}{c},
+\end{equation}
+the chain converges in probability to the set of global minimizers if and only if $c\ge d^{\ast}$. With this schedule, reaching the inverse temperature $\beta$ takes $e^{c\beta} - 1$ steps. In practice, faster schedules are used, although this convergence result does not cover them.
+
+The second method, \emph{parallel tempering}, samples from $\pi_{\beta}$ at a large $\beta$, and it was proposed by~\cite{hukushima1996exchange} for spin glasses. We choose the inverse temperatures
+\begin{equation*}
+    \beta_1 < \beta_2 < \cdots < \beta_K = \beta,
+\end{equation*}
+let $\pi_k = \pi_{\beta_k}$, and run $K$ copies of the system, called replicas, one at each temperature. The state is $\bx = (x_1,\dots,x_K)\in\Omega^K$, and the target is the product measure
+\begin{equation*}
+    \Pi(\bx) = \prod_{k=1}^K\pi_k(x_k),
+\end{equation*}
+whose last component has the distribution $\pi_{\beta}$. The replicas at small inverse temperatures move easily between the modes, and the exchanges pass their states down to the colder replicas. One round of parallel tempering consists of two steps.
+\begin{enumerate}
+    \item For $k = 1,\dots,K$, update the replica $x_k$ by a transition matrix $P_k$ that is reversible with respect to $\pi_k$, for example by the Metropolis--Hastings algorithm.
+    \item Choose $k$ uniformly from $\{1,\dots,K-1\}$, and exchange the replicas $x_k$ and $x_{k+1}$ with the probability
+    \begin{equation}
+        a_k(\bx) = \min\left(1, e^{(\beta_{k+1} - \beta_k)(H(x_{k+1}) - H(x_k))}\right).
+    \end{equation}
+\end{enumerate}
+One round costs $K$ updates and one energy comparison.
+\begin{theorem}\label{Thm: 12-PT}
+    Both steps of parallel tempering are reversible with respect to $\Pi$. Therefore $\Pi$ is stationary for one round, and the last component of a $\Pi$-distributed state has the distribution $\pi_{\beta}$.
+\end{theorem}
+\begin{proof}
+    The first step has the transition matrix $P_1\otimes\cdots\otimes P_K$, and
+    \begin{equation*}
+        \Pi(\bx)\prod_{k=1}^KP_k(x_k, y_k) = \prod_{k=1}^K\pi_k(x_k)P_k(x_k, y_k)
+    \end{equation*}
+    is symmetric in $\bx$ and $\by$ by the reversibility of each factor.
+
+    In the second step, let $s_k(\bx)$ be the state with the replicas $k$ and $k + 1$ exchanged. Since $s_k(s_k(\bx)) = \bx$, the proposal is symmetric, and the partition functions cancel in the ratio
+    \begin{equation*}
+        \frac{\Pi(s_k(\bx))}{\Pi(\bx)} = \frac{\pi_k(x_{k+1})\pi_{k+1}(x_k)}{\pi_k(x_k)\pi_{k+1}(x_{k+1})} = e^{(\beta_{k+1} - \beta_k)(H(x_{k+1}) - H(x_k))}.
+    \end{equation*}
+    Therefore the exchange probability $a_k(\bx)$ is the acceptance probability~\eqref{EQ: 12-MH-Acc}, and Theorem~\ref{Thm: 12-MH} applies. A product of two transition matrices with the stationary distribution $\Pi$ has the same stationary distribution.
+\end{proof}
+\begin{remark}[number of temperatures]
+    An exchange is accepted with a reasonable probability only if the energies at neighboring temperatures are comparable, and we give a rough estimate of the number of temperatures. Differentiating $\log Z_{\beta}$ twice, we obtain
+    \begin{equation*}
+        \frac{d}{d\beta}\bbE_{\pi_{\beta}}H = -\var_{\pi_{\beta}}(H),
+    \end{equation*}
+    therefore the mean energies at two neighboring temperatures differ by about
+    \begin{equation*}
+        (\beta_{k+1} - \beta_k)\var_{\pi_{\beta}}(H).
+    \end{equation*}
+    This should not exceed the standard deviation of the energy, which means
+    \begin{equation*}
+        \beta_{k+1} - \beta_k\lesssim\var_{\pi_{\beta}}(H)^{-1/2}.
+    \end{equation*}
+    For $n$ weakly interacting spins, the variance of the energy is proportional to $n$, and the number of temperatures in a fixed interval grows like $\sqrt{n}$.
+\end{remark}
+\end{corrblock}
+
+\section{Ising Models}
+\label{Sec: 12-Isi}
+\begin{corrblock}
+Let $G = (V, E)$ be a graph with the vertices $1,\dots,n$, and put a spin $\sigma_i = \pm 1$ on every vertex.
+\begin{definition}[Ising model]
+    The Ising model on $G$ is the Gibbs measure
+    \begin{equation}\label{EQ: 12-Isi}
+        \mu_{\beta}(\sigma) = \frac{1}{Z_{\beta}}\exp\Big(\beta\sum_{ij\in E}\sigma_i\sigma_j + h\sum_{i=1}^n\sigma_i\Big),\quad\sigma\in\{-1, +1\}^n,
+    \end{equation}
+    where every edge is counted once, $\beta\ge 0$ is the inverse temperature, and $h$ is the external field.
+\end{definition}
+Neighboring spins prefer to be equal, and the preference grows with $\beta$. The model was designed to explain magnetization, and the averages of interest are, for example,
+\begin{equation*}
+    \bbE_{\mu_{\beta}}\Big[\frac{1}{n}\sum_{i=1}^n\sigma_i\Big],\qquad\bbE_{\mu_{\beta}}[\sigma_i\sigma_j].
+\end{equation*}
+They are derivatives of the logarithm of the partition function with respect to the field and to the couplings. In general, the partition function cannot be computed efficiently, and these averages are estimated by sampling.
+
+The behavior of the model depends on $\beta$. On the square lattice with $h = 0$, there is a critical value
+\begin{equation*}
+    \beta_c = \frac{1}{2}\log\left(1 + \sqrt{2}\right).
+\end{equation*}
+For $\beta < \beta_c$, the correlation of two spins decays exponentially with their distance. For $\beta > \beta_c$, the typical configurations are mostly $+1$ or mostly $-1$. The sampling algorithms below reflect this transition.
+
+Many models share the form
+\begin{equation}\label{EQ: 12-Qua}
+    \mu(\sigma) = \frac{1}{Z}\exp\Big(\frac{1}{2}\langle\sigma, J\sigma\rangle + \langle h, \sigma\rangle\Big),\quad\sigma\in\{-1, +1\}^n,
+\end{equation}
+with a symmetric matrix $J$ and a vector $h$. For the Ising model, $J$ is $\beta$ times the adjacency matrix of the graph, and all entries of $h$ are equal. A spin glass has a random matrix $J$. Since $\sigma_i^2 = 1$, the diagonal of $J$ only changes $Z$. We collect the terms that contain $\sigma_i$,
+\begin{equation}\label{EQ: 12-Loc-Fie}
+    \frac{1}{2}\langle\sigma, J\sigma\rangle + \langle h, \sigma\rangle = \sigma_im_i(\sigma) + (\text{terms without }\sigma_i),\qquad m_i(\sigma) = \sum_{j\neq i}J_{ij}\sigma_j + h_i,
+\end{equation}
+where the local field $m_i(\sigma)$ does not depend on $\sigma_i$. Therefore the conditional distribution of one spin given the others is
+\begin{equation*}
+    \mu\left(\sigma_i = s\mid\sigma_j, j\neq i\right) = \frac{e^{sm_i(\sigma)}}{e^{m_i(\sigma)} + e^{-m_i(\sigma)}} = \frac{1 + s\tanh m_i(\sigma)}{2},\quad s = \pm 1.
+\end{equation*}
+The following dynamics was introduced by~\cite{glauber1963time} for a chain of spins.
+\begin{definition}[Glauber dynamics]\label{Def: 12-Gla}
+    The Glauber dynamics for~\eqref{EQ: 12-Qua} is the Gibbs sampler~\eqref{EQ: 12-Gib-Sam} with single spin updates. In one step, we choose a site $i$ uniformly at random. We set $\sigma_i = +1$ with the probability
+    \begin{equation}
+        p_i(\sigma) = \frac{1 + \tanh m_i(\sigma)}{2},
+    \end{equation}
+    and $\sigma_i = -1$ otherwise. Let $\sigma^{(i)}$ be $\sigma$ with the spin $i$ flipped. The transition matrix is
+    \begin{equation*}
+        \begin{aligned}
+            P(\sigma, \sigma^{(i)}) &= \frac{1 - \sigma_i\tanh m_i(\sigma)}{2n},\quad i = 1,\dots,n,\\
+            P(\sigma, \sigma) &= 1 - \sum_{i=1}^nP(\sigma, \sigma^{(i)}).
+        \end{aligned}
+    \end{equation*}
+\end{definition}
+As a Gibbs sampler, the chain is reversible and its eigenvalues are nonnegative. Every flip and every holding step has a positive probability, therefore $P^n > 0$ and the chain is ergodic. The Metropolis algorithm with the proposal $\sigma\mapsto\sigma^{(i)}$ is an alternative, which flips the spin with the probability
+\begin{equation*}
+    \min\left(1, \frac{\mu(\sigma^{(i)})}{\mu(\sigma)}\right) = \min\left(1, e^{-2\sigma_im_i(\sigma)}\right).
+\end{equation*}
+\begin{remark}[cost of one step]
+    One step evaluates one local field. For the Ising model, its cost is proportional to the number of neighbors of the site, and for a full matrix $J$, it costs $\cO(n)$ operations. A sequence of $n$ steps is called a sweep.
+\end{remark}
+
+\subsection{\texorpdfstring{\corr{High Temperature}}{High Temperature}}
+For $J = 0$ and $h = 0$, the spins are independent and uniform, and the Glauber dynamics is the random walk on the hypercube of Example~\ref{Ex: 12-Hyp}, which mixes in about $n\log n$ steps. Path coupling extends this bound to weak interactions, and we need an elementary inequality.
+\begin{lemma}\label{Lem: 12-Tanh}
+    For $a, b\in\bbR$,
+    \begin{equation}
+        |\tanh(a + 2b) - \tanh a|\le 2\tanh|b|.
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    Replacing $(a, b)$ by $(a + 2b, -b)$ if necessary, we may assume $b\ge 0$. By the addition theorems of the hyperbolic functions,
+    \begin{equation*}
+        \tanh(a + 2b) - \tanh a = \frac{\sinh 2b}{\cosh(a + 2b)\cosh a},
+    \end{equation*}
+    and
+    \begin{equation*}
+        \cosh(a + 2b)\cosh a = \frac{1}{2}\left(\cosh(2a + 2b) + \cosh 2b\right)\ge\frac{1}{2}\left(1 + \cosh 2b\right) = \cosh^2b,
+    \end{equation*}
+    therefore the difference is at most $\sinh 2b/\cosh^2b = 2\tanh b$.
+\end{proof}
+\begin{theorem}\label{Thm: 12-Isi-Hig}
+    Let $\mu$ be the measure~\eqref{EQ: 12-Qua}, and suppose that
+    \begin{equation}\label{EQ: 12-Dob}
+        \alpha = \max_{1\le i\le n}\sum_{j\neq i}\tanh|J_{ij}| < 1.
+    \end{equation}
+    Then the Glauber dynamics satisfies
+    \begin{equation}
+        d(t)\le n\left(1 - \frac{1 - \alpha}{n}\right)^t,\qquad t_{\mathrm{mix}}(\eps)\le\left\lceil\frac{n}{1 - \alpha}\log\frac{n}{\eps}\right\rceil,\qquad t_{\mathrm{rel}}\le\frac{n}{1 - \alpha}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    We apply Theorem~\ref{Thm: 12-Pat-Cou} to the graph $\Gamma$ that connects two configurations if they differ in one spin, with all edges of the length one, so that $\rho$ is the Hamming distance and $\mathrm{diam}(\Omega) = n$.
+
+    Let $\tau = \sigma^{(k)}$. Both chains choose the same site $i$ and the same uniform number $u$ in $[0, 1]$. Each chain sets its spin to $+1$ if $u$ is at most its own probability $p_i$. If $i = k$, the two local fields are equal, since $m_k$ does not depend on the spin $k$, and the two new states agree. If $i\neq k$, the local fields differ by
+    \begin{equation*}
+        m_i(\tau) - m_i(\sigma) = J_{ik}(\tau_k - \sigma_k) = \pm 2J_{ik},
+    \end{equation*}
+    and the new spins differ only if $u$ lies between the two probabilities $p_i$. By Lemma~\ref{Lem: 12-Tanh}, this happens with the probability
+    \begin{equation*}
+        \frac{1}{2}\left|\tanh m_i(\tau) - \tanh m_i(\sigma)\right|\le\tanh|J_{ik}|.
+    \end{equation*}
+    In this case the distance becomes two, and otherwise it stays one. Since $J$ is symmetric, we obtain
+    \begin{equation*}
+        \bbE\rho(X_1, Y_1)\le\frac{1}{n}\sum_{i\neq k}\left(1 + \tanh|J_{ik}|\right)\le\frac{n - 1 + \alpha}{n} = 1 - \frac{1 - \alpha}{n},
+    \end{equation*}
+    and path coupling with $(1 - \alpha)/n$ in place of $\alpha$ gives the claims.
+\end{proof}
+\begin{example}[bounded degree]
+    The condition~\eqref{EQ: 12-Dob} does not involve the field $h$. For the Ising model on a graph with the maximal degree $\Delta$, we have
+    \begin{equation*}
+        \alpha = \Delta\tanh\beta.
+    \end{equation*}
+    If $\alpha < 1$, then $\cO(n\log n)$ steps of cost $\cO(\Delta)$ give a sample. The total cost $\cO(\Delta n\log n)$ is nearly linear in the number of spins. On the square lattice, we have $\Delta = 4$, and the condition reads
+    \begin{equation*}
+        \beta < \frac{1}{2}\log\frac{5}{3} < \beta_c.
+    \end{equation*}
+\end{example}
+
+\subsection{\texorpdfstring{\corr{Low Temperature}}{Low Temperature}}
+The simplest model with a phase transition is the \emph{Curie--Weiss model}, which is the Ising model on the complete graph with $h = 0$ and the coupling $\beta/n$ for every pair,
+\begin{equation}
+    J = \frac{\beta}{n}\left(\mathbf{1}\mathbf{1}^{\top} - I\right).
+\end{equation}
+Let $M(\sigma) = \sum_i\sigma_i$ be the magnetization, then $\langle\sigma, J\sigma\rangle = \beta(M^2 - n)/n$ and
+\begin{equation*}
+    \mu_{\beta}(\sigma) = \frac{1}{Z_{\beta}'}\exp\left(\frac{\beta}{2n}M(\sigma)^2\right).
+\end{equation*}
+\begin{example}[Curie--Weiss model for $\beta < 1$]
+    The constant in~\eqref{EQ: 12-Dob} is
+    \begin{equation*}
+        \alpha = (n - 1)\tanh\frac{\beta}{n} < \beta,
+    \end{equation*}
+    and for $\beta < 1$, Theorem~\ref{Thm: 12-Isi-Hig} gives
+    \begin{equation*}
+        t_{\mathrm{mix}}(\eps)\le\left\lceil\frac{n}{1 - \beta}\log\frac{n}{\eps}\right\rceil,\quad\beta < 1.
+    \end{equation*}
+\end{example}
+For $\beta > 1$, we look at the distribution of the magnetization. If $k$ spins are equal to $-1$, the magnetization is $M = nx$ with
+\begin{equation*}
+    x = 1 - \frac{2k}{n},
+\end{equation*}
+and there are $\binom{n}{k}$ such configurations, therefore
+\begin{equation*}
+    \mu_{\beta}(M = nx) = \frac{1}{Z_{\beta}'}\binom{n}{k}e^{\beta nx^2/2}.
+\end{equation*}
+By Stirling's formula, the logarithm of the weight $\binom{n}{k}e^{\beta nx^2/2}$ is
+\begin{equation*}
+    n\log 2 + ng_{\beta}(x) + \cO(\log n),
+\end{equation*}
+where
+\begin{equation}
+    g_{\beta}(x) = \frac{\beta x^2}{2} - \frac{1 + x}{2}\log(1 + x) - \frac{1 - x}{2}\log(1 - x).
+\end{equation}
+The function $g_{\beta}$ is even with $g_{\beta}(0) = 0$, and its derivative and its Taylor expansion are
+\begin{equation*}
+    g_{\beta}'(x) = \beta x - \tanh^{-1}x,\qquad g_{\beta}(x) = \frac{(\beta - 1)x^2}{2} - \frac{x^4}{12} + \cO(x^6).
+\end{equation*}
+For $\beta\le 1$, the function attains its maximum at zero. For $\beta > 1$, the maxima are at $\pm x^{\ast}$, where the positive number $x^{\ast}$ solves the mean-field equation
+\begin{equation}
+    x^{\ast} = \tanh(\beta x^{\ast}),
+\end{equation}
+and zero is a local minimum. Therefore the distribution of $M$ has two peaks, which are separated by a valley around $M = 0$ whose probability is exponentially small. One step of the Glauber dynamics changes $M$ by at most two, and the chain must pass through the valley to move from one peak to the other.
+\begin{theorem}\label{Thm: 12-Cur-Wei}
+    Let $\beta > 1$, and let $n$ be odd. For every $x\in(0, 1)$ such that $n(1 - x)/2$ is an integer, the Glauber dynamics for the Curie--Weiss model satisfies
+    \begin{equation}
+        t_{\mathrm{mix}}\ge\frac{1}{8(n + 1)}\exp\left(ng_{\beta}(x) - \frac{\beta}{2n}\right).
+    \end{equation}
+    In particular, the mixing time grows exponentially in $n$.
+\end{theorem}
+\begin{proof}
+    Let $S = \{\sigma : M(\sigma) > 0\}$. Since $n$ is odd, the symmetry $\sigma\mapsto-\sigma$ gives $\mu_{\beta}(S) = \frac{1}{2}$. A chain leaves $S$ only by a step from $M = 1$ to $M = -1$, therefore
+    \begin{equation*}
+        Q(S, S^c)\le\mu_{\beta}(M = 1),\qquad\Phi_{\ast}\le\Phi(S)\le 2\mu_{\beta}(M = 1),
+    \end{equation*}
+    and the bottleneck bound~\eqref{EQ: 12-Bot} gives
+    \begin{equation*}
+        t_{\mathrm{mix}}\ge\frac{1}{8\mu_{\beta}(M = 1)}.
+    \end{equation*}
+    It remains to bound $\mu_{\beta}(M = 1)$. Let $k = n(1 - x)/2$. Since $\mu_{\beta}(M = nx)\le 1$, we have
+    \begin{equation*}
+        \mu_{\beta}(M = 1)\le\frac{\mu_{\beta}(M = 1)}{\mu_{\beta}(M = nx)} = \binom{n}{(n - 1)/2}\binom{n}{k}^{-1}e^{\beta/(2n) - \beta nx^2/2}.
+    \end{equation*}
+    The first binomial coefficient is at most $2^n$. For the second one, let $p = k/n = (1 - x)/2$. It is not difficult to check that $\binom{n}{k}p^k(1 - p)^{n-k}$ is the largest of the $n + 1$ terms in the binomial expansion of $(p + (1 - p))^n = 1$. Therefore
+    \begin{equation*}
+        \binom{n}{k}\ge\frac{1}{n + 1}p^{-k}(1 - p)^{-(n-k)} = \frac{2^n}{n + 1}\exp\left(ng_{\beta}(x) - \frac{\beta nx^2}{2}\right),
+    \end{equation*}
+    where we used $p^k(1 - p)^{n-k} = 2^{-n}(1 - x)^{n(1-x)/2}(1 + x)^{n(1+x)/2}$. We combine the bounds and obtain
+    \begin{equation*}
+        \mu_{\beta}(M = 1)\le(n + 1)\exp\left(\frac{\beta}{2n} - ng_{\beta}(x)\right).
+    \end{equation*}
+\end{proof}
+The theorem also explains a practical danger. A run of the Glauber dynamics started from $\sigma = \mathbf{1}$ stays at a positive magnetization for an exponentially long time. The sample mean of $M$ is then close to $nx^{\ast}$, although $\bbE_{\mu_{\beta}}M = 0$ by symmetry. For this model, adding the global move $\sigma\mapsto-\sigma$ removes this particular bottleneck. In general, low temperature remains hard, and we may then use tempering or the cluster algorithms below.
+\begin{remark}[critical slowing down]
+    For the Curie--Weiss model,~\cite{levin2010glauber} proved that the mixing time of the Glauber dynamics is of order
+    \begin{equation*}
+        n\log n\quad\text{for }\beta < 1,\qquad n^{3/2}\quad\text{at }\beta = 1,
+    \end{equation*}
+    and for $\beta > 1$, it is exponential in $n$ by the last theorem. Therefore the dynamics slows down when $\beta$ approaches the critical value one from below. A similar slowdown of single spin updates is observed on lattices near the critical temperature, and it is called critical slowing down. Near $\beta_c$, large regions of aligned spins form, and a single spin inside such a region rarely flips.
+\end{remark}
+
+\subsection{\texorpdfstring{\corr{Cluster Algorithms}}{Cluster Algorithms}}
+Cluster algorithms flip whole regions of aligned spins in one step, and they introduce auxiliary variables on the edges. Let $\mu_{\beta}$ be the Ising model~\eqref{EQ: 12-Isi} with $h = 0$, and let
+\begin{equation*}
+    p = 1 - e^{-2\beta}.
+\end{equation*}
+A bond configuration $\omega\in\{0, 1\}^E$ declares every edge $ij$ open if $\omega_{ij} = 1$ and closed otherwise. The \emph{Edwards--Sokal measure} on pairs $(\sigma, \omega)$ is
+\begin{equation}\label{EQ: 12-ES}
+    \nu(\sigma, \omega) = \frac{1}{Z_{\mathrm{ES}}}\prod_{ij\in E}\Big((1 - p)\,\mathbf{1}[\omega_{ij} = 0] + p\,\mathbf{1}[\omega_{ij} = 1]\,\mathbf{1}[\sigma_i = \sigma_j]\Big),
+\end{equation}
+under which an edge can be open only if its two spins are equal. The connected components of the graph $(V, \{ij : \omega_{ij} = 1\})$ are called clusters, and we denote their number by $k(\omega)$.
+\begin{lemma}\label{Lem: 12-ES}
+    The measure $\nu$ has the following properties.
+    \begin{enumerate}
+        \item The distribution of $\sigma$ is $\mu_{\beta}$.
+        \item Given $\sigma$, the bonds are independent. An edge between equal spins is open with probability $p$, and an edge between different spins is closed.
+        \item Given $\omega$, the spins are constant on each cluster. The signs of different clusters are independent and uniformly distributed.
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    We sum the factor of the edge $ij$ over $\omega_{ij}\in\{0, 1\}$ and obtain
+    \begin{equation*}
+        (1 - p) + p\,\mathbf{1}[\sigma_i = \sigma_j] = e^{-\beta(1 - \sigma_i\sigma_j)},
+    \end{equation*}
+    since both sides are one for $\sigma_i = \sigma_j$ and $e^{-2\beta}$ otherwise. The product over the edges is proportional to $\mu_{\beta}(\sigma)$, which proves 1. For fixed $\sigma$, the measure is a product of factors that depend on one bond each, which proves 2. For fixed $\omega$, the value of $\nu(\sigma, \omega)$ is
+    \begin{equation*}
+        \frac{1}{Z_{\mathrm{ES}}}p^{|\omega|}(1 - p)^{|E| - |\omega|}
+    \end{equation*}
+    if $\sigma$ is constant on each cluster, and zero otherwise. Here $|\omega|$ is the number of open edges. Therefore the conditional distribution is uniform on the $2^{k(\omega)}$ admissible spin configurations, which proves 3.
+\end{proof}
+The Swendsen--Wang algorithm alternates between the two conditional distributions of the lemma. It was proposed by~\cite{swendsen1987nonuniversal} as an efficient method near the critical temperature, and~\cite{edwards1988generalization} introduced the measure $\nu$, which explains the algorithm.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Swendsen--Wang step for the Ising model}
+    \label{ALG: 12-SW}
+    \KwData{graph $G = (V, E)$, $\beta\ge 0$, configuration $\sigma$}
+    \KwResult{new configuration $\sigma'$}
+    $p\gets 1 - e^{-2\beta}$\\
+    \For{every edge $ij\in E$}{
+        \eIf{$\sigma_i = \sigma_j$}{open $ij$ with probability $p$}{close $ij$}
+    }
+    find the clusters of the open edges by breadth-first search\\
+    \For{every cluster $C$}{
+        draw $s\in\{-1, +1\}$ uniformly and set $\sigma'_i\gets s$ for all $i\in C$
+    }
+\end{algorithm}
+\begin{theorem}\label{Thm: 12-SW}
+    The Swendsen--Wang chain is reversible with respect to $\mu_{\beta}$, and all its transition probabilities are positive.
+\end{theorem}
+\begin{proof}
+    By Lemma~\ref{Lem: 12-ES}, the transition matrix is
+    \begin{equation*}
+        K(\sigma, \sigma') = \sum_{\omega}\nu(\omega\mid\sigma)\,\nu(\sigma'\mid\omega).
+    \end{equation*}
+    Let $\nu(\omega) = \sum_{\sigma}\nu(\sigma, \omega)$. Since $\mu_{\beta}(\sigma)\nu(\omega\mid\sigma) = \nu(\sigma, \omega)$, we obtain
+    \begin{equation*}
+        \mu_{\beta}(\sigma)K(\sigma, \sigma') = \sum_{\omega}\frac{\nu(\sigma, \omega)\,\nu(\sigma', \omega)}{\nu(\omega)},
+    \end{equation*}
+    which is symmetric in $\sigma$ and $\sigma'$. All bonds are closed with the probability at least $(1 - p)^{|E|}$, in which case every spin is its own cluster and $\sigma'$ is uniform. Therefore $K(\sigma, \sigma')\ge(1 - p)^{|E|}2^{-n} > 0$.
+\end{proof}
+One step of Algorithm~\ref{ALG: 12-SW} costs $\cO(n + |E|)$ operations, the same as one sweep of the Glauber dynamics, but it can flip clusters of any size. At high temperature, $p$ is small and the clusters are small, while near $\beta_c$, clusters of all sizes appear, and flipping them removes much of the critical slowing down.
+\begin{remark}
+    \cite{guo2018random} proved that the Swendsen--Wang chain for the ferromagnetic Ising model mixes in a polynomial number of steps on every graph and at every temperature. In particular, it avoids the exponential bottleneck of the Curie--Weiss model at low temperature.
+\end{remark}
+\cite{wolff1989collective} proposed a variant that builds only one cluster. It chooses a vertex $v$ uniformly at random and grows the cluster $C(v)$ of $v$. Starting from $v$, it opens each edge to a neighbor with the same spin with probability $p$, and it continues from the newly reached vertices. When the cluster is complete, the algorithm flips all spins in $C(v)$, and the cost is proportional to the size of $C(v)$ times the degree.
+
+The Wolff chain is also reversible with respect to $\mu_{\beta}$. Indeed, the cluster $C(v)$ has the same law as in a full bond configuration drawn from $\nu(\cdot\mid\sigma)$. Let $\sigma'$ be the configuration after the flip. Flipping a cluster changes neither the bonds nor the clusters, and the Edwards--Sokal measure gives
+\begin{equation*}
+    \mu_{\beta}(\sigma)\,\nu(\omega\mid\sigma) = \nu(\sigma, \omega) = \nu(\sigma', \omega) = \mu_{\beta}(\sigma')\,\nu(\omega\mid\sigma').
+\end{equation*}
+Summing over all choices of the vertex and of the bonds that lead from $\sigma$ to $\sigma'$, we obtain the detailed balance condition.
+\begin{remark}[cluster estimators]
+    The measure $\nu$ also gives better estimators. By Lemma~\ref{Lem: 12-ES}, the spins of $i$ and $j$ are equal if the two vertices are in the same cluster, and independent otherwise. In Problem~\ref{Prb: 12-ES}, we use this to estimate $\bbE_{\mu_{\beta}}[\sigma_i\sigma_j]$ with a smaller variance.
+\end{remark}
+
+\subsection{\texorpdfstring{\corr{Coupling from the Past}}{Coupling from the Past}}
+The algorithms above produce approximate samples, whose error is controlled by the mixing time, and the mixing time is rarely known. \cite{propp1996exact} proposed a method that produces exact samples and decides by itself when to stop.
+
+We write one step of the Glauber dynamics as a deterministic function of the current state and of a random input $U = (i, u)$. Here the site $i$ and the number $u$ in $[0, 1]$ are uniformly distributed. The new state $f(\sigma, U)$ agrees with $\sigma$ except at the site $i$, where
+\begin{equation*}
+    f(\sigma, U)_i = \begin{cases}+1, & u\le(1 + \tanh m_i(\sigma))/2,\\ -1, & \text{otherwise}.\end{cases}
+\end{equation*}
+Let $U_{-1}, U_{-2},\dots$ be independent random inputs. The map from the time $-T$ to the time zero is
+\begin{equation}
+    F_{-T}(\sigma) = f\big(\cdots f\big(f(\sigma, U_{-T}), U_{-T+1}\big)\cdots, U_{-1}\big).
+\end{equation}
+For a fixed $\sigma$, the state $F_{-T}(\sigma)$ has the distribution $P^T(\sigma, \cdot)$. Starting further in the past adds maps on the inside,
+\begin{equation*}
+    F_{-T-1}(\sigma) = F_{-T}\left(f(\sigma, U_{-T-1})\right),
+\end{equation*}
+therefore, if $F_{-T}$ is constant, then $F_{-S}$ is the same constant for all $S\ge T$.
+
+To check whether $F_{-T}$ is constant, we would have to follow $2^n$ chains, and monotonicity reduces this number to two. We write $\sigma\le\tau$ if $\sigma_i\le\tau_i$ for all $i$, and we let the model be ferromagnetic,
+\begin{equation*}
+    J_{ij}\ge 0,\quad i\neq j.
+\end{equation*}
+In this case, the local fields are monotone, and so is the update,
+\begin{equation*}
+    \sigma\le\tau\quad\Longrightarrow\quad m_i(\sigma)\le m_i(\tau)\quad\Longrightarrow\quad f(\sigma, U)\le f(\tau, U).
+\end{equation*}
+We apply this $T$ times and obtain
+\begin{equation*}
+    F_{-T}(-\mathbf{1})\le F_{-T}(\sigma)\le F_{-T}(\mathbf{1})\quad\text{for all }\sigma,
+\end{equation*}
+which means that $F_{-T}$ is constant if and only if the chains from the top state $\mathbf{1}$ and from the bottom state $-\mathbf{1}$ agree at the time zero. This leads to Algorithm~\ref{ALG: 12-CFTP}.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Monotone coupling from the past}
+    \label{ALG: 12-CFTP}
+    \KwData{ferromagnetic $J$, field $h$}
+    \KwResult{a sample $\sigma$ from $\mu$}
+    $T\gets 1$\\
+    \While{true}{
+        draw the inputs $U_{-t}$ for those $t\le T$ that are not drawn yet // keep the old ones\\
+        $\sigma^+\gets\mathbf{1}$, \quad$\sigma^-\gets-\mathbf{1}$\\
+        \For{$t = T, T - 1,\dots,1$}{
+            $\sigma^+\gets f(\sigma^+, U_{-t})$, \quad$\sigma^-\gets f(\sigma^-, U_{-t})$
+        }
+        \lIf{$\sigma^+ = \sigma^-$}{\Return{$\sigma^+$}}
+        $T\gets 2T$
+    }
+\end{algorithm}
+\begin{theorem}\label{Thm: 12-CFTP}
+    Let $J_{ij}\ge 0$ for $i\neq j$. Then Algorithm~\ref{ALG: 12-CFTP} stops with probability one, and its output has exactly the distribution $\mu$ of~\eqref{EQ: 12-Qua}.
+\end{theorem}
+\begin{proof}
+    We first show that the algorithm stops. All local fields are bounded by
+    \begin{equation*}
+        |m_i(\sigma)|\le c = \max_{1\le i\le n}\Big(\sum_{j\neq i}|J_{ij}| + |h_i|\Big),
+    \end{equation*}
+    and if $u\le(1 - \tanh c)/2$, the update sets the spin $i$ to $+1$ for every configuration. We divide the inputs into blocks of $n$ consecutive ones. With the probability
+    \begin{equation*}
+        \frac{n!}{n^n}\left(\frac{1 - \tanh c}{2}\right)^n > 0,
+    \end{equation*}
+    the inputs of a block visit every site once and set every spin to $+1$, and the composition of the maps in this block is constant. The blocks are independent, therefore this happens in some block with probability one. Let $T^{\ast}$ be the smallest $T$ for which $F_{-T}$ is constant. It is finite with probability one, and the algorithm stops at the first $T = 2^l\ge T^{\ast}$.
+
+    Next we show that the output has the distribution $\mu$. Since the inputs are reused, the output is the common value $Y$ of $F_{-T}$ for all $T\ge T^{\ast}$. Let $\sigma$ be any fixed configuration. For every $T$, we have $Y = F_{-T}(\sigma)$ on the event $T^{\ast}\le T$. Since $F_{-T}(\sigma)$ has the distribution $P^T(\sigma, \cdot)$, we obtain
+    \begin{equation*}
+        \left|\bbP(Y = \tau) - P^T(\sigma, \tau)\right|\le\bbP(T^{\ast} > T)\to 0,\quad T\to\infty.
+    \end{equation*}
+    The chain is ergodic, which means $P^T(\sigma, \tau)\to\mu(\tau)$, and therefore $\bbP(Y = \tau) = \mu(\tau)$.
+\end{proof}
+The reuse of the inputs $U_{-t}$ is essential, since with fresh inputs at each doubling, the output is biased in general. It is also essential to start in the past, because running two chains forward from the time zero until they meet gives a biased sample, as we show in Problem~\ref{Prb: 12-CFTP}.
+\begin{remark}[running time]
+    The algorithm stops at some $T < 2T^{\ast}$. All trials together use fewer than $2T$ updates of each of the two chains, therefore the work is less than $8T^{\ast}$ updates. Propp and Wilson also showed that the expected number of updates is at most of order $t_{\mathrm{mix}}\log n$, and under the condition~\eqref{EQ: 12-Dob}, Problem~\ref{Prb: 12-CFTP} gives an explicit bound of order $n\log n$.
+\end{remark}
+Coupling from the past applies to every monotone chain with a top state and a bottom state. For other chains, the $2^n$ trajectories cannot be followed, and other ideas are needed.
+\end{corrblock}
+
+\section{\texorpdfstring{\corr{Spin Glasses}}{Spin Glasses}}
+\begin{corrblock}
+\label{Sec: 12-Spi-Gla}
+In a ferromagnet, all couplings favor aligned spins, while in a spin glass, the couplings are random and have both signs. The standard model of a spin glass was proposed by~\cite{sherrington1975solvable}, and it is called the Sherrington--Kirkpatrick (SK) model.
+
+Let $A$ be a random symmetric matrix of size $n$ whose entries on and above the diagonal are independent with
+\begin{equation}
+    A_{ij} = A_{ji}\sim\cN\Big(0, \frac{1}{n}\Big),\quad i < j,\qquad A_{ii}\sim\cN\Big(0, \frac{2}{n}\Big).
+\end{equation}
+This distribution is called the Gaussian orthogonal ensemble, and we write $A\sim\mathrm{GOE}(n)$.
+\begin{definition}[SK model]
+    Let $\beta\ge 0$ be the inverse temperature. The SK Gibbs measure is
+    \begin{equation}\label{EQ: 12-SK}
+        \mu_\beta(\sigma) = \frac{1}{Z_\beta}\exp\Big(\frac{\beta}{2}\langle\sigma, A\sigma\rangle\Big),\quad\sigma\in\Omega = \{-1, +1\}^n,
+    \end{equation}
+    where the partition function $Z_\beta$ is the sum of the exponentials over all configurations.
+\end{definition}
+We draw the matrix once and then fix it, and a sampling algorithm receives it as input. A statement holds \emph{with high probability} if its probability over the draw of the matrix tends to one as $n\to\infty$. The SK measure is the quadratic measure~\eqref{EQ: 12-Qua} with $J = \beta A$ and $h = 0$, and as noted there, the diagonal of the coupling matrix does not change the measure.
+
+A positive coupling $A_{ij}$ favors equal spins $\sigma_i = \sigma_j$, and a negative one favors opposite spins.
+\begin{example}[frustration]
+    Let the three couplings between the first three spins be negative. Since
+    \begin{equation*}
+        (\sigma_1\sigma_2)(\sigma_2\sigma_3)(\sigma_1\sigma_3) = 1,
+    \end{equation*}
+    the three products cannot all be $-1$, and no configuration satisfies the three couplings at the same time. This is called \emph{frustration}.
+\end{example}
+Frustration creates many local maxima of $\langle\sigma, A\sigma\rangle$ with respect to single spin flips, and at low temperature, a local Markov chain can be trapped near them. For a general symmetric matrix $J$, the maximization of $\langle\sigma, J\sigma\rangle$ over the cube contains the maximum cut problem of graphs, which is NP-hard, therefore we cannot expect fast samplers for general matrices at all temperatures.
+
+The partition function cannot be computed by summation for large $n$, but its expectation over the matrix is explicit (Problem~\ref{Prb: 12-SK-Ann}),
+\begin{equation*}
+    \bbE Z_\beta = 2^ne^{n\beta^2/4}.
+\end{equation*}
+Jensen's inequality for the concave logarithm gives the annealed bound
+\begin{equation}\label{EQ: 12-Ann}
+    \frac{1}{n}\bbE\log Z_\beta\le\log 2 + \frac{\beta^2}{4}.
+\end{equation}
+For $\beta < 1$, the bound is sharp in the limit. In fact,~\cite{aizenman1987some} proved that
+\begin{equation}
+    \lim_{n\to\infty}\frac{1}{n}\log Z_\beta = \log 2 + \frac{\beta^2}{4}\quad\text{in probability},
+\end{equation}
+while for $\beta > 1$, the limit is strictly smaller.
+
+The transition at $\beta = 1$ is also visible in two independent samples from the SK measure.
+\begin{definition}[overlap]
+    The overlap of two configurations $\sigma, \tau\in\Omega$ is
+    \begin{equation*}
+        R(\sigma, \tau) = \frac{1}{n}\langle\sigma, \tau\rangle.
+    \end{equation*}
+\end{definition}
+For $\beta < 1$, the overlap of two independent samples concentrates at zero, which means that the two samples are almost orthogonal, while for $\beta > 1$, it does not concentrate. We may think of the measure for $\beta > 1$ as spread over many regions of the cube that are far apart, so that the overlap of two samples depends on whether they fall into the same region. This is called \emph{replica symmetry breaking}, and the high temperature phase $\beta < 1$ is called replica symmetric.
+\begin{remark}[Parisi formula]
+    The limit of the free energy at all temperatures was predicted by~\cite{parisi1979infinite} and proved by~\cite{talagrand2006parisi}. For a probability measure $\zeta$ on $[0, 1]$, we let $\Phi_\zeta(q, y)$ solve the backward parabolic equation
+    \begin{equation*}
+        \begin{aligned}
+            &\partial_q\Phi + \frac{\beta^2}{2}\left(\partial_{yy}\Phi + x(q)\left(\partial_y\Phi\right)^2\right) = 0,\quad 0\le q < 1,\\
+            &\Phi(1, y) = \log(2\cosh y),\qquad x(q) = \zeta([0, q]).
+        \end{aligned}
+    \end{equation*}
+    Then
+    \begin{equation}
+        \lim_{n\to\infty}\frac{1}{n}\bbE\log Z_\beta = \inf_\zeta\Big(\Phi_\zeta(0, 0) - \frac{\beta^2}{2}\int_0^1q\,x(q)\,dq\Big).
+    \end{equation}
+    If $\zeta$ is the point mass at zero, then $x(q) = 1$, and $e^\Phi$ solves the backward heat equation. Therefore
+    \begin{equation*}
+        e^{\Phi(0, y)} = \bbE\big[2\cosh(y + \beta Z)\big] = 2\cosh(y)e^{\beta^2/2},\quad Z\sim\cN(0, 1),
+    \end{equation*}
+    and the functional equals the annealed value,
+    \begin{equation*}
+        \Phi_\zeta(0, 0) - \frac{\beta^2}{2}\int_0^1q\,dq = \log 2 + \frac{\beta^2}{2} - \frac{\beta^2}{4} = \log 2 + \frac{\beta^2}{4}.
+    \end{equation*}
+    For $\beta < 1$, the infimum is attained at the point mass. For $\beta > 1$, the minimizer is a different measure, which describes the distribution of the overlap in Parisi's theory.
+\end{remark}
+Physicists expect that sampling from the SK measure is easy in the whole replica symmetric phase $\beta < 1$. We now study two samplers for it, the Glauber dynamics and algorithmic stochastic localization, together with their cost.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Glauber Dynamics at High Temperature}}{Glauber Dynamics at High Temperature}}
+\begin{corrblock}
+\label{SSec: 12-Gla-Hig}
+We first apply the Glauber dynamics to the quadratic measure with a dense coupling matrix $J$, where one step computes the local field~\eqref{EQ: 12-Loc-Fie} with $\cO(n)$ flops. Path coupling does not work for the SK model, since the row sums in its condition are large,
+\begin{equation*}
+    \sum_{j\neq i}\tanh\big(\beta|A_{ij}|\big)\approx\beta\sqrt{\frac{2n}{\pi}}.
+\end{equation*}
+Therefore path coupling only applies for $\beta = \cO(n^{-1/2})$. The absolute values do not see the cancellations between positive and negative couplings, but the eigenvalues of the coupling matrix do.
+
+The Glauber dynamics is a Gibbs sampler, whose eigenvalues are nonnegative. Therefore its absolute spectral gap equals its spectral gap $\gamma$. We denote the variance of $f$ in the $i$-th spin, with the other spins fixed, by
+\begin{equation*}
+    \var_i(f) = P_i(f^2) - (P_if)^2 = p_i(1 - p_i)\big(f(\sigma) - f(\sigma^{(i)})\big)^2,
+\end{equation*}
+where $p_i$ is the probability that the Glauber update sets $\sigma_i = +1$. Since $P_i$ is an orthogonal projection, we have
+\begin{equation*}
+    \langle f, (I - P_i)f\rangle_\mu = \bbE_\mu\var_i(f),
+\end{equation*}
+and the Dirichlet form is
+\begin{equation}\label{EQ: 12-Dir}
+    \cE(f, f) = \langle f, (I - P)f\rangle_\mu = \frac{1}{n}\sum_{i=1}^n\bbE_\mu\var_i(f).
+\end{equation}
+By~\eqref{EQ: 12-Gap-Var}, if the Poincar\'e inequality
+\begin{equation}
+    \var_\mu(f)\le C\,\cE(f, f)
+\end{equation}
+holds for all functions $f$, then $\gamma\ge 1/C$.
+
+The quadratic term couples all spins, and a Gaussian integral removes it.
+\begin{lemma}[Hubbard--Stratonovich]
+\label{Lem: 12-HS}
+    Let $J$ be symmetric positive definite, and let $h\in\bbR^n$.
+    \begin{enumerate}
+        \item For every $\sigma\in\bbR^n$,
+        \begin{equation}
+            \exp\Big(\frac{1}{2}\langle\sigma, J\sigma\rangle\Big) = \frac{1}{\sqrt{(2\pi)^n\det J}}\int_{\bbR^n}\exp\Big(-\frac{1}{2}\langle\phi, J^{-1}\phi\rangle + \langle\phi, \sigma\rangle\Big)d\phi.
+        \end{equation}
+        \item The measure~\eqref{EQ: 12-Qua} is a mixture of product measures,
+        \begin{equation}
+            \mu(\sigma) = \int_{\bbR^n}\rho(\phi)\,\nu_\phi(\sigma)\,d\phi,\qquad\nu_\phi(\sigma) = \prod_{i=1}^n\frac{e^{(\phi_i + h_i)\sigma_i}}{2\cosh(\phi_i + h_i)}.
+        \end{equation}
+        The mixing density is $\rho = e^{-V}/\int e^{-V}$ with
+        \begin{equation*}
+            V(\phi) = \frac{1}{2}\langle\phi, J^{-1}\phi\rangle - \sum_{i=1}^n\log\big(2\cosh(\phi_i + h_i)\big).
+        \end{equation*}
+        \item If $\|J\|_2 < 1$, then
+        \begin{equation}
+            \nabla^2V(\phi)\succeq\Big(\frac{1}{\|J\|_2} - 1\Big)I,\quad\phi\in\bbR^n.
+        \end{equation}
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    We complete the square,
+    \begin{equation*}
+        -\frac{1}{2}\langle\phi, J^{-1}\phi\rangle + \langle\phi, \sigma\rangle = -\frac{1}{2}\langle\phi - J\sigma, J^{-1}(\phi - J\sigma)\rangle + \frac{1}{2}\langle\sigma, J\sigma\rangle.
+    \end{equation*}
+    The Gaussian integral of the exponential of the first term is $\sqrt{(2\pi)^n\det J}$, which proves the first claim. We multiply this identity by $e^{\langle h, \sigma\rangle}$ and obtain
+    \begin{equation*}
+        \begin{aligned}
+            e^{\frac{1}{2}\langle\sigma, J\sigma\rangle + \langle h, \sigma\rangle} &= c\int_{\bbR^n}e^{-\frac{1}{2}\langle\phi, J^{-1}\phi\rangle}\prod_{i=1}^ne^{(\phi_i + h_i)\sigma_i}\,d\phi\\
+            &= c\int_{\bbR^n}e^{-V(\phi)}\nu_\phi(\sigma)\,d\phi,
+        \end{aligned}
+    \end{equation*}
+    where the constant $c$ does not depend on the spins. Summing over all configurations, we find $Z = c\int e^{-V}$, and the second claim follows. Finally, since
+    \begin{equation*}
+        \frac{d^2}{du^2}\log(2\cosh u) = 1 - \tanh^2u\in(0, 1],
+    \end{equation*}
+    we obtain
+    \begin{equation*}
+        \nabla^2V(\phi) = J^{-1} - \diag\big(1 - \tanh^2(\phi_i + h_i)\big)\succeq J^{-1} - I\succeq\Big(\frac{1}{\|J\|_2} - 1\Big)I.
+    \end{equation*}
+\end{proof}
+The second claim means that we may sample in two stages. We first draw $\phi$ from the mixing density $\rho$, and then we draw the spins independently from the product measure $\nu_\phi$, which is trivial. If $\|J\|_2 < 1$, the third claim shows that $\rho$ is strongly log-concave, and the Langevin algorithms for densities on $\bbR^n$ work well for it.
+
+The lemma also proves fast mixing of the Glauber dynamics itself. The following theorem was proved by~\cite{eldan2022spectral} with stochastic localization. We give a proof with the mixture of product measures, which was used by~\cite{bauerschmidt2019very} to prove a logarithmic Sobolev inequality under the same condition.
+\begin{theorem}[spectral condition]
+\label{Thm: 12-Spe-Con}
+    Let $J$ be symmetric with
+    \begin{equation*}
+        w = \lambda_{\max}(J) - \lambda_{\min}(J) < 1.
+    \end{equation*}
+    Then the Glauber dynamics for~\eqref{EQ: 12-Qua} has the spectral gap
+    \begin{equation}
+        \gamma\ge\frac{1 - w}{n},
+    \end{equation}
+    and its mixing time satisfies
+    \begin{equation}
+        t_{\mathrm{mix}}(\eps)\le\frac{n}{1 - w}\Big(n\log 2 + \frac{nw}{2} + 2\|h\|_1 + \log\frac{1}{\eps}\Big).
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    Adding a multiple of the identity to $J$ does not change the measure, therefore we may replace $J$ by
+    \begin{equation*}
+        J' = J - \big(\lambda_{\min}(J) - \eta\big)I,\qquad\eta I\preceq J'\preceq(w + \eta)I,
+    \end{equation*}
+    where $0 < \eta < 1 - w$. We apply Lemma~\ref{Lem: 12-HS} to $J'$ and consider the joint distribution of $(\phi, \sigma)$ with the density
+    \begin{equation*}
+        \rho(\phi)\nu_\phi(\sigma),\quad\phi\in\bbR^n,\quad\sigma\in\Omega,
+    \end{equation*}
+    whose marginal distribution of the spins is $\mu$. Given $\phi$, the spins are independent with the distribution $\nu_\phi$.
+
+    Let $f$ be a function on the cube, and let $g(\phi) = \bbE_{\nu_\phi}f$. The law of total variance gives
+    \begin{equation*}
+        \var_\mu(f) = \bbE_\rho\big[\var_{\nu_\phi}(f)\big] + \var_\rho(g).
+    \end{equation*}
+    We denote by $\var_i^\phi$ and $\mathrm{Cov}_i^\phi$ the variance and the covariance in the $i$-th spin under $\nu_\phi$, with the other spins fixed. Since $\nu_\phi$ is a product measure, the Efron--Stein inequality (Problem~\ref{Prb: 12-Efr-Ste}) bounds the first term,
+    \begin{equation*}
+        \var_{\nu_\phi}(f)\le\sum_{i=1}^n\bbE_{\nu_\phi}\var_i^\phi(f).
+    \end{equation*}
+    For the second term, the third claim of the lemma shows that $V$ is strongly convex with the constant
+    \begin{equation*}
+        \lambda = \frac{1}{w + \eta} - 1 > 0.
+    \end{equation*}
+    For such densities,~\cite{brascamp1976extensions} proved the Poincar\'e inequality
+    \begin{equation*}
+        \var_\rho(g)\le\frac{1}{\lambda}\bbE_\rho\|\nabla g\|_2^2.
+    \end{equation*}
+    To compute the gradient of $g$, we use $\partial_{\phi_i}\log\nu_\phi(\sigma) = \sigma_i - \bbE_{\nu_\phi}\sigma_i$ and obtain
+    \begin{equation*}
+        \partial_{\phi_i}g(\phi) = \mathrm{Cov}_{\nu_\phi}(f, \sigma_i) = \bbE_{\nu_\phi}\mathrm{Cov}_i^\phi(f, \sigma_i),
+    \end{equation*}
+    where the second identity holds because the $i$-th spin is independent of the others under $\nu_\phi$. By the Cauchy--Schwarz inequality and $\var_i^\phi(\sigma_i)\le 1$,
+    \begin{equation*}
+        \big(\partial_{\phi_i}g(\phi)\big)^2\le\bbE_{\nu_\phi}\big[\mathrm{Cov}_i^\phi(f, \sigma_i)^2\big]\le\bbE_{\nu_\phi}\var_i^\phi(f).
+    \end{equation*}
+    We insert both bounds into the law of total variance and obtain
+    \begin{equation*}
+        \var_\mu(f)\le\Big(1 + \frac{1}{\lambda}\Big)\sum_{i=1}^n\bbE_\rho\bbE_{\nu_\phi}\var_i^\phi(f).
+    \end{equation*}
+    Under the joint distribution, $\var_i^\phi(f)$ is the conditional variance of $f$ given $\phi$ and all spins except the $i$-th one. By the law of total variance, conditioning on fewer variables can only increase the expected conditional variance. We drop $\phi$ from the condition. Since the spins have the marginal distribution $\mu$, the conditional variance given the other spins is $\var_i(f)$, and we obtain
+    \begin{equation*}
+        \bbE_\rho\bbE_{\nu_\phi}\var_i^\phi(f)\le\bbE_\mu\var_i(f).
+    \end{equation*}
+    Since $1 + 1/\lambda = 1/(1 - w - \eta)$, the identity~\eqref{EQ: 12-Dir} gives the Poincar\'e inequality
+    \begin{equation*}
+        \var_\mu(f)\le\frac{n}{1 - w - \eta}\cE(f, f).
+    \end{equation*}
+    Therefore $\gamma\ge(1 - w - \eta)/n$, and we let $\eta\to 0$.
+
+    Since the eigenvalues of $P$ are nonnegative, we have $t_{\mathrm{rel}} = 1/\gamma$. For the mixing time, we write the measure with the matrix $J - \lambda_{\min}(J)I$, whose eigenvalues lie in $[0, w]$. The exponent then lies in the interval $[-\|h\|_1, nw/2 + \|h\|_1]$ for every configuration, therefore
+    \begin{equation*}
+        \min_{\sigma\in\Omega}\mu(\sigma)\ge 2^{-n}e^{-nw/2 - 2\|h\|_1},
+    \end{equation*}
+    and Theorem~\ref{Thm: 12-Rel} gives the bound on the mixing time.
+\end{proof}
+For the SK model, the spectral width is
+\begin{equation*}
+    w = \beta\big(\lambda_{\max}(A) - \lambda_{\min}(A)\big).
+\end{equation*}
+The extreme eigenvalues of a GOE matrix converge to $\pm 2$ as the size grows, and we refer to~\cite{anderson2010introduction} for a proof. Therefore the spectral width is close to $4\beta$ with high probability, and the theorem applies for $\beta < 1/4$. In this case, the Glauber dynamics needs $\cO(n^2 + n\log(1/\eps))$ steps for the accuracy $\eps$ in total variation. With $\cO(n)$ flops per step, one sample costs
+\begin{equation*}
+    \cO\Big(n^3 + n^2\log\frac{1}{\eps}\Big)\ \text{flops}.
+\end{equation*}
+\begin{example}[Curie--Weiss model]
+    It is easy to check that the coupling matrix of the Curie--Weiss model,
+    \begin{equation*}
+        J = \frac{\beta}{n}(\mathbf{1}\mathbf{1}^\top - I),
+    \end{equation*}
+    has the eigenvalues $\beta(n - 1)/n$ and $-\beta/n$, and its spectral width is $w = \beta$. Here the condition $w < 1$ reads $\beta < 1$, which is exactly the high temperature phase of this model.
+\end{example}
+For the SK model, $\beta = 1/4$ is a limit of the proof, not of the dynamics. Let $w > 1$. Then every positive definite shift $J'$ has a norm larger than one, and the Hessian of $V$ at $\phi = -h$,
+\begin{equation*}
+    \nabla^2V(-h) = (J')^{-1} - I,
+\end{equation*}
+has a negative eigenvalue, which means that the mixing density is not log-concave.
+\begin{remark}[beyond the spectral condition]
+    The mixing time bound of the last theorem is of order $n^2$ steps, while under the same condition $w < 1$,~\cite{anari2022entropic} proved that the Glauber dynamics mixes in $\cO(n\log n)$ steps.
+
+    For the SK model,~\cite{anari2024trickle} proved mixing in $\cO(n\log n)$ steps for $\beta$ up to about $0.295$, which is beyond $1/4$. \cite{boban2026rank} showed mixing in polynomial time for
+    \begin{equation*}
+        \beta\le\frac{1}{2} + \eps_0,
+    \end{equation*}
+    where $\eps_0 > 0$ is an absolute constant.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Algorithmic Stochastic Localization}}{Algorithmic Stochastic Localization}}
+\begin{corrblock}
+\label{SSec: 12-ASL}
+A different approach reduces sampling to the computation of means. Stochastic localization was introduced by~\cite{eldan2013thin} as a proof technique in high-dimensional probability, and~\cite{elalaoui2022sampling} turned it into a sampling algorithm for the SK model.
+
+Let $\mu$ be any probability measure on the cube, and let $\sigma\sim\mu$. Let $B_t$ be a standard Brownian motion in $n$ dimensions, independent of the spins. This means that $B_0 = 0$ and that the increments
+\begin{equation*}
+    B_t - B_s\sim\cN\big(0, (t - s)I\big),\quad s < t,
+\end{equation*}
+are independent of the path before the time $s$. We observe
+\begin{equation}\label{EQ: 12-Obs}
+    y_t = t\sigma + B_t,\quad t\ge 0.
+\end{equation}
+The noise in $y_t/t = \sigma + B_t/t$ has the covariance $I/t$, therefore the observation becomes more informative as time grows.
+\begin{definition}[tilted measure]
+    For $y\in\bbR^n$, the tilted measure and its mean are
+    \begin{equation}\label{EQ: 12-Til}
+        \mu_y(\sigma) = \frac{\mu(\sigma)e^{\langle y, \sigma\rangle}}{Z(y)},\qquad m(y) = \sum_{\sigma\in\Omega}\sigma\,\mu_y(\sigma),
+    \end{equation}
+    where $Z(y)$ is the normalization.
+\end{definition}
+It is not difficult to check by differentiation that
+\begin{equation*}
+    m(y) = \nabla\log Z(y),\qquad\nabla m(y) = \mathrm{Cov}_{\mu_y}(\sigma).
+\end{equation*}
+Therefore the mean is smooth and bounded, and its Lipschitz constant is the largest eigenvalue of the covariance matrices of the tilted measures.
+\begin{theorem}
+\label{Thm: 12-ASL}
+    Let $\mu$ be a probability measure on the cube, and let $y_t$ be the process~\eqref{EQ: 12-Obs}.
+    \begin{enumerate}
+        \item Let $0 < t_1 < \dots < t_k$. Given the observations at these times, the conditional distribution of $\sigma$ is the tilted measure $\mu_{y_{t_k}}$. In particular,
+        \begin{equation}
+            \bbE\big[\sigma\mid y_{t_1}, \dots, y_{t_k}\big] = m(y_{t_k}).
+        \end{equation}
+        \item The density $p_t$ of the observation solves the Fokker--Planck equation
+        \begin{equation}\label{EQ: 12-FP}
+            \partial_tp_t = -\nabla\cdot(m\,p_t) + \frac{1}{2}\Delta p_t,\quad t > 0.
+        \end{equation}
+        \item The componentwise sign of the observation satisfies
+        \begin{equation}
+            \bbP\big(\mathrm{sign}(y_t)\neq\sigma\big)\le\frac{n}{2}e^{-t/2},\quad t > 0.
+        \end{equation}
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    We set $t_0 = 0$ and
+    \begin{equation*}
+        \tau_j = t_j - t_{j-1},\qquad\Delta_j = y_{t_j} - y_{t_{j-1}},\quad j = 1, \dots, k.
+    \end{equation*}
+    Given $\sigma = s$, the increments are independent with $\Delta_j\sim\cN(\tau_js, \tau_jI)$. Since the observations and the increments determine each other, Bayes' formula gives
+    \begin{equation*}
+        \bbP\big(\sigma = s\mid y_{t_1}, \dots, y_{t_k}\big)\propto\mu(s)\prod_{j=1}^k\exp\Big(-\frac{\|\Delta_j - \tau_js\|_2^2}{2\tau_j}\Big).
+    \end{equation*}
+    Since $\|s\|_2^2 = n$, we have
+    \begin{equation*}
+        -\frac{\|\Delta_j - \tau_js\|_2^2}{2\tau_j} = -\frac{\|\Delta_j\|_2^2}{2\tau_j} + \langle\Delta_j, s\rangle - \frac{\tau_jn}{2},
+    \end{equation*}
+    where the first and the last term do not depend on $s$. The increments sum to $y_{t_k}$, therefore the conditional probability is proportional to $\mu(s)e^{\langle y_{t_k}, s\rangle}$, which proves the first claim.
+
+    Let $g_t$ be the density of $B_t$, then
+    \begin{equation*}
+        g_t(z) = (2\pi t)^{-n/2}e^{-\|z\|_2^2/(2t)},\qquad p_t(y) = \sum_{s\in\Omega}\mu(s)g_t(y - ts).
+    \end{equation*}
+    The heat kernel satisfies $\partial_tg_t = \frac{1}{2}\Delta g_t$. By the chain rule,
+    \begin{equation*}
+        \begin{aligned}
+            \partial_t\big[g_t(y - ts)\big] &= \frac{1}{2}\Delta g_t(y - ts) - \langle s, \nabla g_t(y - ts)\rangle\\
+            &= \frac{1}{2}\Delta_y\big[g_t(y - ts)\big] - \nabla_y\cdot\big(s\,g_t(y - ts)\big).
+        \end{aligned}
+    \end{equation*}
+    We multiply by $\mu(s)$ and sum over all configurations,
+    \begin{equation*}
+        \partial_tp_t(y) = \frac{1}{2}\Delta p_t(y) - \nabla\cdot\Big(\sum_{s\in\Omega}s\,\mu(s)g_t(y - ts)\Big).
+    \end{equation*}
+    By the first claim with one observation, the ratio $\mu(s)g_t(y - ts)/p_t(y)$ is the tilted probability $\mu_y(s)$, which means that the sum equals $m(y)p_t(y)$.
+
+    For the third claim, we have $\sigma_iy_{t, i} = t + \sigma_iB_{t, i}$, where $\sigma_iB_{t, i}\sim\cN(0, t)$. Therefore the $i$-th sign is wrong with the probability $\bbP(Z > \sqrt{t})$ for a standard normal $Z$. For $a\ge 0$, we substitute $x = a + u$ and obtain
+    \begin{equation*}
+        \bbP(Z > a) = \int_0^\infty\frac{e^{-(a + u)^2/2}}{\sqrt{2\pi}}du\le e^{-a^2/2}\int_0^\infty\frac{e^{-u^2/2}}{\sqrt{2\pi}}du = \frac{1}{2}e^{-a^2/2},
+    \end{equation*}
+    and we sum over the coordinates.
+\end{proof}
+The Fokker--Planck equation of the second claim is the equation for the density of the solution of the stochastic differential equation (SDE)
+\begin{equation}
+    dy_t = m(y_t)\,dt + dB_t,\qquad y_0 = 0.
+\end{equation}
+We may think of the SDE through its Euler--Maruyama approximation with the step $\delta$,
+\begin{equation}\label{EQ: 12-EM}
+    y_{k+1} = y_k + \delta\,m(y_k) + \sqrt{\delta}\,g_k,\qquad g_k\sim\cN(0, I_n),
+\end{equation}
+which converges to the solution as $\delta\to 0$. Since the mean is bounded and smooth, the SDE has a unique solution, whose density is the unique solution of the Fokker--Planck equation with the initial point mass at the origin. By the second claim, this is the density of $t\sigma + B_t$. Therefore the SDE produces a point with the distribution of $t\sigma + B_t$, although we never draw a configuration from $\mu$. By the third claim, the signs of the final point form a sample from $\mu$ up to the probability $\eps$, if the final time satisfies
+\begin{equation*}
+    T\ge 2\log\frac{n}{\eps}.
+\end{equation*}
+
+The first claim explains the drift. Given the observations up to the time $t$, the unknown velocity $\sigma$ of the process is distributed according to the tilted measure $\mu_{y_t}$. The exact increment over a short time $\delta$ is
+\begin{equation*}
+    y_{t+\delta} - y_t = \delta\sigma + (B_{t+\delta} - B_t),
+\end{equation*}
+and the Euler step replaces $\sigma$ by its conditional mean. Algorithm~\ref{ALG: 12-ASL} follows this recipe with an approximation $\widehat{m}$ of the mean.
+\begin{algorithm}[!htb]
+    \corrcolor
+    \SetAlgoLined
+    \caption{Algorithmic stochastic localization}
+    \label{ALG: 12-ASL}
+    \KwData{an approximation $\widehat{m}$ of the mean $m$ in~\eqref{EQ: 12-Til}, step $\delta > 0$, number of steps $K$}
+    \KwResult{approximate sample $\widehat{\sigma}\in\Omega$}
+    $y_0\gets 0$
+
+    \For{$k = 0, 1, \dots, K - 1$}{
+        draw $g_k\sim\cN(0, I_n)$
+
+        $y_{k+1}\gets y_k + \delta\,\widehat{m}(y_k) + \sqrt{\delta}\,g_k$
+    }
+    draw $\widehat{\sigma}_i\in\{-1, +1\}$ independently with $\bbE\widehat{\sigma}_i = \widehat{m}_i(y_K)$, $i = 1, \dots, n$
+\end{algorithm}
+
+The algorithm calls the mean $K$ times, and all the difficulty lies there, since the exact mean is a sum over all configurations. For the SK model, the tilted measure
+\begin{equation*}
+    \mu_y(\sigma)\propto\exp\Big(\frac{\beta}{2}\langle\sigma, A\sigma\rangle + \langle y, \sigma\rangle\Big)
+\end{equation*}
+is again an SK measure, now with an external field. At high temperature, its mean approximately solves the TAP equations of spin glass theory,
+\begin{equation}
+    m = \tanh\big(y + \beta Am - \beta^2(1 - q)m\big),\qquad q = \frac{1}{n}\|m\|_2^2,
+\end{equation}
+where the hyperbolic tangent acts componentwise. The term $\beta Am$ is the mean field of the other spins, and the last term, which is called the Onsager reaction term, removes the part of this field that is caused by the spin itself.
+
+To solve the TAP equations, the algorithm uses a version of the approximate message passing (AMP) iteration of~\cite{bolthausen2014iterative}. It starts with $z^0 = m^{-1} = 0$ and computes
+\begin{equation}\label{EQ: 12-AMP}
+    \begin{aligned}
+        m^k &= \tanh(z^k),\qquad b_k = \frac{\beta^2}{n}\sum_{i=1}^n\big(1 - (m^k_i)^2\big),\\
+        z^{k+1} &= \beta Am^k + y - b_km^{k-1}.
+    \end{aligned}
+\end{equation}
+At a fixed point, we have $b_k = \beta^2(1 - q)$, and the iterate solves the TAP equations. Each iteration costs one matrix-vector product, which is $\cO(n^2)$ flops. After the AMP iterations, the algorithm takes a few steps of a descent method on a TAP free energy. The stationary points of this function solve the TAP equations when $q$ is treated as a parameter. The extra steps are needed in the proof.
+
+We measure the accuracy in a weaker distance than the total variation distance.
+\begin{definition}[Wasserstein distance]
+    Let $\mu$ and $\nu$ be probability measures on $\bbR^n$ with finite second moments. Their Wasserstein distance is
+    \begin{equation}\label{EQ: 12-W2}
+        W_2(\mu, \nu) = \inf\Big\{\big(\bbE\|X - Y\|_2^2\big)^{1/2} : X\sim\mu,\ Y\sim\nu\Big\},
+    \end{equation}
+    where the infimum is over all couplings of the two measures, and the normalized distance is $W_{2,n} = W_2/\sqrt{n}$.
+\end{definition}
+For two configurations, the squared distance is four times the number of coordinates in which they differ. Therefore $W_{2,n}(\mu, \nu)^2/4$ is the smallest expected fraction of disagreeing coordinates over all couplings. A coupling with $\bbP(X\neq Y) = \|\mu - \nu\|_{\mathrm{TV}}$ gives
+\begin{equation*}
+    W_{2,n}(\mu, \nu)^2\le 4\|\mu - \nu\|_{\mathrm{TV}}.
+\end{equation*}
+\begin{example}[a single spin flip]
+    The converse fails. Let $\mu$ be concentrated on the configurations whose first spin is $+1$, and let $\nu$ be its image under the flip of the first spin. Then the total variation distance is one, but the flip of the first spin couples the two measures with $\|X - Y\|_2 = 2$, which gives
+    \begin{equation*}
+        W_{2,n}(\mu, \nu)\le\frac{2}{\sqrt{n}}.
+    \end{equation*}
+\end{example}
+\begin{definition}[stability]
+    Let $A'$ be an independent copy of $A$, and let $s > 0$ be small. A sampling algorithm is called \emph{stable} if the distribution of its output changes little in the normalized Wasserstein distance when we replace $A$ by
+    \begin{equation*}
+        \sqrt{1 - s^2}A + sA'.
+    \end{equation*}
+\end{definition}
+Algorithmic stochastic localization with the AMP mean and fixed parameters is stable. The following theorem was proved in the same paper of El Alaoui, Montanari and Sellke.
+\begin{theorem}
+    Let $A\sim\mathrm{GOE}(n)$, and let $\mu_\beta$ be the SK measure.
+    \begin{enumerate}
+        \item Let $\beta < 1/2$ and $\eps > 0$. There are parameters of Algorithm~\ref{ALG: 12-ASL} with the AMP mean, independent of $n$, such that with high probability, the distribution $\mu^{\mathrm{alg}}$ of the output satisfies
+        \begin{equation}
+            W_{2,n}(\mu^{\mathrm{alg}}, \mu_\beta)\le\eps.
+        \end{equation}
+        The total cost is $\cO(n^2)$ flops.
+        \item For $\beta > 1$, no stable algorithm can sample from the SK measure in the normalized Wasserstein distance.
+    \end{enumerate}
+\end{theorem}
+The cost $\cO(n^2)$ is the cost of reading the matrix. The condition $\beta < 1/2$ comes from the convexity of the TAP free energy, whose Hessian for a fixed parameter $q\in[0, 1]$ is
+\begin{equation*}
+    -\beta A + \diag\big((1 - m_i^2)^{-1}\big) + \beta^2(1 - q)I\succeq\big(1 - \beta\lambda_{\max}(A)\big)I,
+\end{equation*}
+where $\lambda_{\max}(A)\to 2$. The second claim of the theorem comes from disorder chaos. For $\beta > 1$, the Gibbs measure itself is not stable, since a small change of the matrix moves it by a normalized Wasserstein distance that is bounded below.
+
+The Glauber dynamics run for many steps does not seem to be stable, and its failure at low temperature has a different proof.
+\begin{remark}[low temperature]
+    \cite{sellke2025exponentially} showed that for $\beta$ above an absolute constant, the mixing time of the Glauber dynamics for the SK model grows exponentially in $n$. With high probability, it is at least
+    \begin{equation*}
+        e^{c\beta n},
+    \end{equation*}
+    where $c > 0$ is an absolute constant. The proof is a bottleneck argument with configurations in which almost every single spin flip lowers the exponent by at least a fixed amount.
+\end{remark}
+\begin{remark}[the whole replica symmetric phase]
+    \cite{celentano2024sudakov} proved that the TAP free energy is convex near the AMP output for all $\beta < 1$. As a consequence, algorithmic stochastic localization with the AMP mean samples in the normalized Wasserstein distance for all $\beta < 1$. \cite{elalaoui2025sampling} proved the same result for a related algorithm, which discretizes a denoising diffusion and also computes the mean by AMP.
+\end{remark}
+\begin{remark}[spherical spin glasses]
+    In spherical spin glasses, the configuration lies on the sphere
+    \begin{equation*}
+        \|\sigma\|_2^2 = n
+    \end{equation*}
+    instead of the cube. For these models,~\cite{huang2024sampling} gave an algorithm with vanishing error in total variation, which uses a more accurate estimator of the mean and runs in polynomial time under a condition on the model. For the quadratic energy $\frac{\beta}{2}\langle\sigma, A\sigma\rangle$ on the sphere, the condition reads $\beta < 1$.
+\end{remark}
+\begin{remark}[diffusion models]
+    For a measure on $\bbR^n$ instead of the cube, the same construction works with the posterior mean
+    \begin{equation*}
+        m(y, t) = \bbE[\sigma\mid y_t = y],
+    \end{equation*}
+    which now depends on time. Let $g_t$ be the density of $B_t$. Then the density of $y_t$ is the Gaussian mixture $p_t(y) = \bbE g_t(y - t\sigma)$, and differentiation gives
+    \begin{equation*}
+        m(y, t) = \frac{y}{t} + \nabla\log p_t(y).
+    \end{equation*}
+    The posterior mean is also the best predictor of $\sigma$ in the mean square sense,
+    \begin{equation*}
+        m(\cdot, t) = \argmin_f\bbE\|\sigma - f(t\sigma + B_t)\|_2^2.
+    \end{equation*}
+    In machine learning, the target measure is only known through samples, for example images. We fit a neural network to this least squares problem with the training samples and run the Euler--Maruyama method with the network in place of the posterior mean. After a change of variables, this is the method of denoising diffusion models, as explained by~\cite{montanari2023sampling}.
+\end{remark}
+\begin{remark}[recent preprints]
+    \cite{du2026sampling} showed that simulated annealing samples from the SK measure for every $\beta < 1$. In their scheme, the inverse temperature increases from zero in steps of order $1/n$. At each inverse temperature, the Glauber dynamics runs for $\cO(n\log n)$ steps. For every fixed $a > 0$, with probability at least $1 - n^{-a}$ over the matrix, the distribution $\mu^{\mathrm{alg}}$ of the output satisfies
+    \begin{equation*}
+        \|\mu^{\mathrm{alg}} - \mu_\beta\|_{\mathrm{TV}}\le n^{-a}.
+    \end{equation*}
+
+    \cite{lee2026potential} gave a polynomial-time algorithm for the SK model with vanishing error in total variation for every $\beta < 1$. It combines algorithmic stochastic localization with rejection sampling over the whole path, based on Jarzynski's equality. Its analysis uses the convexity of the TAP free energy for $\beta < 1$.
+
+    \cite{naghdi2026almost} proved a general convergence theorem for algorithmic stochastic localization with randomized rounding. If the tilted means are estimated with polynomially small error, uniformly in the tilt, then polynomially many steps give a polynomially small error in total variation. The paper applies the theorem to a quantum spin glass.
+
+    \cite{bandeira2026mixing} showed that for every fixed $\beta$, the Glauber dynamics for the SK model mixes in polynomial time if the external field is sufficiently strong, where the required strength does not depend on $n$.
+\end{remark}
+\end{corrblock}
+
+\section{\texorpdfstring{\corr{Langevin and Hamiltonian Monte Carlo}}{Langevin and Hamiltonian Monte Carlo}}
+\begin{corrblock}
+\label{Sec: 12-Lan}
+We now sample from a density on $\bbR^d$,
+\begin{equation}
+    \pi(x) = \frac{1}{Z}e^{-U(x)},\qquad Z = \int_{\bbR^d}e^{-U(x)}\,dx,
+\end{equation}
+where we can evaluate the gradient of the potential $U$, but not the normalization $Z$. Posterior distributions in Bayesian statistics have this form, and so has the mixing density of the Hubbard--Stratonovich lemma. The Langevin diffusion is the SDE
+\begin{equation}
+    dX_t = -\nabla U(X_t)\,dt + \sqrt{2}\,dB_t.
+\end{equation}
+As for stochastic localization, the density of $X_t$ solves a Fokker--Planck equation, which is now
+\begin{equation*}
+    \partial_tp_t = \nabla\cdot\big(p_t\nabla U + \nabla p_t\big).
+\end{equation*}
+Since $\nabla\pi = -\pi\nabla U$, the right side vanishes for $p_t = \pi$, therefore $\pi$ is a stationary distribution.
+\begin{definition}[unadjusted Langevin algorithm]
+    The Euler--Maruyama method with the step $h$ for the Langevin diffusion is the unadjusted Langevin algorithm (ULA)
+    \begin{equation}\label{EQ: 12-ULA}
+        x_{k+1} = x_k - h\nabla U(x_k) + \sqrt{2h}\,\xi_{k+1},\qquad\xi_{k+1}\sim\cN(0, I_d),
+    \end{equation}
+    where the Gaussian vectors are independent.
+\end{definition}
+Without the noise, this is gradient descent with the step length $h$, whose iterates converge to the minimizer of the potential. The noise spreads them over $\pi$. One step costs one gradient and $d$ Gaussian random numbers. There is no rejection, but the target is not exactly stationary.
+
+We denote by $\mu P_h$ the distribution after one step from the initial distribution $\mu$. We use the notions of strong convexity and smoothness of Section~\ref{Sec: 10-Fix}. Since $\mu$ denotes measures here, we write $\alpha$ for the constant of strong convexity. The following theorem is a simple version of the nonasymptotic bounds of~\cite{dalalyan2017theoretical} and~\cite{durmus2017nonasymptotic} in high dimension. We state it in the Wasserstein distance.
+\begin{theorem}
+\label{Thm: 12-ULA}
+    Let $U$ be twice continuously differentiable, $\alpha$-strongly convex and $L$-smooth. Let the step satisfy $0 < h\le 1/L$.
+    \begin{enumerate}
+        \item For all probability measures $\mu$ and $\nu$ with finite second moments,
+        \begin{equation}
+            W_2(\mu P_h, \nu P_h)\le\Big(1 - \frac{\alpha h}{2}\Big)W_2(\mu, \nu).
+        \end{equation}
+        \item ULA has a unique stationary distribution $\pi_h$, and
+        \begin{equation}
+            W_2(\mu P_h^k, \pi_h)\le\Big(1 - \frac{\alpha h}{2}\Big)^kW_2(\mu, \pi_h).
+        \end{equation}
+        \item The bias satisfies
+        \begin{equation}
+            W_2(\pi_h, \pi)\le\frac{3L}{\alpha}\sqrt{dh}.
+        \end{equation}
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    Let $(X, Y)$ be a coupling of the two measures, and let
+    \begin{equation*}
+        e = X - Y,\qquad g = \nabla U(X) - \nabla U(Y).
+    \end{equation*}
+    We run one step of ULA from both points with the same noise, then the new points satisfy $X' - Y' = e - hg$. By Theorem~\ref{Thm: 10-Co-Coer-Str}, as in the proof of the convergence of gradient descent,
+    \begin{equation*}
+        \begin{aligned}
+            \|e - hg\|_2^2 &= \|e\|_2^2 - 2h\langle g, e\rangle + h^2\|g\|_2^2\\
+            &\le\Big(1 - \frac{2h\alpha L}{\alpha + L}\Big)\|e\|_2^2 + h\Big(h - \frac{2}{\alpha + L}\Big)\|g\|_2^2\\
+            &\le(1 - h\alpha)\|e\|_2^2\le\Big(1 - \frac{\alpha h}{2}\Big)^2\|e\|_2^2,
+        \end{aligned}
+    \end{equation*}
+    where we used $h\le 1/L\le 2/(\alpha + L)$ and $2L\ge\alpha + L$. We take expectations and the infimum over the couplings, which proves the first claim.
+
+    The first claim makes one step of ULA a contraction in the Wasserstein distance. The space of probability measures with finite second moments is complete in this distance. By the Banach fixed-point theorem, there is a unique stationary distribution, and the second claim follows from the first one.
+
+    For the bias, we start the Langevin diffusion in its stationary distribution, so that every $X_t$ has the distribution $\pi$. One step of ULA from $X_0$ with the same Brownian motion gives
+    \begin{equation*}
+        \begin{aligned}
+            x_1 &= X_0 - h\nabla U(X_0) + \sqrt{2}B_h\sim\pi P_h,\\
+            X_h &= X_0 - \int_0^h\nabla U(X_s)\,ds + \sqrt{2}B_h\sim\pi.
+        \end{aligned}
+    \end{equation*}
+    We write $\|Z\|_{L^2} = (\bbE\|Z\|_2^2)^{1/2}$. Since the gradient is $L$-Lipschitz,
+    \begin{equation*}
+        \|X_h - x_1\|_{L^2} = \Big\|\int_0^h\big(\nabla U(X_s) - \nabla U(X_0)\big)ds\Big\|_{L^2}\le L\int_0^h\|X_s - X_0\|_{L^2}\,ds.
+    \end{equation*}
+    Integration by parts and $\nabla^2U\preceq LI$ give
+    \begin{equation*}
+        \bbE_\pi\|\nabla U\|_2^2 = \frac{1}{Z}\int_{\bbR^d}\langle\nabla U, -\nabla e^{-U}\rangle\,dx = \bbE_\pi\Delta U\le Ld.
+    \end{equation*}
+    Since every $X_r$ has the distribution $\pi$, we obtain
+    \begin{equation*}
+        \|X_s - X_0\|_{L^2}\le\int_0^s\|\nabla U(X_r)\|_{L^2}\,dr + \sqrt{2}\|B_s\|_{L^2}\le s\sqrt{Ld} + \sqrt{2ds}.
+    \end{equation*}
+    We integrate over $s\in[0, h]$ and use $hL\le 1$,
+    \begin{equation*}
+        W_2(\pi P_h, \pi)\le\|X_h - x_1\|_{L^2}\le L\Big(\frac{h^2\sqrt{Ld}}{2} + \frac{2\sqrt{2}}{3}h^{3/2}\sqrt{d}\Big)\le\frac{3}{2}L\sqrt{d}\,h^{3/2}.
+    \end{equation*}
+    Finally, by the triangle inequality and the first claim,
+    \begin{equation*}
+        W_2(\pi_h, \pi)\le W_2(\pi_hP_h, \pi P_h) + W_2(\pi P_h, \pi)\le\Big(1 - \frac{\alpha h}{2}\Big)W_2(\pi_h, \pi) + \frac{3}{2}L\sqrt{d}\,h^{3/2},
+    \end{equation*}
+    which gives the third claim.
+\end{proof}
+The theorem gives the cost of ULA. Let $\eps > 0$, and let $R$ bound the Wasserstein distance between the initial distribution and $\pi_h$. We choose
+\begin{equation*}
+    h = \frac{\alpha^2\eps^2}{36L^2d},\qquad k = \frac{72L^2d}{\alpha^3\eps^2}\log\frac{2R}{\eps},
+\end{equation*}
+then the bias bound of the theorem equals $\eps/2$, and the contraction gives
+\begin{equation*}
+    \Big(1 - \frac{\alpha h}{2}\Big)^kR\le e^{-\alpha hk/2}R = \frac{\eps}{2}.
+\end{equation*}
+Therefore the error in $W_2$ is at most $\eps$ after $k$ gradient evaluations, for small $\eps$. Since $\pi_h\neq\pi$, the step must shrink with the dimension and the accuracy.
+\begin{example}[Gaussian target]
+    Let $U(x) = \frac{\alpha}{2}\|x\|_2^2$, so that $L = \alpha$. Then ULA is
+    \begin{equation*}
+        x_{k+1} = (1 - h\alpha)x_k + \sqrt{2h}\,\xi_{k+1}.
+    \end{equation*}
+    For $0 < h\alpha < 2$, the stationary distribution is $\cN(0, s^2I)$, whose variance satisfies
+    \begin{equation*}
+        s^2 = (1 - h\alpha)^2s^2 + 2h,\qquad s^2 = \frac{2h}{1 - (1 - h\alpha)^2} = \frac{1}{\alpha(1 - h\alpha/2)}.
+    \end{equation*}
+    The coupling $Y = s\sqrt{\alpha}X$ of the two distributions gives
+    \begin{equation*}
+        W_2(\pi_h, \pi)\le\sqrt{\frac{d}{\alpha}}\Big(\frac{1}{\sqrt{1 - h\alpha/2}} - 1\Big) = \sqrt{\frac{d}{\alpha}}\Big(\frac{h\alpha}{4} + \cO(h^2)\Big).
+    \end{equation*}
+    The bias is $\cO(h)$, which is better than the bound $\cO(\sqrt{h})$ of the theorem.
+\end{example}
+The first order holds in general if the Hessian of the potential is Lipschitz continuous. In fact,~\cite{durmus2019high} proved the bound
+\begin{equation*}
+    W_2(\pi_h, \pi)\le Ch,
+\end{equation*}
+where the constant depends on $\alpha$, $L$ and the Lipschitz constant of the Hessian, and it grows at most linearly with the dimension.
+
+A Metropolis--Hastings correction removes the bias. We use the step of ULA as a proposal with the density
+\begin{equation*}
+    q(x, y) = (4\pi h)^{-d/2}\exp\Big(-\frac{\|y - x + h\nabla U(x)\|_2^2}{4h}\Big),
+\end{equation*}
+and accept the proposal with the probability
+\begin{equation}\label{EQ: 12-MALA}
+    a(x, y) = \min\Big\{1, \frac{e^{-U(y)}q(y, x)}{e^{-U(x)}q(x, y)}\Big\},
+\end{equation}
+in which the unknown normalization cancels. This is the \emph{Metropolis-adjusted Langevin algorithm} (MALA), for which the target is exactly stationary. One step costs one gradient and one value of the potential.
+
+Hamiltonian Monte Carlo (HMC) uses the gradient in a different way. It adds a momentum $p\in\bbR^d$ and samples from the extended density
+\begin{equation}
+    \widetilde{\pi}(x, p)\propto e^{-H(x, p)},\qquad H(x, p) = U(x) + \frac{1}{2}\|p\|_2^2.
+\end{equation}
+Under this density, the position has the distribution $\pi$, and the momentum is standard Gaussian and independent of the position. The Hamiltonian system
+\begin{equation}\label{EQ: 12-Ham}
+    x' = p,\qquad p' = -\nabla U(x)
+\end{equation}
+preserves the energy, since
+\begin{equation*}
+    \frac{d}{dt}H(x, p) = \langle\nabla U(x), p\rangle - \langle p, \nabla U(x)\rangle = 0.
+\end{equation*}
+We cannot compute its flow exactly, but we can compute the flows of the two parts of the energy. The potential part moves only the momentum, and the kinetic part moves only the position,
+\begin{equation*}
+    K_t(x, p) = \big(x, p - t\nabla U(x)\big),\qquad D_t(x, p) = (x + tp, p).
+\end{equation*}
+The Strang splitting gives the leapfrog step
+\begin{equation*}
+    \Phi_h = K_{h/2}\circ D_h\circ K_{h/2},
+\end{equation*}
+that is,
+\begin{equation}\label{EQ: 12-Lea}
+    p_{1/2} = p - \frac{h}{2}\nabla U(x),\qquad x^+ = x + hp_{1/2},\qquad p^+ = p_{1/2} - \frac{h}{2}\nabla U(x^+).
+\end{equation}
+\begin{example}[quadratic potential]
+    For $U(x) = \frac{1}{2}\langle x, Qx\rangle$, the Hamiltonian system is linear with the matrix $\cA + \cB$, where
+    \begin{equation*}
+        \cA = \begin{pmatrix}0 & I\\ 0 & 0\end{pmatrix},\qquad\cB = \begin{pmatrix}0 & 0\\ -Q & 0\end{pmatrix}.
+    \end{equation*}
+    It is easy to check that both matrices square to zero, therefore the two substeps are the exponentials
+    \begin{equation*}
+        D_t = e^{t\cA},\qquad K_t = e^{t\cB},
+    \end{equation*}
+    and the leapfrog step is exactly the Strang splitting
+    \begin{equation*}
+        \Phi_h = e^{h\cB/2}e^{h\cA}e^{h\cB/2}.
+    \end{equation*}
+    By Theorem~\ref{Thm: 11-Lie-Tro}, with the roles of the two matrices exchanged, its global error is $\cO(h^2)$.
+\end{example}
+The same order holds for general smooth potentials (Problem~\ref{Prb: 12-Lea}).
+\begin{definition}[Hamiltonian Monte Carlo]
+    One step of HMC from the position $x$ draws a fresh standard Gaussian momentum $p$ and computes $N$ leapfrog steps,
+    \begin{equation*}
+        (x^\ast, p^\ast) = \Phi_h^N(x, p).
+    \end{equation*}
+    It accepts the new position $x^\ast$ with the probability
+    \begin{equation}
+        \min\big\{1, e^{H(x, p) - H(x^\ast, p^\ast)}\big\},
+    \end{equation}
+    and otherwise it keeps the old position $x$.
+\end{definition}
+The method was introduced by~\cite{duane1987hybrid} for lattice field theory.
+\begin{theorem}
+\label{Thm: 12-HMC}
+    Let $U$ be twice continuously differentiable, and let $R(x, p) = (x, -p)$ flip the momentum.
+    \begin{enumerate}
+        \item The leapfrog step is a bijection with $\det\nabla\Phi_h = 1$.
+        \item It is reversible, $R\circ\Phi_h\circ R = \Phi_h^{-1}$.
+        \item The extended density $\widetilde{\pi}$ is stationary for HMC. In particular, $\pi$ is stationary for the position.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    The Jacobian matrices of the two substeps are
+    \begin{equation*}
+        \nabla K_t = \begin{pmatrix}I & 0\\ -t\nabla^2U(x) & I\end{pmatrix},\qquad\nabla D_t = \begin{pmatrix}I & tI\\ 0 & I\end{pmatrix}.
+    \end{equation*}
+    Both are block triangular with the determinant one, and the inverses of the substeps are $K_{-t}$ and $D_{-t}$, therefore the chain rule proves the first claim. For the second claim, we compute
+    \begin{equation*}
+        \begin{aligned}
+            R\circ K_t\circ R(x, p) &= R\big(x, -p - t\nabla U(x)\big) = K_{-t}(x, p),\\
+            R\circ D_t\circ R(x, p) &= R(x - tp, -p) = D_{-t}(x, p),
+        \end{aligned}
+    \end{equation*}
+    and since $R\circ R$ is the identity, we obtain
+    \begin{equation*}
+        R\circ\Phi_h\circ R = K_{-h/2}\circ D_{-h}\circ K_{-h/2} = \Phi_h^{-1}.
+    \end{equation*}
+
+    For the third claim, the momentum refreshment preserves $\widetilde{\pi}$, since the momentum is independent of the position under $\widetilde{\pi}$. Let $\Psi = R\circ\Phi_h^N$, then the second claim gives
+    \begin{equation*}
+        \Psi\circ\Psi = R\circ\Phi_h^N\circ R\circ\Phi_h^N = \Phi_h^{-N}\circ\Phi_h^N = I,
+    \end{equation*}
+    and $\det\nabla\Psi = \pm 1$ by the first claim. Since $H(Rz) = H(z)$, the acceptance probability of HMC at $z = (x, p)$ is
+    \begin{equation*}
+        a(z) = \min\Big\{1, \frac{\widetilde{\pi}(\Psi z)}{\widetilde{\pi}(z)}\Big\}.
+    \end{equation*}
+    We may propose $\Psi z$ instead of $\Phi_h^Nz$, because the momentum is discarded after the step. Let $f$ and $g$ be bounded functions. We substitute $z = \Psi w$, whose Jacobian determinant has absolute value one, and obtain
+    \begin{equation*}
+        \begin{aligned}
+            \int f(z)g(\Psi z)a(z)\widetilde{\pi}(z)\,dz &= \int f(z)g(\Psi z)\min\{\widetilde{\pi}(z), \widetilde{\pi}(\Psi z)\}\,dz\\
+            &= \int f(\Psi w)g(w)\min\{\widetilde{\pi}(\Psi w), \widetilde{\pi}(w)\}\,dw,
+        \end{aligned}
+    \end{equation*}
+    which is symmetric in $f$ and $g$. The rejected proposals contribute $\int fg(1 - a)\widetilde{\pi}\,dz$, which is symmetric as well. Therefore the accept--reject step satisfies detailed balance with respect to $\widetilde{\pi}$, and $\widetilde{\pi}$ is stationary.
+\end{proof}
+Since the exact Hamiltonian flow preserves the energy, the rejections come only from the energy error of the leapfrog steps, and the acceptance probability is at least
+\begin{equation*}
+    e^{-|H(\Phi_h^N(z)) - H(z)|}\ge 1 - \big|H(\Phi_h^N(z)) - H(z)\big|.
+\end{equation*}
+For a fixed time $T = Nh$, the energy error is $\cO(h^2)$ on bounded sets. Therefore HMC accepts most proposals for small steps. One step of HMC costs $N$ gradient evaluations.
+\end{corrblock}
+\section{\texorpdfstring{\corr{Exercises}}{Exercises}}
+\begin{corrblock}
+\subsection{\texorpdfstring{\corr{Theoretical Part}}{Theoretical Part}}
+\begin{problem}[submultiplicativity]
+\label{Prb: 12-Sub-Mul}
+    Let $P$ be ergodic with the stationary distribution $\pi$, and let
+    \begin{equation*}
+        \bar{d}(t) = \max_{x, y\in\Omega}\|P^t(x, \cdot) - P^t(y, \cdot)\|_{\mathrm{TV}}.
+    \end{equation*}
+    \begin{enumerate}
+        \item Let $\mu$ and $\nu$ be distributions on $\Omega$, and let $\delta$ be their total variation distance. Construct a coupling $(X, Y)$ with
+        \begin{equation*}
+            \bbP(X\neq Y) = \delta.
+        \end{equation*}
+        Hint: with probability $1 - \delta$, draw $X = Y$ from the distribution
+        \begin{equation*}
+            \frac{\min(\mu, \nu)}{1 - \delta}.
+        \end{equation*}
+        Otherwise, draw $X$ and $Y$ independently from the normalized positive parts of $\mu - \nu$ and $\nu - \mu$.
+        \item Show that $d(t)\le\bar{d}(t)\le 2d(t)$.
+        \item Show that $\bar{d}(s + t)\le\bar{d}(s)\bar{d}(t)$. Hint: couple the two chains at the time $s$ as in 1. If they differ, couple the next $t$ steps as in 1 again.
+        \item Conclude that $d(kt_{\mathrm{mix}})\le 2^{-k}$ and prove~\eqref{EQ: 12-Mix-Eps}.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[variance of ergodic averages]
+\label{Prb: 12-Erg-Var}
+    Let $P$ be ergodic and reversible with respect to $\pi$, and let $X_0$ have the distribution $\pi$. For a function $f:\Omega\to\bbR$, we write
+    \begin{equation*}
+        \bar{f} = f - \bbE_{\pi}f.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that
+        \begin{equation*}
+            \mathrm{Cov}\left(f(X_s), f(X_t)\right) = \langle\bar{f}, P^{|t-s|}\bar{f}\rangle_{\pi}.
+        \end{equation*}
+        \item Expand $\bar{f} = \sum_{j\ge 2}c_j\phi_j$ in the eigenfunctions of $P$ and show that
+        \begin{equation*}
+            \var\Big(\frac{1}{m}\sum_{t=1}^mf(X_t)\Big)\le\frac{2 - \gamma_{\ast}}{\gamma_{\ast}}\,\frac{\var_{\pi}(f)}{m}\le\frac{2t_{\mathrm{rel}}}{m}\var_{\pi}(f).
+        \end{equation*}
+        Hint: for $|\lambda| < 1$,
+        \begin{equation*}
+            \sum_{s,t=1}^m\lambda^{|t-s|}\le m\,\frac{1 + |\lambda|}{1 - |\lambda|}.
+        \end{equation*}
+        \item Compare with the variance $\var_{\pi}(f)/m$ of the mean of $m$ independent samples. How many steps of the chain give the accuracy of $m$ independent samples?
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[spectrum of the hypercube walk]
+\label{Prb: 12-Hyp}
+    Let $P$ be the random walk of Example~\ref{Ex: 12-Hyp}. For $S\subset\{1,\dots,n\}$, let
+    \begin{equation*}
+        \chi_S(x) = \prod_{i\in S}x_i,\qquad\chi_{\emptyset} = 1.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that the $2^n$ functions $\chi_S$ are orthonormal in $\langle\cdot, \cdot\rangle_{\pi}$, and that
+        \begin{equation*}
+            P\chi_S = \left(1 - \frac{|S|}{n}\right)\chi_S.
+        \end{equation*}
+        Conclude that $t_{\mathrm{rel}} = n$.
+        \item Write down the bounds of Theorem~\ref{Thm: 12-Rel} for $t_{\mathrm{mix}}$ and compare them with the bound $\lceil n\log(4n)\rceil$ of Example~\ref{Ex: 12-Hyp}. Which factor makes the upper bound of this theorem too large?
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[random cluster representation]
+\label{Prb: 12-ES}
+    Let $\nu$ be the Edwards--Sokal measure~\eqref{EQ: 12-ES}.
+    \begin{enumerate}
+        \item Show that the distribution of $\omega$ is
+        \begin{equation*}
+            \nu(\omega) = \frac{1}{Z_{\mathrm{ES}}}p^{|\omega|}(1 - p)^{|E| - |\omega|}2^{k(\omega)},\qquad Z_{\beta} = e^{\beta|E|}Z_{\mathrm{ES}}.
+        \end{equation*}
+        \item Let $\{i\leftrightarrow j\}$ be the event that $i$ and $j$ lie in the same cluster. Show that
+        \begin{equation*}
+            \bbE_{\mu_{\beta}}[\sigma_i\sigma_j] = \nu(i\leftrightarrow j).
+        \end{equation*}
+        Hint: compute $\bbE_{\nu}[\sigma_i\sigma_j\mid\omega]$ with Lemma~\ref{Lem: 12-ES}.
+        \item In Algorithm~\ref{ALG: 12-SW}, the clusters are available after each step. Show that the indicator of the event $\{i\leftrightarrow j\}$ is an unbiased estimator of the correlation, with a variance not larger than that of $\sigma_i\sigma_j$ under $\nu$. Hint: $\var(Z) = \bbE\var(Z\mid\omega) + \var(\bbE[Z\mid\omega])$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[coupling from the past]
+\label{Prb: 12-CFTP}
+    \begin{enumerate}
+        \item Let $\Omega = \{a, b\}$ with
+        \begin{equation*}
+            P(a, a) = P(a, b) = \frac{1}{2},\qquad P(b, a) = 1.
+        \end{equation*}
+        Find $\pi$. Two chains start at $a$ and at $b$ at the time $0$ and use the same random numbers $u$. The update is
+        \begin{equation*}
+            f(a, u) = \begin{cases} a, & u < 1/2,\\ b, & u\ge 1/2,\end{cases}\qquad f(b, u) = a.
+        \end{equation*}
+        Show that the two chains always meet at $a$. Conclude that the state at the first meeting time is not a sample from $\pi$.
+        \item Let $J_{ij}\ge 0$ for $i\neq j$, and let $\alpha < 1$ in~\eqref{EQ: 12-Dob}. Show that the coalescence time $T^{\ast}$ of Theorem~\ref{Thm: 12-CFTP} satisfies
+        \begin{equation*}
+            \bbP(T^{\ast} > T)\le n\left(1 - \frac{1 - \alpha}{n}\right)^T,\qquad\bbE T^{\ast}\le\frac{n(1 + \log n)}{1 - \alpha} + 2.
+        \end{equation*}
+        Hint: let $\rho$ be the Hamming distance. Then
+        \begin{equation*}
+            \bbP(T^{\ast} > T)\le\bbE\rho\left(F_{-T}(\mathbf{1}), F_{-T}(-\mathbf{1})\right).
+        \end{equation*}
+        For two neighboring configurations, the update $f(\cdot, U)$ with a common input $U$ is the coupling in the proof of Theorem~\ref{Thm: 12-Isi-Hig}. Use the triangle inequality along a path of neighboring configurations.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[annealed free energy]
+\label{Prb: 12-SK-Ann}
+    Let $Z_\beta$ be the partition function of the SK model~\eqref{EQ: 12-SK}.
+    \begin{enumerate}
+        \item Show that for each configuration, the exponent $\frac{\beta}{2}\langle\sigma, A\sigma\rangle$ is a Gaussian random variable with mean zero and variance $n\beta^2/2$. Conclude that
+        \begin{equation*}
+            \bbE Z_\beta = 2^ne^{n\beta^2/4},
+        \end{equation*}
+        and prove the annealed bound~\eqref{EQ: 12-Ann}.
+        \item Show that the exponents of two configurations $\sigma$ and $\tau$ have the covariance
+        \begin{equation*}
+            \frac{n\beta^2}{2}R(\sigma, \tau)^2.
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[Efron--Stein inequality]
+\label{Prb: 12-Efr-Ste}
+    Let $\nu$ be a product measure on the cube, and let $f$ be a function on the cube. Let $\var_i(f)$ be the variance of $f$ in the $i$-th spin under $\nu$, with the other spins fixed. Show that
+    \begin{equation*}
+        \var_\nu(f)\le\sum_{i=1}^n\bbE_\nu\var_i(f).
+    \end{equation*}
+    Hint: let $\bbE_{\le i}$ be the conditional expectation given the first $i$ spins, and let $P_i$ be the conditional expectation given all spins except the $i$-th one. Show that the differences
+    \begin{equation*}
+        D_i = \bbE_{\le i}f - \bbE_{\le i-1}f = \bbE_{\le i}(f - P_if)
+    \end{equation*}
+    are orthogonal in $L^2(\nu)$, and use Jensen's inequality.
+\end{problem}
+
+\begin{problem}[stochastic localization of a Gaussian]
+\label{Prb: 12-SL-Gau}
+    Let $\sigma\sim\cN(0, 1)$ in one dimension, and let $y_t = t\sigma + B_t$.
+    \begin{enumerate}
+        \item Show that
+        \begin{equation*}
+            m(y, t) = \bbE[\sigma\mid y_t = y] = \frac{y}{1 + t}.
+        \end{equation*}
+        \item Show that the density of $\cN(0, t + t^2)$ solves the Fokker--Planck equation~\eqref{EQ: 12-FP} with the drift $m(y, t)$.
+        \item The Euler--Maruyama method~\eqref{EQ: 12-EM} with this drift reads
+        \begin{equation*}
+            y_{k+1} = y_k + \frac{\delta}{1 + k\delta}y_k + \sqrt{\delta}g_k,\qquad y_0 = 0.
+        \end{equation*}
+        Show that the variances $v_k$ of $y_k$ satisfy
+        \begin{equation*}
+            v_{k+1} = \Big(1 + \frac{\delta}{1 + k\delta}\Big)^2v_k + \delta,\qquad v_0 = 0,
+        \end{equation*}
+        and that they converge to $T + T^2$ as $\delta\to 0$ with $k\delta = T$ fixed.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[ULA for Gaussian targets]
+\label{Prb: 12-ULA-Gau}
+    Let $U(x) = \frac{1}{2}\langle x, Qx\rangle$, where $Q$ is symmetric positive definite with the eigenvalues
+    \begin{equation*}
+        0 < \lambda_1\le\dots\le\lambda_d.
+    \end{equation*}
+    \begin{enumerate}
+        \item Show that the covariance matrices of the ULA iterates~\eqref{EQ: 12-ULA} stay bounded for every initial point if and only if $h < 2/\lambda_d$. Compare with the absolute stability of the forward Euler method.
+        \item Show that for $h < 2/\lambda_d$, the stationary distribution is
+        \begin{equation*}
+            \pi_h = \cN\Big(0, \big(Q(I - hQ/2)\big)^{-1}\Big).
+        \end{equation*}
+        \item Show that
+        \begin{equation*}
+            W_2(\pi_h, \pi)^2\le\sum_{i=1}^d\frac{1}{\lambda_i}\Big(\frac{1}{\sqrt{1 - h\lambda_i/2}} - 1\Big)^2,
+        \end{equation*}
+        and conclude that the bias of ULA is $\cO(h)$ for Gaussian targets.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[leapfrog]
+\label{Prb: 12-Lea}
+    \begin{enumerate}
+        \item Let $U$ be three times continuously differentiable. Show that the leapfrog step~\eqref{EQ: 12-Lea} has the local error $\cO(h^3)$ for the Hamiltonian system~\eqref{EQ: 12-Ham}. Conclude with Chapter~\ref{Ch: 5-ODE} that the energy error after $N = T/h$ steps is $\cO(h^2)$ on bounded sets.
+        \item In one dimension, let $U(x) = \frac{1}{2}\omega^2x^2$ with $0 < h\omega < 2$. Show that the leapfrog step preserves the modified energy
+        \begin{equation*}
+            \widetilde{H}(x, p) = \frac{p^2}{2} + \Big(1 - \frac{h^2\omega^2}{4}\Big)\frac{\omega^2x^2}{2}.
+        \end{equation*}
+        Conclude that for all $N\ge 1$,
+        \begin{equation*}
+            \big|H(\Phi_h^N(x, p)) - H(x, p)\big|\le\frac{h^2\omega^2}{4 - h^2\omega^2}H(x, p).
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+\subsection{\texorpdfstring{\corr{Computational Part}}{Computational Part}}
+\samplecodes
+\begin{problem}
+    Implement the Glauber dynamics and the Swendsen--Wang algorithm for the Ising model on the two-dimensional periodic lattice.
+\end{problem}
+
+\begin{problem}
+    Implement Algorithm~\ref{ALG: 12-ASL} for the SK model with $\beta < 1/2$, using the AMP iteration~\eqref{EQ: 12-AMP} for the mean.
+\end{problem}
+\begin{problem}
+    Implement the Metropolis-adjusted Langevin algorithm~\eqref{EQ: 12-MALA}.
+\end{problem}
+\end{corrblock}
+\bibliographystyle{apalike}
+\bibliography{chap12}

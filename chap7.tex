@@ -1,13 +1,1505 @@
 \chapter{Integral Equations}
 In this chapter, we introduce the common numerical methods for integral equations.  
+\begin{corrblock}
+\label{Ch: 7-Int-Equ}
+Let $k(x, y)$ be a continuous function on $[a, b]\times[a, b]$, which we call the \emph{kernel}. The integral operator
+\begin{equation*}
+    (Ku)(x) = \int_a^bk(x, y)u(y)\,dy
+\end{equation*}
+maps a function $u$ on $[a, b]$ to a new function on $[a, b]$. For a given function $f$, the \emph{Fredholm equation of the second kind} asks for a function $u$ such that
+\begin{equation}\label{EQ: 7-Sec}
+    u(x) - \int_a^bk(x, y)u(y)\,dy = f(x),\quad x\in[a, b].
+\end{equation}
+We write it shortly as $u - Ku = f$. In the \emph{equation of the first kind} $Ku = f$, the unknown appears only under the integral. If the kernel vanishes for $y > x$, the integral runs only over $[a, x]$, and we call the equation a \emph{Volterra equation}. For example, the initial value problem $y' = f(t, y)$ with $y(a) = y_0$ is equivalent to
+\begin{equation*}
+    y(t) = y_0 + \int_a^tf(s, y(s))\,ds,
+\end{equation*}
+which is a nonlinear Volterra equation of the second kind.
+
+Boundary value problems lead to Fredholm equations. By Example~\ref{Ex: 8-Gre-Fun}, the solution of $-y'' = g$ on $(0, 1)$ with $y(0) = y(1) = 0$ is
+\begin{equation*}
+    y(x) = \int_0^1G(x, s)g(s)\,ds,\qquad G(x, s) = \min(x, s)\big(1 - \max(x, s)\big).
+\end{equation*}
+For the equation $-y'' + qy = f$, we insert $g = f - qy$ and obtain
+\begin{equation*}
+    y(x) + \int_0^1G(x, s)q(s)y(s)\,ds = \int_0^1G(x, s)f(s)\,ds.
+\end{equation*}
+This is an equation of the second kind with the continuous kernel $-G(x, s)q(s)$. In the same way, a boundary value problem for the Laplace equation in a plane domain becomes an integral equation on the boundary curve, where the unknown lives in one dimension less.
+
+We measure continuous functions in the maximum norm $\|\cdot\|$. If $\|v\|\le 1$, then
+\begin{equation*}
+    \begin{aligned}
+        |(Kv)(x)|&\le(b - a)\max_{x, y}|k(x, y)|,\\
+        |(Kv)(x) - (Kv)(x')|&\le(b - a)\max_y|k(x, y) - k(x', y)|.
+    \end{aligned}
+\end{equation*}
+By the uniform continuity of $k$, the functions $Kv$ are uniformly bounded and equicontinuous. The Arzel\`a--Ascoli theorem then shows that $K$ maps bounded sets into relatively compact sets, which means that $K$ is a \emph{compact operator}. For compact operators, the equation of the second kind behaves like a linear system of finite dimension. \cite{7fredholm1903classe} proved the following alternative. Either the homogeneous equation $u - Ku = 0$ has only the solution $u = 0$, or it has finitely many linearly independent nonzero solutions. In the first case, the equation $u - Ku = f$ has a unique solution for every continuous $f$, and the inverse is bounded,
+\begin{equation*}
+    \|u\|\le\|(I - K)^{-1}\|\,\|f\|.
+\end{equation*}
+Thus uniqueness alone gives existence and stability. All methods of this chapter assume this case, and their error bounds contain the number $\|(I - K)^{-1}\|$.
+
+The operator norm of $K$ is $\|K\| = \max_x\int_a^b|k(x, y)|\,dy$. If $\|K\| < 1$, the Neumann series gives
+\begin{equation*}
+    (I - K)^{-1} = \sum_{m=0}^{\infty}K^m,\qquad\|(I - K)^{-1}\|\le\frac{1}{1 - \|K\|}.
+\end{equation*}
+Its partial sums are the iterates $u_{m+1} = f + Ku_m$ with $u_0 = f$, and the error $u - u_m = K^{m+1}u$ decays like $\|K\|^{m+1}$. For a Volterra kernel with $|k|\le M$, the powers satisfy
+\begin{equation*}
+    \|K^m\|\le\frac{M^m(b - a)^m}{m!}.
+\end{equation*}
+Therefore the series converges for every Volterra equation of the second kind, whatever the size of the kernel (Problem~\ref{Prb: 7-Vol}). For a Fredholm equation with $\|K\|\ge 1$, the series may diverge although the equation is uniquely solvable. This is one reason why we discretize the equation directly. After the discretization, each step of the iteration is a product with a dense matrix.
+
+The equation of the first kind is of a different nature. Let $k$ be square integrable on $(a, b)^2$, then $K$ is compact on $L^2(a, b)$, and it has a singular value expansion
+\begin{equation*}
+    Ku = \sum_{j=1}^{\infty}\sigma_j\langle u, v_j\rangle u_j,\qquad\sigma_1\ge\sigma_2\ge\dots\ge 0,\quad\sigma_j\to 0,
+\end{equation*}
+with orthonormal systems $(u_j)$ and $(v_j)$. This is the analogue of Theorem~\ref{Thm: 8-SVD} for operators. The equation $Ku = f$ has the solution
+\begin{equation*}
+    u = \sum_{j=1}^{\infty}\frac{\langle f, u_j\rangle}{\sigma_j}v_j
+\end{equation*}
+only if the coefficients of $f$ decay faster than the singular values. A perturbation $\eps u_j$ of the data changes the solution by $\eps v_j/\sigma_j$, which is unbounded as $j\to\infty$. Therefore the equation of the first kind is \emph{ill-posed}. For the Green's function $G$ above, the kernel is symmetric with the eigenvalues $(j\pi)^{-2}$ and the eigenfunctions $\sqrt{2}\sin(j\pi x)$. The equation $\int_0^1G(x, s)u(s)\,ds = f(x)$ means $u = -f''$. Noise of the size $\eps$ at the frequency $j$ is amplified by the factor $(j\pi)^2$. The smoother the kernel, the faster its singular values decay. A discretization with $n$ nodes gives a matrix whose singular values approximate $\sigma_1, \dots, \sigma_n$, so that its condition number grows with $n$, and a better quadrature does not help. In this chapter, we solve equations of the second kind. The one exception is the airfoil equation, which is of the first kind, and whose singular kernel does not give a compact operator.
+
+The three sections treat the following problems.
+\begin{enumerate}
+    \item The Nystr\"om method replaces the integral by a quadrature rule, and its error is the quadrature error of the integrand $k(x, \cdot)u$. GMRES solves its dense linear system with a number of iterations that does not grow with the number of nodes. For weakly singular and singular kernels, we integrate the singular factor exactly. The endpoint singularities of the solution decide the mesh near the endpoints.
+    \item The Galerkin method projects the equation onto a finite-dimensional space. Its error is quasi-optimal, and one step of the iteration $u\mapsto f + Ku$ applied to the Galerkin solution raises the order.
+    \item The boundary value problem of the Laplace equation becomes an equation of the second kind on the boundary curve, which the trapezoid rule solves with spectral accuracy. For integrals over domains in several dimensions, we construct cubature formulas.
+\end{enumerate}
+\end{corrblock}
 \section{Nystr\"om Method}
+\begin{corrblock}
+\label{Sec: 7-Nys}
+We consider the equation~\eqref{EQ: 7-Sec} with a continuous kernel $k$ and a continuous right-hand side $f$. \cite{7nystrom1930praktische} proposed to replace the integral by a quadrature rule
+\begin{equation*}
+    Q_n(g) = \sum_{j=1}^nw_jg(y_j)\approx\int_a^bg(y)\,dy,
+\end{equation*}
+for example a composite Newton--Cotes rule or a Gauss rule, with the nodes $y_j\in[a, b]$ and the weights $w_j$.
+\begin{definition}[Nystr\"om method]
+    The Nystr\"om approximation $u_n\in C[a, b]$ is the solution of
+    \begin{equation}
+        u_n(x) - \sum_{j=1}^nw_jk(x, y_j)u_n(y_j) = f(x),\quad x\in[a, b].
+    \end{equation}
+    We write it as $u_n - K_nu_n = f$, where $(K_nv)(x) = \sum_{j=1}^nw_jk(x, y_j)v(y_j)$.
+\end{definition}
+The equation contains the unknown function only through its values at the nodes. At $x = y_i$, it becomes the linear system
+\begin{equation}\label{EQ: 7-Nys-Sys}
+    U_i - \sum_{j=1}^nw_jk(y_i, y_j)U_j = f(y_i),\quad i = 1, \dots, n,
+\end{equation}
+for the values $U_i = u_n(y_i)$. Conversely, let $U$ solve the system, and define
+\begin{equation*}
+    u_n(x) = f(x) + \sum_{j=1}^nw_jk(x, y_j)U_j.
+\end{equation*}
+The system says exactly that $u_n(y_i) = U_i$, therefore $u_n$ solves the Nystr\"om equation. We call this formula the \emph{Nystr\"om interpolation formula}. It extends the nodal values to every point $x$ with $n$ kernel evaluations. Since it uses the equation itself, $u_n$ is as smooth as $f$ and $k(\cdot, y)$, and it is as accurate between the nodes as at the nodes. The same correspondence shows that the matrix of the system is nonsingular if and only if $v - K_nv = 0$ has only the solution $v = 0$ in $C[a, b]$.
+
+\begin{example}[degenerate kernel]
+    Let $k(x, y) = \lambda a(x)b(y)$ with continuous functions $a$ and $b$. The solution has the form $u = f + ca$, where the number $c = \lambda\int_a^bbu\,dy$ satisfies
+    \begin{equation*}
+        c\Big(1 - \lambda\int_a^bab\,dy\Big) = \lambda\int_a^bbf\,dy.
+    \end{equation*}
+    The Nystr\"om solution has the form $u_n = f + c_na$, where $c_n$ satisfies the same equation with the integrals replaced by $Q_n$. Let $E_n(g) = \int_a^bg\,dy - Q_n(g)$ be the quadrature error. It is easy to check from the two equations that
+    \begin{equation*}
+        u - u_n = \frac{\lambda E_n(bu)}{1 - \lambda Q_n(ab)}\,a.
+    \end{equation*}
+    The numerator $\lambda aE_n(bu)$ is the quadrature error $(K - K_n)u$ of the integral operator applied to the exact solution. The denominator tends to $1 - \lambda\int_a^bab\,dy$, which is the only eigenvalue of $I - K$ different from one. If it vanishes, the equation is not uniquely solvable, and if it is small, the quadrature error is amplified.
+\end{example}
+The example shows the structure of the general result, in which the error is the quadrature error of $Ku$ multiplied by a stability constant. We need two properties of the quadrature rules,
+\begin{equation*}
+    \lim_{n\to\infty}Q_n(g) = \int_a^bg(y)\,dy\quad\text{for every } g\in C[a, b],\qquad W := \sup_n\sum_{j=1}^n|w_j| < \infty.
+\end{equation*}
+For positive weights, the second property follows from the first one with $g = 1$. The composite Newton--Cotes rules of low degree and the Gauss rules have positive weights (Theorem~\ref{Thm: 3-GAU-WEI-POS}), and both properties hold for them. We use the maximum norm and the induced operator norm, then
+\begin{equation*}
+    \|K_n\| = \max_x\sum_{j=1}^n|w_jk(x, y_j)|\le W\max_{x, y}|k(x, y)|.
+\end{equation*}
+\begin{lemma}\label{Lem: 7-Col-Com}
+    Under these assumptions, $\|(K - K_n)v\|\to 0$ for every $v\in C[a, b]$, and
+    \begin{equation*}
+        \|(K - K_n)K_n\|\le W\max_{x, s\in[a, b]}|e_n(x, s)|\to 0,\qquad e_n(x, s) = E_n\big(k(x, \cdot)k(\cdot, s)\big).
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    For every $g\in C[a, b]$, we have $|E_n(g)|\le(b - a + W)\|g\|$. Let $\eps > 0$, and let $g_{x, s}(y) = k(x, y)k(y, s)$. By the uniform continuity of $k$, there are finitely many points $(x_l, s_l)$ with the following property. For every pair $(x, s)$, there is an index $l$ with
+    \begin{equation*}
+        \|g_{x, s} - g_{x_l, s_l}\|\le\eps,\qquad |e_n(x, s)|\le|E_n(g_{x_l, s_l})| + (b - a + W)\eps,
+    \end{equation*}
+    and the first term tends to zero for each of the finitely many $l$. Since $\eps$ is arbitrary, the maximum of $|e_n|$ tends to zero. The same argument with $g_x(y) = k(x, y)v(y)$ gives the first claim. Finally, we have $K_nv = \sum_jw_jv(y_j)k(\cdot, y_j)$. The operator $K - K_n$ maps the function $k(\cdot, s)$ to $e_n(\cdot, s)$, therefore
+    \begin{equation*}
+        \big((K - K_n)K_nv\big)(x) = \sum_{j=1}^nw_jv(y_j)e_n(x, y_j),
+    \end{equation*}
+    which is at most $W\|v\|\max_{x, s}|e_n(x, s)|$.
+\end{proof}
+The operators $K_n$ do not converge to $K$ in the operator norm (Problem~\ref{Prb: 7-Nor}). The product converges because the functions $K_nv$ with $\|v\|\le 1$ form, for all $n$ together, a relatively compact set. We call such a family of operators collectively compact.
+\begin{theorem}\label{Thm: 7-Nys}
+    Let $k$ be continuous, let the quadrature rules satisfy the above assumptions, and let $I - K$ be injective on $C[a, b]$. Then there is $n_0$ such that for $n\ge n_0$, the system~\eqref{EQ: 7-Nys-Sys} has a unique solution, and
+    \begin{equation*}
+        \|(I - K_n)^{-1}\|\le C_s := \frac{1 + \|(I - K)^{-1}\|\,\|K_n\|}{1 - \|(I - K)^{-1}\|\,\|(K - K_n)K_n\|}.
+    \end{equation*}
+    The Nystr\"om interpolation formula gives a function $u_n$ with
+    \begin{equation}
+        \frac{\|(K - K_n)u\|}{1 + \|K_n\|}\le\|u - u_n\|\le C_s\,\|(K - K_n)u\|,
+    \end{equation}
+    where
+    \begin{equation*}
+        \|(K - K_n)u\| = \max_{x\in[a, b]}\Big|\int_a^bk(x, y)u(y)\,dy - \sum_{j=1}^nw_jk(x, y_j)u(y_j)\Big|.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    By the Fredholm alternative, $I - K$ has a bounded inverse. By the lemma, we can choose $n_0$ such that $\|(I - K)^{-1}\|\,\|(K - K_n)K_n\| < 1$ for $n\ge n_0$. Since $(I - K)^{-1} = I + (I - K)^{-1}K$, we try $B_n = I + (I - K)^{-1}K_n$ as an approximate inverse of $I - K_n$. With $(I - K)^{-1}K_n - K_n = (I - K)^{-1}KK_n$, we obtain
+    \begin{equation*}
+        B_n(I - K_n) = I - K_n + (I - K)^{-1}K_n - (I - K)^{-1}K_n^2 = I + (I - K)^{-1}(K - K_n)K_n.
+    \end{equation*}
+    The last term has a norm less than one. By the Neumann series, the right-hand side has an inverse whose norm is at most the reciprocal of the denominator of $C_s$. Therefore $I - K_n$ has a left inverse and is injective, which means that the Nystr\"om system has a unique solution for every right-hand side. Thus $I - K_n$ is also surjective, and its left inverse is its inverse. The bound follows from $\|B_n\|\le 1 + \|(I - K)^{-1}\|\,\|K_n\|$. For the error, we use $f = u - Ku$ and obtain
+    \begin{equation*}
+        (I - K_n)(u - u_n) = u - K_nu - f = (K - K_n)u.
+    \end{equation*}
+    Both bounds follow from this identity, since $\|I - K_n\|\le 1 + \|K_n\|$.
+\end{proof}
+We followed the elementary form of the argument and the bound for $C_s$ in~\cite{7atkinson1997numerical}. If $n_0$ is so large that $\|(I - K)^{-1}\|\,\|(K - K_n)K_n\|\le\frac{1}{2}$, the stability constant is bounded independently of $n$,
+\begin{equation*}
+    C_s\le 2\Big(1 + \|(I - K)^{-1}\|\,W\max_{x, y}|k(x, y)|\Big).
+\end{equation*}
+
+The Nystr\"om method converges exactly as fast as the quadrature rule integrates the functions $y\mapsto k(x, y)u(y)$, uniformly in $x$. The lower bound shows that no faster convergence is possible. The solution $u = f + Ku$ is as smooth as $f$ and as $k$ in its first variable. Therefore the smoothness of $k$ and $f$ alone decides which rule we take.
+\begin{remark}[choice of the rule]
+    Let $k$ and $f$ be analytic in a neighborhood of $[a, b]$. The Gauss--Legendre rule with $n$ nodes has positive weights and is exact on $\Pi_{2n-1}$, therefore its error is at most $2(b - a)$ times the error of the best approximation of the integrand by $\Pi_{2n-1}$. By Chapter~\ref{Ch: 4-App}, this error decays geometrically in $n$, and so does the error of $u_n$. A few dozen nodes reach the rounding level, and the linear system is small. If $k(x, \cdot)$ is only piecewise smooth, the Gauss rule loses its high order, and a composite rule of low order is as good. An example is the Green's function $G(x, y)$ of the introduction with its kink at $y = x$. If $k$ is periodic in $y$ and the interval is a period, the trapezoid rule converges geometrically by Theorem~\ref{Thm: 3-Trap-Per}. This is the case of boundary integral equations on smooth closed curves.
+\end{remark}
+\begin{remark}[Volterra equations]
+    For a Volterra equation with the composite trapezoid rule on the nodes $y_j = a + jh$, the Nystr\"om system at the node $y_i$ reads
+    \begin{equation*}
+        U_i - h\Big(\frac{1}{2}k(y_i, y_0)U_0 + \sum_{j=1}^{i-1}k(y_i, y_j)U_j + \frac{1}{2}k(y_i, y_i)U_i\Big) = f(y_i).
+    \end{equation*}
+    The matrix is lower triangular. We compute $U_0 = f(a)$ and then $U_1, U_2, \dots$ step by step, each with one division by $1 - \frac{h}{2}k(y_i, y_i)$. The whole solution costs $\cO(n^2)$ flops, and no linear system has to be solved. For $k = \lambda$ and a constant $f$, the difference of two consecutive equations is the trapezoid rule of Crank and Nicolson for $y' = \lambda y$.
+\end{remark}
+
+The matrix $A = I - KD$ of the Nystr\"om system, with $K = (k(y_i, y_j))$ and $D = \diag(w_1, \dots, w_n)$, is dense. Its assembly costs $n^2$ kernel evaluations, and Gaussian elimination costs $\frac{2}{3}n^3$ flops. For a smooth kernel, $n$ is small, and elimination is the method of choice. For a singular kernel, or for a kernel on a curve or a surface, $n$ is large, and we solve the system by GMRES. For an equation of the second kind, the number of iterations does not grow with $n$. We prove this for a symmetric kernel and positive weights. Then the matrix
+\begin{equation*}
+    B = D^{1/2}KD^{1/2} = D^{1/2}(KD)D^{-1/2}
+\end{equation*}
+is symmetric and similar to $KD$. With $F = (f(y_i))_{i=1}^n$, the Nystr\"om system is equivalent to the symmetric system $(I - B)Z = D^{1/2}F$ for $Z = D^{1/2}U$.
+\begin{theorem}\label{Thm: 7-Nys-GMRES}
+    Let $k$ be continuous and symmetric, let the weights be positive, and let $n\ge n_0$ with $C_s\le C$ as in Theorem~\ref{Thm: 7-Nys}. Let
+    \begin{equation*}
+        S = \sup_n\sum_{i, j=1}^nw_iw_jk(y_i, y_j)^2,
+    \end{equation*}
+    let $0 < \eps < 1$, and let $J$ be the number of eigenvalues of $B$ with modulus larger than $\eps$. Then $J\le S/\eps^2$, and GMRES applied to $(I - B)Z = D^{1/2}F$ gives the residuals
+    \begin{equation}
+        \|r_{J+m}\|_2\le\big(C(\sqrt{S} + \eps)\big)^J\eps^m\|r_0\|_2,\quad m = 0, 1, \dots.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    The eigenvalues $\lambda_1, \dots, \lambda_n$ of the symmetric matrix $B$ are real, and
+    \begin{equation*}
+        \sum_{j=1}^n\lambda_j^2 = \|B\|_F^2 = \sum_{i, j=1}^nw_iw_jk(y_i, y_j)^2\le S,
+    \end{equation*}
+    which gives $J\eps^2\le S$ and $|\lambda_j|\le\sqrt{S}$. Let $\lambda\neq 0$ be an eigenvalue of $KD$ with the eigenvector $U$, then the function
+    \begin{equation*}
+        v(x) = \frac{1}{\lambda}\sum_{j=1}^nw_jk(x, y_j)U_j
+    \end{equation*}
+    satisfies $v(y_i) = U_i$ and $K_nv = \lambda v$. Therefore $(I - K_n)v = (1 - \lambda)v$ with $v\neq 0$, and $|1 - \lambda|\ge 1/C$. This also holds for $\lambda = 0$ (why?). The matrix $I - B$ is symmetric, and Theorem~\ref{Thm: 8-GMRES-Con} with an orthogonal $V$ gives
+    \begin{equation*}
+        \|r_{J+m}\|_2\le\max_{1\le i\le n}|p(1 - \lambda_i)|\,\|r_0\|_2,\qquad p(z) = (1 - z)^m\prod_{|\lambda_j| > \eps}\Big(1 - \frac{z}{1 - \lambda_j}\Big).
+    \end{equation*}
+    The polynomial $p$ has the degree $J + m$, and $p(0) = 1$. It vanishes at the $J$ outlying eigenvalues. At every other eigenvalue $1 - \lambda$ with $|\lambda|\le\eps$, we have
+    \begin{equation*}
+        |p(1 - \lambda)| = |\lambda|^m\prod_{|\lambda_j| > \eps}\frac{|\lambda - \lambda_j|}{|1 - \lambda_j|}\le\eps^m\big(C(\sqrt{S} + \eps)\big)^J.
+    \end{equation*}
+\end{proof}
+The number $S$ tends to $\int_a^b\int_a^bk(x, y)^2\,dx\,dy$, and the theorem bounds the number of iterations by the kernel alone. With $\eps = \frac{1}{2}$, we have $J\le 4S$. The residual is reduced by the factor $\tau$ after $J + m$ steps, where $m$ is the smallest integer with
+\begin{equation*}
+    2^{-m}\Big(C\big(\sqrt{S} + \tfrac{1}{2}\big)\Big)^J\le\tau.
+\end{equation*}
+This number does not depend on $n$. Each step costs one product with the dense matrix, which means that the system is solved in $\cO(n^2)$ flops instead of $\cO(n^3)$.
+\begin{remark}[nonsymmetric kernels]
+    For a nonsymmetric kernel, the eigenvalues of $I - KD$ still cluster at one, with finitely many outliers. For such a spectrum, \cite{7campbell1996gmres} proved that the convergence factor of GMRES is eventually bounded by the radius of the cluster, also in infinite dimensions. Again the number of iterations does not depend on $n$.
+\end{remark}
+\begin{remark}[fast products]
+    GMRES accesses the matrix only through products. Kernels such as $\log|x - y|$ are smooth away from the diagonal. By Theorem~\ref{Thm: 8-Ker-Low}, the blocks of $KD$ that couple well-separated nodes have a small numerical rank. The fast multipole method or an HSS representation computes the product in $\cO(n\log n)$ or $\cO(n)$ flops. Together with the bounded number of iterations, the whole solution costs almost linear time. For a convolution kernel $k(x - y)$ on a uniform grid with the trapezoid weights, $K$ is a Toeplitz matrix, and the circulant embedding~\eqref{EQ: 8-Toe-Emb} computes the product $K(WU)$ by the FFT.
+\end{remark}
+\end{corrblock}
 \subsection{Weakly Singular Kernel}
+\begin{corrblock}
+\label{SSec: 7-Wea-Sin}
+We now let the kernel be infinite on the diagonal,
+\begin{equation*}
+    k(x, y) = s(x, y)\phi(x, y),\qquad s(x, y) = \log|x - y|\quad\text{or}\quad s(x, y) = |x - y|^{-\alpha},
+\end{equation*}
+where $0 < \alpha < 1$ and $\phi$ is smooth on $[a, b]^2$. The single-layer potential of the Laplace equation in the plane has a logarithmic kernel of this form. The singularity is integrable,
+\begin{equation*}
+    S := \max_x\int_a^b|s(x, y)|\,dy < \infty,
+\end{equation*}
+and $\int_a^b|s(x, y) - s(x', y)|\,dy\to 0$ as $x'\to x$. With these two integrals in place of the maximum of the kernel, the estimates of the introduction show again that $K$ is compact on $C[a, b]$, and the Fredholm alternative holds. The Nystr\"om method with an ordinary rule, however, fails. The value $k(y_i, y_i)$ is infinite, and even if we omit the diagonal term, the trapezoid rule integrates $\log|x - y|$ with an error of the order $h|\log h|$ only.
+
+The remedy is to integrate the singular factor exactly and to approximate only the smooth factor. Let $a = y_0 < y_1 < \dots < y_n = b$ be a mesh with the width $h = \max_j(y_{j+1} - y_j)$. Let $\ell_j$ be the piecewise linear hat functions with $\ell_j(y_i) = \delta_{ij}$. We replace the smooth factor $y\mapsto\phi(x, y)u(y)$ by its piecewise linear interpolant, and we integrate the product with $s$ exactly.
+\begin{definition}[product integration]
+    The product integration weights are
+    \begin{equation}\label{EQ: 7-Pro-Wei}
+        w_j(x) = \int_a^bs(x, y)\ell_j(y)\,dy,\quad j = 0, 1, \dots, n,
+    \end{equation}
+    and the Nystr\"om method with these weights solves
+    \begin{equation*}
+        U_i - \sum_{j=0}^nw_j(y_i)\phi(y_i, y_j)U_j = f(y_i),\quad i = 0, 1, \dots, n.
+    \end{equation*}
+    The Nystr\"om interpolation formula $u_n(x) = f(x) + \sum_jw_j(x)\phi(x, y_j)U_j$ extends the solution to all $x$.
+\end{definition}
+The weights depend on $x$, but they are integrals of a known function against polynomials, and we compute them in closed form. For the logarithmic kernel, we use the primitives
+\begin{equation*}
+    F_0(t) = t\log|t| - t,\qquad F_1(t) = \frac{t^2}{2}\log|t| - \frac{t^2}{4},\qquad F_0(0) = F_1(0) = 0,
+\end{equation*}
+of $\log|t|$ and $t\log|t|$. On an interval $[\alpha, \beta]$, the substitution $t = y - x$ gives
+\begin{equation*}
+    \begin{aligned}
+        I_0 &= \int_\alpha^\beta\log|x - y|\,dy = F_0(\beta - x) - F_0(\alpha - x),\\
+        I_1 &= \int_\alpha^\beta(y - x)\log|x - y|\,dy = F_1(\beta - x) - F_1(\alpha - x),
+    \end{aligned}
+\end{equation*}
+and since $y - \alpha = (y - x) + (x - \alpha)$, we obtain the integrals against the two linear pieces of a hat function,
+\begin{equation*}
+    \begin{aligned}
+        \int_\alpha^\beta\log|x - y|\,\frac{y - \alpha}{\beta - \alpha}\,dy &= \frac{I_1 + (x - \alpha)I_0}{\beta - \alpha},\\
+        \int_\alpha^\beta\log|x - y|\,\frac{\beta - y}{\beta - \alpha}\,dy &= I_0 - \frac{I_1 + (x - \alpha)I_0}{\beta - \alpha}.
+    \end{aligned}
+\end{equation*}
+The weight $w_j(x)$ is the first integral on $[y_{j-1}, y_j]$ plus the second one on $[y_j, y_{j+1}]$. These formulas hold for every $x$, also inside the interval and at the nodes. If $x$ is far from an interval compared with its length, the formula subtracts nearly equal numbers. The integrand is smooth there, and a Gauss rule on that interval is more accurate.
+\begin{example}[uniform mesh]
+    Let $y_j = a + jh$ and $x = y_i$. For an interior node $y_j$, the substitution $y = y_j + hs$ gives
+    \begin{equation*}
+        w_j(y_i) = h\int_{-1}^1(1 - |s|)\big(\log h + \log|i - j - s|\big)\,ds = h\log h + h\,\omega_{i-j},
+    \end{equation*}
+    where
+    \begin{equation*}
+        \omega_m = \int_{-1}^1(1 - |s|)\log|m - s|\,ds = G(m + 1) - 2G(m) + G(m - 1)
+    \end{equation*}
+    with $G(t) = \frac{t^2}{2}\log|t| - \frac{3t^2}{4}$. The second expression for $\omega_m$ follows from $G''(t) = \log|t|$ and two integrations by parts. In the same way, the half hat function at the end node gives
+    \begin{equation*}
+        w_0(y_i) = \frac{h}{2}\log h + h\big(G(i - 1) - G(i) + G'(i)\big),
+    \end{equation*}
+    and $w_n(y_i)$ is the same with $n - i$ in place of $i$. For example, $\omega_0 = -\frac{3}{2}$, and the Taylor expansion of $G$ gives
+    \begin{equation*}
+        \omega_m = \log|m| - \frac{1}{12m^2} + \cO(m^{-4}),\quad|m|\to\infty.
+    \end{equation*}
+    Far from the diagonal, the weights are the trapezoid weights $h\log|y_i - y_j|$ up to a small correction. The matrix of the weights $w_j(y_i)$ is a Toeplitz matrix, except for its first and last columns.
+\end{example}
+For the kernel $|x - y|^{-\alpha}$, the same computation works with other primitives. On a uniform mesh, the weights are $h^{1-\alpha}$ times second differences of $|t|^{2-\alpha}/((1 - \alpha)(2 - \alpha))$ (Problem~\ref{Prb: 7-Pow}).
+
+The stability part of Theorem~\ref{Thm: 7-Nys} carries over to product integration, since the operators $K_n$ are again collectively compact, as shown in the book of Atkinson cited there. Let $\Pi_n$ denote the piecewise linear interpolation and $\psi_x(y) = \phi(x, y)u(y)$. The last step of the proof of the theorem then gives
+\begin{equation}\label{EQ: 7-Pro-Err}
+    \|u - u_n\|\le C_s\max_x\Big|\int_a^bs(x, y)\big(\psi_x - \Pi_n\psi_x\big)(y)\,dy\Big|\le C_sS\max_x\|\psi_x - \Pi_n\psi_x\|.
+\end{equation}
+If $u\in C^2[a, b]$, the interpolation error is at most $\frac{h^2}{8}\max_{x, y}|\partial_y^2\psi_x(y)|$ by Theorem~\ref{Thm: 2-Int-err}, which means that the method is of second order. The accuracy no longer depends on the singularity of the kernel. It depends only on the smoothness of $u$ and on the degree of the interpolation. Piecewise quadratic interpolation gives the order three for $u\in C^3[a, b]$, with weights from the primitives of $t^2\log|t|$.
+
+A simpler alternative is the subtraction of the singularity. For the logarithmic kernel, we write
+\begin{equation*}
+    \begin{aligned}
+        \int_a^b\log|x - y|\,\phi(x, y)u(y)\,dy &= \int_a^b\log|x - y|\big(\phi(x, y)u(y) - \phi(x, x)u(x)\big)\,dy\\
+        &\quad + \phi(x, x)u(x)L(x),
+    \end{aligned}
+\end{equation*}
+where $L(x) = F_0(b - x) - F_0(a - x)$ is the integral of $\log|x - y|$. The new integrand is continuous and vanishes at $y = x$. Any rule of the Nystr\"om method applies, with the value zero at $y = x$. With the nodes $y_j$ and weights $w_j$ of the rule, the matrix of the system has the entries
+\begin{equation*}
+    \begin{aligned}
+        A_{ij} &= -w_j\log|y_i - y_j|\,\phi(y_i, y_j),\quad j\neq i,\\
+        A_{ii} &= 1 - \phi(y_i, y_i)\Big(L(y_i) - \sum_{j\neq i}w_j\log|y_i - y_j|\Big).
+    \end{aligned}
+\end{equation*}
+The method needs no special weights. However, the derivative of the new integrand is still singular at $y = x$, and the order of convergence stays low even for a Gauss rule.
+
+The solution itself is not smooth at the endpoints, although $f$ and $\phi$ are smooth.
+\begin{example}[endpoint behavior]
+    Let $[a, b] = [0, 1]$ and $\phi = 1$. For the constant function $1$, we compute
+    \begin{equation*}
+        \begin{aligned}
+            \int_0^1|x - y|^{-\alpha}\,dy &= \frac{x^{1-\alpha} + (1 - x)^{1-\alpha}}{1 - \alpha},\\
+            \int_0^1\log|x - y|\,dy &= x\log x + (1 - x)\log(1 - x) - 1.
+        \end{aligned}
+    \end{equation*}
+    For $f = 1$ and the kernel $\lambda s(x, y)$ with a small $\lambda$, the Neumann series gives
+    \begin{equation*}
+        u = 1 + \lambda K1 + \cO(\lambda^2).
+    \end{equation*}
+    Therefore the derivative of $u$ behaves like $x^{-\alpha}$, or like $\log x$, near the left endpoint, while $u$ is smooth in the interior. The interpolation error on the first interval is then only of the order $h^{1-\alpha}$, or $h|\log h|$, and the second-order bound is lost. We return to this boundary effect at the end of the section.
+\end{example}
+\end{corrblock}
 \subsection{Singular Kernel}
+\begin{corrblock}
+\label{SSec: 7-Sin}
+The kernel $1/(y - x)$ is not integrable, and the integral exists only as the \emph{Cauchy principal value}
+\begin{equation*}
+    \mathrm{p.v.}\int_{-1}^1\frac{u(y)}{y - x}\,dy = \lim_{\eps\to 0}\Big(\int_{-1}^{x-\eps} + \int_{x+\eps}^1\Big)\frac{u(y)}{y - x}\,dy,\quad -1 < x < 1.
+\end{equation*}
+The symmetric excision cancels the two infinite parts. If $u$ is H\"older continuous, we subtract $u(x)$ and obtain
+\begin{equation*}
+    \mathrm{p.v.}\int_{-1}^1\frac{u(y)}{y - x}\,dy = \int_{-1}^1\frac{u(y) - u(x)}{y - x}\,dy + u(x)\log\frac{1 - x}{1 + x},
+\end{equation*}
+where the first integral is an ordinary improper integral.
+\begin{definition}[airfoil equation]
+    For a given function $f$ on $(-1, 1)$, the airfoil equation asks for $u$ such that
+    \begin{equation}
+        \frac{1}{\pi}\,\mathrm{p.v.}\int_{-1}^1\frac{u(y)}{y - x}\,dy = f(x),\quad -1 < x < 1.
+    \end{equation}
+\end{definition}
+In the theory of thin airfoils, $u$ is the density of the vortices along the chord, and $f$ is the prescribed normal velocity. The equation is of the first kind, and its operator is not compact. The general theory of such singular integral equations is in the book of~\cite{7muskhelishvili2008singular}, where the solutions are classified by their behavior at the endpoints. We shall see that $u(y) = (1 - y^2)^{-1/2}$ solves the homogeneous equation. The solution is therefore unique only up to a multiple of this function. We fix it by the total circulation $\int_{-1}^1u(y)\,dy = \pi C$.
+
+The solutions behave like $(1 - y^2)^{-1/2}$ at the endpoints, and we write
+\begin{equation*}
+    u(y) = \frac{\phi(y)}{\sqrt{1 - y^2}}
+\end{equation*}
+with a smooth function $\phi$. Besides the Chebyshev polynomials $T_n$, we need the Chebyshev polynomials of the second kind
+\begin{equation*}
+    U_n(\cos\theta) = \frac{\sin((n + 1)\theta)}{\sin\theta},\quad n\ge 0,\qquad U_{-1} = 0.
+\end{equation*}
+With $x = \cos\theta$, it is easy to check that $U_n$ is a polynomial of degree $n$ and that $T_n' = nU_{n-1}$. The polynomials $U_n$ are orthogonal for the weight $\sqrt{1 - x^2}$,
+\begin{equation*}
+    \int_{-1}^1U_m(x)U_n(x)\sqrt{1 - x^2}\,dx = \frac{\pi}{2}\delta_{mn}.
+\end{equation*}
+The following identity turns the airfoil equation into a statement about coefficients.
+\begin{lemma}[Glauert]\label{Lem: 7-Gla}
+    For $n\ge 0$ and $-1 < x < 1$,
+    \begin{equation}
+        \frac{1}{\pi}\,\mathrm{p.v.}\int_{-1}^1\frac{T_n(y)}{\sqrt{1 - y^2}\,(y - x)}\,dy = U_{n-1}(x).
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    With $y = \cos\varphi$ and $x = \cos\theta$, the left-hand side becomes
+    \begin{equation*}
+        I_n = \frac{1}{\pi}\,\mathrm{p.v.}\int_0^\pi\frac{\cos n\varphi}{\cos\varphi - \cos\theta}\,d\varphi.
+    \end{equation*}
+    Differentiation shows that, for $\varphi\neq\theta$,
+    \begin{equation*}
+        \frac{d}{d\varphi}\,\frac{1}{\sin\theta}\log\left|\frac{\sin\frac{\varphi + \theta}{2}}{\sin\frac{\varphi - \theta}{2}}\right| = \frac{1}{\cos\varphi - \cos\theta}.
+    \end{equation*}
+    The primitive vanishes at $\varphi = 0$ and at $\varphi = \pi$. Its values at $\varphi = \theta\pm\eps$ differ by a quantity that tends to zero with $\eps$. Therefore $I_0 = 0$. From $\cos(n + 1)\varphi + \cos(n - 1)\varphi = 2\cos\varphi\cos n\varphi$ and $\cos\varphi = (\cos\varphi - \cos\theta) + \cos\theta$, we obtain
+    \begin{equation*}
+        I_{n+1} + I_{n-1} = \frac{2}{\pi}\int_0^\pi\cos n\varphi\,d\varphi + 2\cos\theta\,I_n = 2\delta_{n0} + 2\cos\theta\,I_n,\quad n\ge 0,
+    \end{equation*}
+    with $I_{-1} = I_1$. For $n = 0$, this gives $I_1 = 1$. The numbers $U_{n-1}(\cos\theta) = \sin n\theta/\sin\theta$ satisfy the same recurrence for $n\ge 1$, since
+    \begin{equation*}
+        \sin(n + 1)\theta + \sin(n - 1)\theta = 2\cos\theta\sin n\theta,
+    \end{equation*}
+    and they have the same initial values $0$ and $1$.
+\end{proof}
+The homogeneous solution follows from $I_0 = 0$. By the lemma, the airfoil equation maps the expansion $\phi = \sum_{m\ge 0}a_mT_m$ to $f = \sum_{m\ge 1}a_mU_{m-1}$. Let $f = \sum_{m\ge 0}f_mU_m$, then the solution with the total circulation $\pi C$ is
+\begin{equation*}
+    \phi = C + \sum_{m\ge 0}f_mT_{m+1},
+\end{equation*}
+since the integral of $T_m/\sqrt{1 - y^2}$ vanishes for $m\ge 1$. Only the coefficients are needed, and the following quadrature computes them from values of $f$.
+\begin{theorem}\label{Thm: 7-Gau-Che}
+    Let $t_k = \cos\frac{(2k - 1)\pi}{2n}$, $k = 1, \dots, n$, be the zeros of $T_n$. For every polynomial $p\in\Pi_{2n}$ and every $x\in(-1, 1)$ different from the nodes,
+    \begin{equation}
+        \frac{1}{\pi}\,\mathrm{p.v.}\int_{-1}^1\frac{p(y)}{\sqrt{1 - y^2}\,(y - x)}\,dy = \frac{1}{n}\sum_{k=1}^n\frac{p(t_k)}{t_k - x} + p(x)\frac{U_{n-1}(x)}{T_n(x)}.
+    \end{equation}
+    In particular, the rule $\frac{1}{n}\sum_kp(t_k)/(t_k - x)$ is exact at the $n - 1$ zeros of $U_{n-1}$,
+    \begin{equation*}
+        x_r = \cos\frac{r\pi}{n},\quad r = 1, \dots, n - 1.
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    The function $q(y) = (p(y) - p(x))/(y - x)$ is a polynomial of degree at most $2n - 1$. Since $I_0 = 0$ in the last proof, the left-hand side equals
+    \begin{equation*}
+        \frac{1}{\pi}\int_{-1}^1\frac{q(y)}{\sqrt{1 - y^2}}\,dy = \frac{1}{n}\sum_{k=1}^nq(t_k) = \frac{1}{n}\sum_{k=1}^n\frac{p(t_k)}{t_k - x} - \frac{p(x)}{n}\sum_{k=1}^n\frac{1}{t_k - x},
+    \end{equation*}
+    where we used that the Gauss--Chebyshev rule with the nodes $t_k$ and the weights $\pi/n$ is exact on $\Pi_{2n-1}$. Since $T_n$ is a multiple of $\prod_k(x - t_k)$, we have
+    \begin{equation*}
+        \sum_{k=1}^n\frac{1}{x - t_k} = \frac{T_n'(x)}{T_n(x)} = \frac{nU_{n-1}(x)}{T_n(x)},
+    \end{equation*}
+    which gives the correction term, and it vanishes at the zeros of $U_{n-1}$.
+\end{proof}
+\cite{7erdogan1972numerical} used these rules to solve singular integral equations. For the airfoil equation, we take the unknowns $\phi_k\approx\phi(t_k)$ and collocate at the $n - 1$ points $x_r$. The circulation gives one more equation,
+\begin{equation}\label{EQ: 7-Erd-Gup}
+    \frac{1}{n}\sum_{k=1}^n\frac{\phi_k}{t_k - x_r} = f(x_r),\quad r = 1, \dots, n - 1,\qquad\frac{1}{n}\sum_{k=1}^n\phi_k = C.
+\end{equation}
+The entries of this $n\times n$ matrix are explicit, and no singular integral has to be computed. Let $\phi_n\in\Pi_{n-1}$ interpolate the values $\phi_k$ at the nodes $t_k$. We measure the errors in the weighted norms
+\begin{equation*}
+    \|g\|_w^2 = \int_{-1}^1\frac{g(x)^2}{\sqrt{1 - x^2}}\,dx,\qquad\|g\|_{w'}^2 = \int_{-1}^1g(x)^2\sqrt{1 - x^2}\,dx,
+\end{equation*}
+and we write $E_{m,\infty}(f) = \min_{q\in\Pi_m}\|f - q\|_\infty$ as in Chapter~\ref{Ch: 4-App}.
+\begin{theorem}\label{Thm: 7-Air}
+    Let $f\in C[-1, 1]$ and $n\ge 2$. The system~\eqref{EQ: 7-Erd-Gup} has a unique solution, and
+    \begin{equation}
+        \|\phi - \phi_n\|_w = \|f - I_nf\|_{w'}\le\sqrt{2\pi}\,E_{n-2,\infty}(f),
+    \end{equation}
+    where $I_nf\in\Pi_{n-2}$ interpolates $f$ at the points $x_1, \dots, x_{n-1}$.
+\end{theorem}
+\begin{proof}
+    Let $\phi_n = \sum_{m=0}^{n-1}b_mT_m$. Since $\phi_n$ has the degree $n - 1\le 2n$, Theorem~\ref{Thm: 7-Gau-Che} and Lemma~\ref{Lem: 7-Gla} show that the first $n - 1$ equations say
+    \begin{equation*}
+        \sum_{m=1}^{n-1}b_mU_{m-1}(x_r) = f(x_r),\quad r = 1, \dots, n - 1.
+    \end{equation*}
+    The polynomial on the left has the degree $n - 2$ and takes the values of $f$ at $n - 1$ points, therefore it equals $I_nf$. The last equation is the Gauss--Chebyshev rule for $\frac{1}{\pi}\int\phi_n/\sqrt{1 - y^2}\,dy = b_0$, which gives $b_0 = C$. The coefficients of $\phi_n$ are thus uniquely determined, and so is the solution of the square system. Let $f = \sum_mf_mU_m$ and $I_nf = \sum_mg_mU_m$, then
+    \begin{equation*}
+        \phi - \phi_n = \sum_{m\ge 0}(f_m - g_m)T_{m+1},\qquad f - I_nf = \sum_{m\ge 0}(f_m - g_m)U_m,
+    \end{equation*}
+    with $g_m = 0$ for $m\ge n - 1$. By the orthogonality of both families and $\|T_{m+1}\|_w^2 = \|U_m\|_{w'}^2 = \frac{\pi}{2}$, the two norms are equal.
+
+    For the bound, let $q\in\Pi_{n-2}$ be a best approximation of $f$. Then $f - I_nf = (f - q) - I_n(f - q)$. The points $x_r$ are the zeros of $U_{n-1}$, which is orthogonal for the weight $\sqrt{1 - x^2}$. Thus they are the nodes of the Gauss rule for this weight, whose weights $\lambda_r$ are positive by Theorem~\ref{Thm: 3-GAU-WEI-POS}. The rule is exact on $\Pi_{2n-3}$, which contains $(I_ng)^2$, therefore
+    \begin{equation*}
+        \|I_ng\|_{w'}^2 = \sum_{r=1}^{n-1}\lambda_rg(x_r)^2\le\|g\|_\infty^2\sum_{r=1}^{n-1}\lambda_r = \frac{\pi}{2}\|g\|_\infty^2.
+    \end{equation*}
+    With $g = f - q$ and $\|f - q\|_{w'}\le\sqrt{\pi/2}\,\|f - q\|_\infty$, we obtain the bound $2\sqrt{\pi/2}\,E_{n-2,\infty}(f)$.
+\end{proof}
+The error of the method is the interpolation error of the right-hand side, and the number of unknowns follows from the smoothness of $f$ alone. If $f$ is analytic inside a Bernstein ellipse $D_\rho$, then $E_{n-2,\infty}(f) = \cO(\rho^{-n})$, and a small dense system gives the solution to the rounding level. If $f$ is a polynomial of degree at most $n - 2$, the method is exact.
+\begin{remark}[other endpoint conditions]
+    The Kutta condition of airfoil theory requires a solution that is bounded at the trailing edge $y = 1$. Such a solution has the form $\sqrt{(1 - y)/(1 + y)}\,\phi(y)$, and the same construction with the Gauss--Jacobi rule for the weight $(1 - y)^{1/2}(1 + y)^{-1/2}$ applies. A solution that is bounded at both endpoints exists only if $f$ satisfies a condition (Problem~\ref{Prb: 7-Air}). For the general equation $a(x)u(x) + \frac{b(x)}{\pi}\,\mathrm{p.v.}\int_{-1}^1\frac{u(y)}{y - x}\,dy = f(x)$, the exponents of the endpoint singularities depend on $a$ and $b$, and so do the Gauss--Jacobi weights.
+\end{remark}
+\end{corrblock}
 \subsection{Boundary Effect}
+\begin{corrblock}
+\label{SSec: 7-Bou-Eff}
+The endpoints of the interval affect the Nystr\"om method in two ways. The solution of a weakly singular equation is singular at the endpoints. The trapezoid rule loses its accuracy at the endpoints and at the singular point of the kernel. The example of the endpoint behavior shows the first effect, and \cite{7vainikko1981properties} proved that it is the general case. We state their result for the difference kernels
+\begin{equation*}
+    k(x, y) = \kappa(x - y),\qquad\kappa(t) = |t|^{-\alpha}\ (0 < \alpha < 1)\quad\text{or}\quad\kappa(t) = \log|t|.
+\end{equation*}
+\begin{theorem}\label{Thm: 7-End}
+    Let $f\in C^2[a, b]$, and let $u - Ku = 0$ have only the solution $u = 0$. Then the solution $u$ of $u - Ku = f$ lies in $C^2(a, b)$, and with $\rho(x) = \min(x - a, b - x)$, the derivatives satisfy
+    \begin{equation*}
+        |u'(x)|\le C\rho(x)^{-\alpha},\qquad|u''(x)|\le C\rho(x)^{-1-\alpha}
+    \end{equation*}
+    for $\kappa(t) = |t|^{-\alpha}$, and
+    \begin{equation*}
+        |u'(x)|\le C\big(1 + |\log\rho(x)|\big),\qquad|u''(x)|\le C\rho(x)^{-1}
+    \end{equation*}
+    for $\kappa(t) = \log|t|$.
+\end{theorem}
+In both cases, we have
+\begin{equation}\label{EQ: 7-End-Bou}
+    |u'(x)|\le C\rho(x)^{\beta-1},\qquad|u''(x)|\le C\rho(x)^{\beta-2},
+\end{equation}
+where $\beta = 1 - \alpha$ for the power kernel, and $\beta$ is any number in $(0, 1)$ for the logarithmic kernel. The product integration for weakly singular kernels interpolates $\psi_x = \phi(x, \cdot)u$, which has the same singularities, and its error bound~\eqref{EQ: 7-Pro-Err} contains the interpolation error. We make this error small by a mesh that is fine near the endpoints.
+\begin{definition}[graded mesh]
+    Let $n$ be even and $q\ge 1$. The graded mesh with the exponent $q$ has the nodes
+    \begin{equation*}
+        y_j = a + \frac{b - a}{2}\Big(\frac{2j}{n}\Big)^q,\qquad y_{n-j} = b - \frac{b - a}{2}\Big(\frac{2j}{n}\Big)^q,\qquad j = 0, 1, \dots, \frac{n}{2}.
+    \end{equation*}
+\end{definition}
+For $q = 1$, this is the uniform mesh. The widths grow from $\cO(n^{-q})$ at the endpoints to $\cO(n^{-1})$ in the middle.
+\begin{lemma}\label{Lem: 7-Gra}
+    Let $0 < \beta < 1$, and let $g\in C[0, 1]\cap C^2(0, 1]$ satisfy
+    \begin{equation*}
+        |g'(x)|\le Mx^{\beta-1},\qquad|g''(x)|\le Mx^{\beta-2},\quad 0 < x\le 1.
+    \end{equation*}
+    Let $q\ge 1$, and let $\Pi g$ interpolate $g$ piecewise linearly at the nodes $x_j = (j/m)^q$, $j = 0, 1, \dots, m$. Then
+    \begin{equation}
+        \|g - \Pi g\|_\infty\le c\,Mm^{-\min(q\beta, 2)},\qquad c = \max\Big(\frac{2}{\beta}, \frac{q^22^{q(2-\beta)}}{8}\Big).
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    On the first interval $[0, x_1]$, we have $|g(x) - g(0)|\le\int_0^xMt^{\beta-1}\,dt = \frac{M}{\beta}x^\beta$. The interpolant of $g - g(0)$ is bounded by its value at $x_1$, therefore
+    \begin{equation*}
+        |g(x) - \Pi g(x)|\le\frac{2M}{\beta}x_1^\beta = \frac{2M}{\beta}m^{-q\beta},\quad 0\le x\le x_1.
+    \end{equation*}
+    On the other intervals $[x_{j-1}, x_j]$, the error of linear interpolation is at most $\frac{1}{8}h_j^2\max|g''|$ with the width $h_j = x_j - x_{j-1}$. By the mean value theorem, $h_j\le\frac{q}{m}(\frac{j}{m})^{q-1}$, and $j - 1\ge\frac{j}{2}$ gives $x_{j-1}\ge(\frac{j}{2m})^q$. Therefore
+    \begin{equation*}
+        \frac{h_j^2}{8}Mx_{j-1}^{\beta-2}\le\frac{Mq^2}{8m^2}\Big(\frac{j}{m}\Big)^{2q-2}2^{q(2-\beta)}\Big(\frac{j}{m}\Big)^{q(\beta-2)} = \frac{Mq^22^{q(2-\beta)}}{8}\,m^{-2}\Big(\frac{j}{m}\Big)^{q\beta-2}.
+    \end{equation*}
+    If $q\beta\ge 2$, the last factor is at most one. If $q\beta < 2$, it is at most $m^{2-q\beta}$, and the bound is a multiple of $m^{-q\beta}$.
+\end{proof}
+We apply the lemma to $\psi_x$ on each half of $[a, b]$, after a linear change of variables. Since $\phi$ is smooth and $u$ is bounded, the function $\psi_x$ satisfies the bounds~\eqref{EQ: 7-End-Bou} uniformly in $x$. The error bound of product integration then gives the following result.
+\begin{corollary}
+    Under the assumptions of Theorem~\ref{Thm: 7-End}, the Nystr\"om method with product integration on the graded mesh with the exponent $q$ satisfies
+    \begin{equation}
+        \|u - u_n\|\le Cn^{-\min(q\beta, 2)}.
+    \end{equation}
+    In particular, the exponent $q = 2/\beta$ gives the second order of smooth solutions.
+\end{corollary}
+For the logarithmic kernel, every $q > 2$ suffices. For the kernel $|x - y|^{-\alpha}$, the exponent $q = 2/(1 - \alpha)$ grows as $\alpha\to 1$. The first interval then has the width $\cO(n^{-q})$. Near $b$, we store the nodes by their distances $b - y_j$, since otherwise they coincide in floating point arithmetic. On the uniform mesh, the lemma gives only the bound $\cO(n^{-\beta})$ for the interpolation error. The integral in the error bound damps the error of the first intervals, but the convergence stays below the second order.
+
+A graded mesh needs no special weights, but its weight matrix is not a Toeplitz matrix. On a uniform grid, we keep the trapezoid rule and correct a few weights near the singular point and near the endpoints. We first compute the error that the singular point causes.
+\begin{example}[the logarithm at a node]
+    Let $h = 1/n$. The trapezoid rule for $\int_{-1}^1\log|y|\,dy = -2$ without the node $y = 0$ gives
+    \begin{equation*}
+        h\sum_{0<|j|\le n}\log|jh| = 2h\sum_{j=1}^n\log(jh) = 2h\big(\log n! - n\log n\big),
+    \end{equation*}
+    where the half weights at $\pm 1$ do not matter, since $\log 1 = 0$. Stirling's formula $\log n! = n\log n - n + \frac{1}{2}\log(2\pi n) + \frac{1}{12n} + \cO(n^{-3})$ gives
+    \begin{equation*}
+        h\sum_{0<|j|\le n}\log|jh| = -2 + h\log\frac{2\pi}{h} + \frac{h^2}{6} + \cO(h^4).
+    \end{equation*}
+    The term $\frac{h^2}{6}$ is the error of the trapezoid rule at the regular endpoints, which the Euler--Maclaurin expansion~\eqref{EQ: TRAP EXP} predicts. The term $h\log(2\pi/h)$ comes from the singular point, and we remove it by the weight $h\log(h/2\pi)$ at the node $y = 0$.
+\end{example}
+The same weight works for every smooth factor. Let $\psi$ be smooth and vanish outside $(-1, 1)$, so that the endpoints cause no error. Then
+\begin{equation*}
+    \begin{aligned}
+        &h\sum_{j\neq 0}\psi(jh)\log|jh| + h\log\frac{h}{2\pi}\,\psi(0)\\
+        &\qquad = \int_{-1}^1\psi(y)\log|y|\,dy - \zeta'(-2)\psi''(0)h^3 + \cO(h^5),
+    \end{aligned}
+\end{equation*}
+where $\zeta$ is the Riemann zeta function and $\zeta'(-2) = -\zeta(3)/(4\pi^2)$. This expansion follows from the generalization of the Euler--Maclaurin formula to integrands $g(x)\log x$, which~\cite{7alpert1999hybrid} derived from Navot's extension of the formula. We apply it on both sides of the singular point. The terms with the even powers of $h$ cancel, and the terms with $h^{2k+1}\log h$ vanish for $k\ge 1$, since the Bernoulli numbers of odd index vanish. Thus one corrected weight improves the error from $\cO(h|\log h|)$ to $\cO(h^3)$. In the Nystr\"om method with the kernel $\log|x - y|\,\phi(x, y)$ on a uniform grid, the off-diagonal entries of the matrix are $h\log|y_i - y_j|\,\phi(y_i, y_j)$, and the diagonal entries are $h\log(h/2\pi)\,\phi(y_i, y_i)$. For $\phi = 1$, it is a Toeplitz matrix.
+
+It remains to treat the endpoints, where the trapezoid rule has the error $\cO(h^2)$ for a smooth integrand, and where the endpoint singularities of the solution reduce the order further. Two families of corrected rules treat both effects with a fixed number of modified weights.
+\begin{enumerate}
+    \item \cite{7kapur1997high} constructed corrected trapezoidal rules for functions $\phi(x)s(x) + \psi(x)$ with smooth $\phi$ and $\psi$. The singular factor $s$ is a power $|x|^\lambda$ or the logarithm $\log|x|$. A few weights near the singular point and near the endpoints are determined from small linear systems. The order can be made very high, and the weights are tabulated. At a regular endpoint, some of their nodes lie outside the interval of integration.
+    \item Alpert's hybrid Gauss--trapezoidal rules replace a few nodes nearest to each endpoint by new nodes inside the interval, and all weights are positive. The new nodes and weights cancel a prescribed number of terms of the generalized Euler--Maclaurin expansion, so that the order can be made arbitrarily high, for smooth integrands and for integrands $\phi(x)\log x + \psi(x)$. The simplest rule for the logarithm has one node at $h/(2\pi)$ with the weight $h/2$. For the factor $\log x$, its contribution $\frac{h}{2}\log\frac{h}{2\pi}$ is one half of the correction $h\log(h/2\pi)$ above.
+\end{enumerate}
+If the exponent of the endpoint singularity of $u$ is known, the rules for the singularity $x^{1-\alpha}$ treat its leading term. On a uniform grid, all these corrections change a bounded number of weights in each row. The matrix is then a Toeplitz matrix plus a sparse matrix, and the FFT product of the remark on fast products still applies. A graded mesh needs no tabulated weights, but its fast product needs the fast multipole method or an HSS representation.
+\end{corrblock}
 
 \section{Galerkin Method}
+\begin{corrblock}
+\label{Sec: 7-Gal}
+The Nystr\"om method replaces the integral by a quadrature rule. A projection method replaces the unknown function instead. It looks for an approximation in a space of dimension $N$, for example the piecewise polynomials on a mesh or the trigonometric polynomials of a fixed degree. We consider the equation of the second kind $u - Ku = f$, where $K$ is compact and $I - K$ is invertible. Unless we say otherwise, the space in this section is $X = L^2(a, b)$ with the inner product $(\cdot, \cdot)$ and the norm $\|\cdot\|$, since the Galerkin method is defined by orthogonality.
+\begin{definition}[projection method]
+    Let $X_N\subset X$ be a subspace of dimension $N$, and let $P_N$ be a bounded linear projection of $X$ onto $X_N$, which means that $P_N$ maps into $X_N$ and leaves its elements unchanged. The projection method finds $u_N\in X_N$ such that
+    \begin{equation}\label{EQ: 7-Pro}
+        u_N - P_NKu_N = P_Nf.
+    \end{equation}
+    If $P_N$ is the orthogonal projection, this is the \emph{Galerkin method}. If $P_N$ is an interpolation operator, this is the \emph{collocation method}.
+\end{definition}
+For the orthogonal projection, the projection equation says that the residual $u_N - Ku_N - f$ is orthogonal to $X_N$. We expand $u_N$ in a basis $\phi_1, \dots, \phi_N$ of $X_N$ and test the residual with every basis function. With $u_N = \sum_jc_j\phi_j$, this gives the linear system
+\begin{equation*}
+    \sum_{j=1}^N\big((\phi_j, \phi_i) - (K\phi_j, \phi_i)\big)c_j = (f, \phi_i),\qquad i = 1, \dots, N.
+\end{equation*}
+The first matrix is the mass matrix, and the second one has the entries
+\begin{equation*}
+    (K\phi_j, \phi_i) = \int_a^b\int_a^bk(x, y)\phi_j(y)\phi_i(x)\,dy\,dx.
+\end{equation*}
+
+The analysis compares the operator $P_NK$ with $K$. The projections converge to the identity only pointwise, and the compactness of $K$ turns this into convergence in the operator norm.
+\begin{lemma}\label{Lem: 7-Pro-Com}
+    Let $P_Nv\to v$ for every $v\in X$, and let the norms of the projections be bounded. If $K$ is compact, then $\|K - P_NK\|\to 0$.
+\end{lemma}
+\begin{proof}
+    Let $c$ be a bound of the norms $\|I - P_N\|$, and let $\eps > 0$. The image of the unit ball under $K$ is relatively compact. Therefore it is covered by finitely many balls of radius $\eps$, whose centers we call $w_1, \dots, w_m$. For $\|v\|\le 1$, we choose a center with $\|Kv - w_l\|\le\eps$ and obtain
+    \begin{equation*}
+        \|(I - P_N)Kv\|\le\|(I - P_N)(Kv - w_l)\| + \|(I - P_N)w_l\|\le c\eps + \max_{1\le l\le m}\|(I - P_N)w_l\|.
+    \end{equation*}
+    The maximum runs over finitely many points and tends to zero. It follows that the upper limit of $\|K - P_NK\|$ is at most $c\eps$ for every $\eps > 0$.
+\end{proof}
+An orthogonal projection has the norm one. It converges pointwise to the identity if every element of $X$ can be approximated by elements of $X_N$ with an error that tends to zero.
+\begin{theorem}\label{Thm: 7-Gal}
+    Let $I - K$ be invertible, and let $\|K - P_NK\|\to 0$. Then there is $N_0$ such that, for $N\ge N_0$, the operator $I - P_NK$ is invertible with
+    \begin{equation*}
+        \|(I - P_NK)^{-1}\|\le C := 2\|(I - K)^{-1}\|.
+    \end{equation*}
+    The projection method has a unique solution $u_N$, and
+    \begin{equation}
+        \frac{1}{1 + \|P_NK\|}\|u - P_Nu\|\le\|u - u_N\|\le C\|u - P_Nu\|.
+    \end{equation}
+    For the Galerkin method, $\|u - P_Nu\|$ is the error of the best approximation of $u$ in $X_N$.
+\end{theorem}
+\begin{proof}
+    We write
+    \begin{equation*}
+        I - P_NK = (I - K)\Big(I - (I - K)^{-1}(P_NK - K)\Big).
+    \end{equation*}
+    Let $N_0$ be such that $\|(I - K)^{-1}\|\,\|K - P_NK\|\le\frac12$ for $N\ge N_0$. The Neumann series then inverts the second factor with an inverse of norm at most $2$, which gives the bound. Every solution of $v - P_NKv = P_Nf$ in $X$ satisfies $v = P_N(f + Kv)$ and lies in $X_N$. Therefore the projection method has the unique solution
+    \begin{equation*}
+        u_N = (I - P_NK)^{-1}P_Nf.
+    \end{equation*}
+    We apply $I - P_NK$ to the exact solution and use $Ku = u - f$, then
+    \begin{equation*}
+        (I - P_NK)u = u - P_N(u - f) = u - P_Nu + P_Nf.
+    \end{equation*}
+    We subtract the projection equation~\eqref{EQ: 7-Pro} and obtain the error equation
+    \begin{equation*}
+        (I - P_NK)(u - u_N) = u - P_Nu,
+    \end{equation*}
+    from which both bounds follow.
+\end{proof}
+The theorem separates the two questions of a discretization. The stability constant does not depend on $N$. The error behaves like the error of the best approximation, which depends only on the smoothness of $u$. The solution $u = f + Ku$ is as smooth as the data and the kernel in its first variable, and we choose the space accordingly. For piecewise polynomials of degree $r$ on a mesh of size $h$, the error is $\cO(h^{r+1})$ for a smooth solution. For a periodic problem with trigonometric polynomials and an analytic solution, the error decays geometrically by the coefficient bound in the proof of Theorem~\ref{Thm: 3-Trap-Per}.
+
+The constant $C$ also decides the cost of the linear solve. Let the basis be orthonormal, for example scaled Legendre polynomials on each element. Then the mass matrix is the identity, and the Galerkin matrix represents $I - P_NK$ on $X_N$. Its condition number is at most $(1 + \|K\|)C$ for all $N\ge N_0$.
+\begin{remark}[symmetric kernels]
+    Let the kernel be real and symmetric, and let $I - K$ be positive definite. For an orthonormal basis and $v = \sum_jc_j\phi_j$, we have
+    \begin{equation*}
+        \sum_{i,j}c_i\big(\delta_{ij} - (K\phi_j, \phi_i)\big)c_j = \big((I - K)v, v\big),
+    \end{equation*}
+    therefore the Galerkin matrix is symmetric positive definite. Its condition number is bounded independently of $N$, and by Theorem~\ref{Thm: 8-CG-Con}, the number of CG iterations for a fixed tolerance does not grow with $N$.
+\end{remark}
+\begin{example}[convolution kernel]
+    Let the kernel be $k(x, y) = \kappa(x - y)$ on $[0, 2\pi]$, where $\kappa$ is continuous and $2\pi$-periodic. Let $X_N$ be spanned by the exponentials $e^{imx}$ with $|m|\le n$, so that $N = 2n + 1$. With the Fourier coefficients of $\kappa$, we have
+    \begin{equation*}
+        \int_0^{2\pi}\kappa(x - y)e^{imy}\,dy = 2\pi\hat{\kappa}_me^{imx}.
+    \end{equation*}
+    Therefore $K$ maps $X_N$ into itself, and the Galerkin matrix is diagonal. The Galerkin equations and the Fourier coefficients of the integral equation both read
+    \begin{equation*}
+        \left(1 - 2\pi\hat{\kappa}_m\right)\hat{u}_m = \hat{f}_m,
+    \end{equation*}
+    for $|m|\le n$ and for all $m$, respectively. It follows that the Galerkin solution is the truncated Fourier series of $u$, which is the best approximation, and with the FFT it costs $\cO(N\log N)$ flops. The equation is uniquely solvable if and only if $2\pi\hat{\kappa}_m\neq 1$ for all $m$, which is the Fredholm alternative for this operator.
+\end{example}
+
+For the collocation method, we choose distinct nodes $x_1, \dots, x_N$ in $[a, b]$ such that the interpolation in $X_N$ is unique. Let $\ell_j\in X_N$ be the Lagrange basis, which equals one at $x_j$ and zero at the other nodes. The interpolation operator
+\begin{equation*}
+    P_Nv = \sum_{j=1}^Nv(x_j)\ell_j
+\end{equation*}
+is a projection on $C[a, b]$, and the method asks for the equation only at the nodes. The coefficients of $u_N = \sum_jc_j\ell_j$ are the nodal values, and they solve the linear system
+\begin{equation*}
+    c_i - \sum_{j=1}^N\left(\int_a^bk(x_i, y)\ell_j(y)\,dy\right)c_j = f(x_i),\qquad i = 1, \dots, N.
+\end{equation*}
+Its entries are single integrals instead of double integrals. The last lemma and theorem hold in every Banach space, in particular in $C[a, b]$ with the maximum norm, where the error is bounded by the interpolation error. For the piecewise linear interpolation on a mesh of size $h$, the projections have the norm one and converge pointwise. The kernel is continuous, so $K$ is compact on $C[a, b]$, and the error is $\cO(h^2)$ for a solution in $C^2$.
+\begin{remark}[polynomial collocation]
+    For the interpolation by polynomials of degree $N - 1$, the norm of $P_N$ on $C[a, b]$ is the Lebesgue constant, which grows with $N$, and the last lemma does not apply. However, $\|K - P_NK\|_\infty$ is the largest interpolation error of the functions $Kv$ with $\|v\|_\infty\le 1$. For the Chebyshev nodes, it is small whenever the kernel is smooth in its first variable, and the theorem applies again.
+\end{remark}
+
+The Galerkin solution is only as accurate as the best approximation in $X_N$, but one more application of the integral operator improves it.
+\begin{definition}[iterated Galerkin solution]
+    Let $u_N$ be the Galerkin solution. The iterated Galerkin solution is
+    \begin{equation*}
+        \tilde{u}_N = f + Ku_N.
+    \end{equation*}
+\end{definition}
+It is the exact equation with the Galerkin solution inserted on the right-hand side. It costs one integral for every point at which we evaluate it, as the Nystr\"om interpolation formula does. We denote by $K^{\ast}$ the adjoint operator, whose kernel is $\overline{k(y, x)}$. The following theorem was proved by~\cite{7sloan1976improvement}.
+\begin{theorem}[Sloan]\label{Thm: 7-Slo}
+    Let $I - K$ be invertible, and let $P_N$ be orthogonal projections that converge pointwise to the identity. Then the iterated Galerkin solution satisfies
+    \begin{equation*}
+        P_N\tilde{u}_N = u_N,\qquad\tilde{u}_N - KP_N\tilde{u}_N = f.
+    \end{equation*}
+    For $N\ge N_1$, the operator $I - KP_N$ is invertible, the norm of its inverse is at most $C = 2\|(I - K)^{-1}\|$, and
+    \begin{equation}
+        \begin{aligned}
+            u - \tilde{u}_N &= (I - KP_N)^{-1}K(I - P_N)u,\\
+            \|u - \tilde{u}_N\| &\le C\,\|(I - P_N)K^{\ast}\|\,\|(I - P_N)u\|.
+        \end{aligned}
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    We apply $P_N$ to the definition of the iterated solution and use the projection equation~\eqref{EQ: 7-Pro}, which gives
+    \begin{equation*}
+        P_N\tilde{u}_N = P_Nf + P_NKu_N = u_N.
+    \end{equation*}
+    Therefore $\tilde{u}_N = f + Ku_N = f + KP_N\tilde{u}_N$. The exact solution satisfies
+    \begin{equation*}
+        u - KP_Nu = f + Ku - KP_Nu = f + K(I - P_N)u,
+    \end{equation*}
+    and the difference of the two equations is
+    \begin{equation*}
+        (I - KP_N)(u - \tilde{u}_N) = K(I - P_N)u.
+    \end{equation*}
+    The orthogonal projection is self-adjoint, so $K(I - P_N)$ is the adjoint of $(I - P_N)K^{\ast}$, and both have the same norm. Since $K^{\ast}$ is compact, Lemma~\ref{Lem: 7-Pro-Com} shows that this norm tends to zero. The Neumann series argument of the last proof, with $KP_N$ in place of $P_NK$, gives the invertibility and the bound of the inverse. Finally, $(I - P_N)^2 = I - P_N$, and
+    \begin{equation*}
+        \|K(I - P_N)u\| = \|K(I - P_N)(I - P_N)u\|\le\|(I - P_N)K^{\ast}\|\,\|(I - P_N)u\|.
+    \end{equation*}
+\end{proof}
+Both factors in the bound are errors of best approximations. The first factor measures how well $X_N$ approximates the functions $K^{\ast}v$ with $\|v\|\le 1$, which are as smooth as the kernel in its second variable. Let us take piecewise polynomials of degree $r$ on a uniform mesh of size $h$, a smooth kernel and a smooth solution. Both factors are then $\cO(h^{r+1})$, and we obtain
+\begin{equation*}
+    \|u - u_N\| = \cO(h^{r+1}),\qquad\|u - \tilde{u}_N\| = \cO(h^{2r+2}).
+\end{equation*}
+One application of the integral operator doubles the order. For piecewise constants, the details are Problem~\ref{Prb: 7-Pie-Con}.
+
+The Nystr\"om method is a projection method in which the integrals are replaced by a quadrature rule. Let $x_j$ and $w_j$ be the nodes and the weights of a quadrature rule with $N$ nodes, and let $\ell_j$ be any functions that equal one at $x_j$ and zero at the other nodes. We compute the integrals of the collocation matrix by the same rule and obtain
+\begin{equation*}
+    \int_a^bk(x_i, y)\ell_j(y)\,dy\approx\sum_{l=1}^Nw_lk(x_i, x_l)\ell_j(x_l) = w_jk(x_i, x_j).
+\end{equation*}
+The collocation system then becomes the Nystr\"om system for the nodal values $c_j$. The iterated solution, computed with the same rule, is
+\begin{equation*}
+    f(x) + \sum_{j=1}^Nw_jk(x, x_j)c_j,
+\end{equation*}
+which is the Nystr\"om interpolation formula. Therefore the Nystr\"om method is a discrete iterated collocation method, and the functions $\ell_j$ play no role at all. This is why its analysis in Theorem~\ref{Thm: 7-Nys} uses the quadrature rule and not a space of functions. If the integrals are computed exactly, the iterated collocation solution is the product integration method with the weights $\int_a^bk(x, y)\ell_j(y)\,dy$.
+\begin{example}[piecewise constants and the midpoint rule]
+    Let $X_N$ consist of the piecewise constants on a uniform mesh of $[a, b]$ with $N$ cells $I_j$ of size $h$ and with the midpoints $m_j$. The functions $\phi_j = h^{-1/2}\mathbf{1}_{I_j}$ are orthonormal. We compute all integrals by the midpoint rule in each variable, then
+    \begin{equation*}
+        (K\phi_j, \phi_i)\approx hk(m_i, m_j),\qquad(f, \phi_i)\approx h^{1/2}f(m_i).
+    \end{equation*}
+    With $c_j = h^{1/2}u_j$, the Galerkin system becomes
+    \begin{equation*}
+        u_i - h\sum_{j=1}^Nk(m_i, m_j)u_j = f(m_i),\qquad i = 1, \dots, N,
+    \end{equation*}
+    which is the Nystr\"om system of the composite midpoint rule. The iterated Galerkin solution with the midpoint rule is the Nystr\"om interpolation formula. Its error $\cO(h^2)$ is the order $2r + 2$ of the iterated solution with $r = 0$, while the Galerkin solution itself is only of first order.
+\end{example}
+\begin{remark}[cost of the assembly]
+    For piecewise polynomials of degree $r$ on $n$ elements, we have $N = (r + 1)n$. We compute the double integrals by the $q$-point Gauss rule in each variable on each element. Let $K_Q$ be the matrix of the kernel at all pairs of the $Q = qn$ quadrature points, and let $W$ be the diagonal matrix of the weights. The matrix $\Phi$ of size $N\times Q$ contains the values of the basis functions at the quadrature points. Then the Galerkin matrix is
+    \begin{equation*}
+        \Phi WK_QW\Phi^{\top}.
+    \end{equation*}
+    The kernel is evaluated $q^2n^2$ times. Each basis function vanishes outside one element, so each row of $\Phi$ has only $q$ nonzero entries, and the products cost $\cO(q^2(r + 1)n^2)$ flops. For $q = r + 1$, the kernel is evaluated $N^2$ times, as for a Nystr\"om matrix of the same size. By Theorem~\ref{Thm: 3-GAU-ACC}, this rule is exact for polynomials of degree $2r + 1$. For a smooth kernel, its error is $\cO(h^{2r+2})$, which is of the same order as the error of the iterated solution. A weakly singular kernel needs the product integration of Section~\ref{Sec: 7-Nys} on the pairs of neighboring elements. The dense system then costs $\frac{2}{3}N^3$ flops by Gaussian elimination, or $\cO(N^2)$ flops per step of an iterative method.
+\end{remark}
+\end{corrblock}
 
 \section{Boundary Integrals}
+\begin{corrblock}
+\label{Sec: 7-BIE}
+Let $\Omega\subset\bbR^2$ be a bounded simply connected domain whose boundary $\Gamma$ is a smooth closed curve. We denote by $\nu$ the unit normal on the curve that points out of the domain, and we consider the interior Dirichlet problem
+\begin{equation*}
+    \Delta u = 0\ \text{ in }\Omega,\qquad u = g\ \text{ on }\Gamma.
+\end{equation*}
+A finite difference method on a grid of size $h$ has about $h^{-2}$ unknowns in the domain, and it needs a sparse solver. In this section, we write the solution as an integral over the curve with an unknown density. The density solves an integral equation of the second kind on the curve, whose kernel is smooth. Then the unknowns are about $h^{-1}$ values on the curve, and the trapezoid rule converges exponentially. Exterior domains are treated in the same way, since the curve stays bounded. The price is a dense matrix.
+
+The function
+\begin{equation*}
+    \Phi(x, y) = \frac{1}{2\pi}\log\frac{1}{|x - y|},\qquad x\neq y,
+\end{equation*}
+is the fundamental solution of the Laplace equation. It is harmonic in each variable away from the diagonal, and the flux of $-\nabla_x\Phi(\cdot, y)$ through every circle around $y$ equals one. Let $u$ be harmonic in the domain and smooth up to its boundary. Green's second identity, applied in the domain without a small disk around $x$, gives Green's representation formula
+\begin{equation*}
+    u(x) = \int_\Gamma\left(\Phi(x, y)\frac{\partial u}{\partial\nu}(y) - u(y)\frac{\partial\Phi(x, y)}{\partial\nu(y)}\right)ds(y),\qquad x\in\Omega.
+\end{equation*}
+It suggests that we look for harmonic functions in the form of such integrals.
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Layer Potentials}}{Layer Potentials}}
+\begin{corrblock}
+\begin{definition}[layer potentials]
+    Let $\varphi$ be continuous on $\Gamma$. The single-layer potential and the double-layer potential with the density $\varphi$ are
+    \begin{equation}
+        (\cS\varphi)(x) = \int_\Gamma\Phi(x, y)\varphi(y)\,ds(y),\qquad(\cD\varphi)(x) = \int_\Gamma\frac{\partial\Phi(x, y)}{\partial\nu(y)}\varphi(y)\,ds(y),
+    \end{equation}
+    where the kernel of the double layer is
+    \begin{equation*}
+        \frac{\partial\Phi(x, y)}{\partial\nu(y)} = \frac{1}{2\pi}\frac{(x - y)\cdot\nu(y)}{|x - y|^2}.
+    \end{equation*}
+\end{definition}
+Away from the curve, we may differentiate under the integral, therefore both potentials are harmonic in $\bbR^2\setminus\Gamma$. The constant density shows how the double layer behaves across the curve.
+\begin{lemma}[Gauss]\label{Lem: 7-Gau}
+    The double-layer potential of the density one is
+    \begin{equation*}
+        \int_\Gamma\frac{\partial\Phi(x, y)}{\partial\nu(y)}\,ds(y) = \begin{cases}-1, & x\in\Omega,\\ -\frac{1}{2}, & x\in\Gamma,\\ 0, & x\notin\overline{\Omega}.\end{cases}
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    If $x$ lies outside the closed domain, then $\Phi(x, \cdot)$ is harmonic in the domain, and the divergence theorem gives zero. If $x$ lies in the domain, we apply the divergence theorem in the domain without the disk of radius $\eps$ around $x$. The integral over the curve then equals the integral over the circle with the normal pointing away from $x$, on which the integrand is
+    \begin{equation*}
+        \frac{1}{2\pi}\frac{(x - y)\cdot(y - x)}{\eps\,|x - y|^2} = -\frac{1}{2\pi\eps},
+    \end{equation*}
+    and the circle has the length $2\pi\eps$. If $x$ lies on the curve, we remove the same disk. The remaining boundary consists of the curve without a small arc and of the part of the circle inside the domain, whose length is $\pi\eps + o(\eps)$ for a smooth curve. In the limit, we obtain one half of the previous value. The integral over the whole curve exists, since the kernel is bounded on the curve, as we show next.
+\end{proof}
+We parametrize the curve by a $2\pi$-periodic function $\gamma\in C^2(\bbR; \bbR^2)$. It is injective on $[0, 2\pi)$, runs counterclockwise, and its derivative does not vanish. With the notation $a^{\perp} = (a_2, -a_1)$, the outward normal and the arc length element are
+\begin{equation*}
+    \nu(\gamma(s)) = \frac{\gamma'(s)^{\perp}}{|\gamma'(s)|},\qquad ds(y) = |\gamma'(s)|\,ds.
+\end{equation*}
+For a density $\varphi$, we write $\psi(s) = \varphi(\gamma(s))$, and we define the operator $K$ as twice the double layer on the curve,
+\begin{equation*}
+    (K\varphi)(\gamma(t)) := 2(\cD\varphi)(\gamma(t)) = \int_0^{2\pi}K(t, s)\psi(s)\,ds,
+\end{equation*}
+with the kernel
+\begin{equation}\label{EQ: 7-DL-Ker}
+    K(t, s) = \frac{1}{\pi}\frac{(\gamma(t) - \gamma(s))\cdot\gamma'(s)^{\perp}}{|\gamma(t) - \gamma(s)|^2},\qquad K(t, t) = \frac{\gamma''(t)\cdot\gamma'(t)^{\perp}}{2\pi|\gamma'(t)|^2}.
+\end{equation}
+Indeed, Taylor's expansion gives
+\begin{equation*}
+    \gamma(t) - \gamma(s) = (t - s)\gamma'(s) + \frac{1}{2}(t - s)^2\gamma''(s) + o\big((t - s)^2\big).
+\end{equation*}
+Since $\gamma'(s)$ is orthogonal to $\gamma'(s)^{\perp}$, the numerator and the denominator are
+\begin{equation*}
+    \frac{1}{2}(t - s)^2\gamma''(s)\cdot\gamma'(s)^{\perp} + o\big((t - s)^2\big),\qquad(t - s)^2|\gamma'(s)|^2 + o\big((t - s)^2\big).
+\end{equation*}
+Therefore the kernel is continuous, and its diagonal value is $-\kappa(t)|\gamma'(t)|/(2\pi)$, where $\kappa$ is the curvature. The double layer has a continuous kernel on the curve, although the fundamental solution is singular.
+
+\begin{theorem}[jump relation]\label{Thm: 7-Jum}
+    Let $\Gamma$ be a $C^2$ curve and $\varphi\in C(\Gamma)$. Then the double-layer potential is continuous up to the curve from inside and from outside, with the limits
+    \begin{equation}\label{EQ: 7-Jump}
+        (\cD\varphi)_{\pm}(z) = (\cD\varphi)(z)\pm\frac{1}{2}\varphi(z),\qquad z\in\Gamma,
+    \end{equation}
+    where the plus sign denotes the limit from outside and the minus sign the limit from inside.
+\end{theorem}
+\begin{proof}
+    We first show that
+    \begin{equation*}
+        M := \sup_{x\in\bbR^2}\int_\Gamma\left|\frac{\partial\Phi(x, y)}{\partial\nu(y)}\right|ds(y) < \infty.
+    \end{equation*}
+    The curve is closed and of class $C^2$, and it is not difficult to see from Taylor's expansion that there is a constant $c$ with
+    \begin{equation*}
+        |(z - y)\cdot\nu(y)|\le c|z - y|^2,\qquad|(z - y)\cdot\nu(z)|\le c|z - y|^2,\qquad z, y\in\Gamma.
+    \end{equation*}
+    Let $\delta = 1/(4c)$. For points at the distance at least $\delta$ from the curve, the kernel is bounded by $1/(2\pi\delta)$. For a point $x$ closer to the curve, let $z$ be a nearest point on the curve, then $x = z + h\nu(z)$ with $|h| < \delta$, and
+    \begin{equation*}
+        \begin{aligned}
+            |(x - y)\cdot\nu(y)| &\le |h| + c|z - y|^2,\\
+            |x - y|^2 &= h^2 + |z - y|^2 + 2h\nu(z)\cdot(z - y)\\
+            &\ge h^2 + |z - y|^2 - 2c|h||z - y|^2\ge\frac{1}{2}\left(h^2 + |z - y|^2\right).
+        \end{aligned}
+    \end{equation*}
+    The distance $|z - y|$ is at least a constant $c_1 > 0$ times the arc length $\sigma$ between the two points, and we obtain
+    \begin{equation*}
+        \int_\Gamma\left|\frac{\partial\Phi(x, y)}{\partial\nu(y)}\right|ds(y)\le\frac{1}{\pi}\int_{-\infty}^{\infty}\frac{|h|}{h^2 + c_1^2\sigma^2}\,d\sigma + \frac{c|\Gamma|}{\pi} = \frac{1}{c_1} + \frac{c|\Gamma|}{\pi},
+    \end{equation*}
+    where $|\Gamma|$ is the length of the curve.
+
+    Now we fix $z\in\Gamma$ and split the potential as
+    \begin{equation*}
+        \begin{aligned}
+            (\cD\varphi)(x) &= \varphi(z)\int_\Gamma\frac{\partial\Phi(x, y)}{\partial\nu(y)}\,ds(y) + w(x),\\
+            w(x) &= \int_\Gamma\frac{\partial\Phi(x, y)}{\partial\nu(y)}\big(\varphi(y) - \varphi(z)\big)\,ds(y).
+        \end{aligned}
+    \end{equation*}
+    By Lemma~\ref{Lem: 7-Gau}, the first term is constant inside, on and outside the curve, with the values $-\varphi(z)$, $-\frac12\varphi(z)$ and zero. We show that $w$ is continuous at $z$. Let $\eps > 0$, and let $r > 0$ be so small that $\varphi$ varies by at most $\eps$ on the arc within the distance $r$ from $z$. The part of $w$ over this arc is at most $M\eps$ for every $x$. On the rest of the curve, the kernel is continuous in $x$ near $z$, uniformly in $y$, so this part of $w$ is continuous at $z$. Therefore
+    \begin{equation*}
+        \limsup_{x\to z}|w(x) - w(z)|\le 2M\eps,
+    \end{equation*}
+    and since $\eps$ is arbitrary, $w$ is continuous at $z$. We have $w(z) = (\cD\varphi)(z) + \frac12\varphi(z)$, so the limit from outside is $w(z)$, and the limit from inside is
+    \begin{equation*}
+        w(z) - \varphi(z) = (\cD\varphi)(z) - \frac{1}{2}\varphi(z).
+    \end{equation*}
+\end{proof}
+The single-layer potential is continuous across the curve, and its normal derivative jumps. Let
+\begin{equation*}
+    (K^{\ast}\psi)(x) = 2\int_\Gamma\frac{\partial\Phi(x, y)}{\partial\nu(x)}\psi(y)\,ds(y),\qquad x\in\Gamma,
+\end{equation*}
+whose kernel is the kernel of $K$ with the variables exchanged, so that $K^{\ast}$ is the adjoint of $K$ in $L^2(\Gamma)$. For a continuous density and $z\in\Gamma$, the normal derivative of the single layer $v = \cS\psi$ has the limits
+\begin{equation}\label{EQ: 7-SL-Jump}
+    \lim_{h\to 0\pm}\nu(z)\cdot\nabla v\big(z + h\nu(z)\big) = \frac{1}{2}(K^{\ast}\psi)(z)\mp\frac{1}{2}\psi(z).
+\end{equation}
+The proof is Problem~\ref{Prb: 7-Sin-Jum}.
+
+Let $u$ be the double-layer potential of a density $\varphi$. By the jump relation~\eqref{EQ: 7-Jump}, its boundary values from inside are $\frac12(K\varphi - \varphi)$. They equal $g$ if and only if the density solves an integral equation of the second kind.
+\begin{theorem}\label{Thm: 7-BIE}
+    Let $\Gamma$ be a $C^2$ curve and $g\in C(\Gamma)$. The integral equation
+    \begin{equation}\label{EQ: 7-BIE}
+        \varphi - K\varphi = -2g
+    \end{equation}
+    has a unique solution $\varphi\in C(\Gamma)$, and its double-layer potential solves the interior Dirichlet problem.
+\end{theorem}
+\begin{proof}
+    The kernel of $K$ is continuous, therefore $K$ is compact on $C(\Gamma)$ and on $L^2(\Gamma)$. By the Fredholm alternative, it suffices to show that $I - K$ is injective. The null spaces of $I - K$ and of its adjoint $I - K^{\ast}$ in $L^2(\Gamma)$ have the same dimension, and we show that the second one is trivial.
+
+    Let $\psi = K^{\ast}\psi$, then $\psi$ is continuous, since the kernel is. We integrate over the curve and exchange the order of integration. The fundamental solution is symmetric, and Gauss's lemma with the roles of $x$ and $y$ exchanged gives
+    \begin{equation*}
+        \int_\Gamma\psi\,ds = \int_\Gamma K^{\ast}\psi\,ds = \int_\Gamma\psi(y)\int_\Gamma 2\frac{\partial\Phi(x, y)}{\partial\nu(x)}\,ds(x)\,ds(y) = -\int_\Gamma\psi\,ds,
+    \end{equation*}
+    which means that $\psi$ has the mean zero. Let $v$ be its single-layer potential. By~\eqref{EQ: 7-SL-Jump}, the normal derivative of $v$ from outside vanishes. Since the mean of $\psi$ is zero, we may subtract $\Phi(x, y_0)$ with a fixed $y_0\in\Omega$ in the integral, and we obtain
+    \begin{equation*}
+        v(x) = \cO\big(|x|^{-1}\big),\qquad|\nabla v(x)| = \cO\big(|x|^{-2}\big),\qquad|x|\to\infty.
+    \end{equation*}
+    Green's first identity in the region between the curve and a large circle of radius $R$ gives
+    \begin{equation*}
+        \int_{\{x\notin\overline{\Omega},\ |x| < R\}}|\nabla v|^2\,dx = \int_{|x| = R}v\frac{\partial v}{\partial r}\,ds - \int_\Gamma v\frac{\partial v_+}{\partial\nu}\,ds,
+    \end{equation*}
+    where the first term on the right is $\cO(R^{-2})$ and the second one vanishes. Therefore $v$ is constant outside the domain, and it vanishes there, since it decays at infinity. The single layer is continuous across the curve, so $v$ vanishes on the curve and, by the maximum principle, in the domain. Both normal derivatives vanish, and the jump of the normal derivative gives $\psi = 0$.
+
+    It follows that $I - K$ is injective, and the integral equation has a unique solution. Its double-layer potential is harmonic in the domain, and by the jump relation, its boundary values from inside are $\frac12(K\varphi - \varphi) = g$.
+\end{proof}
+The inverse $(I - K)^{-1}$ is bounded on $C(\Gamma)$, which is the stability that the analysis of the Nystr\"om method needs. The equation of the first kind $\cS\varphi = g$ would also represent the solution, but it is ill-posed (Problem~\ref{Prb: 7-Log-Cir}).
+\begin{example}[disk]
+    Let $\Gamma$ be the unit circle, $\gamma(t) = (\cos t, \sin t)$. Then $\gamma'(s)^{\perp} = \gamma(s)$, and
+    \begin{equation*}
+        (\gamma(t) - \gamma(s))\cdot\gamma(s) = \cos(t - s) - 1 = -\frac{1}{2}|\gamma(t) - \gamma(s)|^2,
+    \end{equation*}
+    which means that the kernel is the constant $K(t, s) = -\frac{1}{2\pi}$. The operator $K$ maps a density to minus its mean value, and with the bar for the mean over $[0, 2\pi]$, the integral equation becomes
+    \begin{equation*}
+        \psi + \bar{\psi} = -2g\circ\gamma.
+    \end{equation*}
+    Taking the mean gives $\bar{\psi} = -\overline{g\circ\gamma}$, and therefore
+    \begin{equation*}
+        \psi = -2g\circ\gamma + \overline{g\circ\gamma}.
+    \end{equation*}
+    For $|x| < 1$ and $|y| = 1$, we have $2(1 - x\cdot y) = |x - y|^2 + 1 - |x|^2$, so the double layer becomes
+    \begin{equation*}
+        u(x) = -\frac{1}{4\pi}\int_0^{2\pi}\left(\frac{1 - |x|^2}{|x - \gamma(s)|^2} + 1\right)\psi(s)\,ds = \frac{1}{2\pi}\int_0^{2\pi}\frac{1 - |x|^2}{|x - \gamma(s)|^2}\,g(\gamma(s))\,ds,
+    \end{equation*}
+    where we used that the Poisson kernel has the mean one. This is Poisson's formula. The operator $K$ has the eigenvalue $-1$ on the constants and the eigenvalue zero on all functions with the mean zero.
+\end{example}
+\begin{remark}[exterior problem]
+    For the exterior Dirichlet problem, the jump relation leads to the equation $\varphi + K\varphi = 2g$. By Gauss's lemma, the constants satisfy $K1 = -1$, so the operator $I + K$ is singular. Moreover, the double layer decays at infinity, while a bounded harmonic function outside the domain tends to a constant, which need not be zero. The modified potential $\cD\varphi + \int_\Gamma\varphi\,ds$ removes both defects. \cite{7kress2014linear} shows that its density solves an equation of the second kind, whose operator is $I + K$ plus a term of rank one.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Trapezoid Rule on Smooth Curves}}{Trapezoid Rule on Smooth Curves}}
+\begin{corrblock}
+In the parameter $t$, the integral equation reads
+\begin{equation*}
+    \psi(t) - \int_0^{2\pi}K(t, s)\psi(s)\,ds = -2g(\gamma(t)),\qquad t\in[0, 2\pi],
+\end{equation*}
+and its kernel is continuous and $2\pi$-periodic in both variables. With the nodes $t_j = 2\pi j/N$, the periodic trapezoid rule gives the Nystr\"om system
+\begin{equation}\label{EQ: 7-BIE-Nys}
+    \psi_i - \frac{2\pi}{N}\sum_{j=0}^{N-1}K(t_i, t_j)\psi_j = -2g(\gamma(t_i)),\qquad i = 0, \dots, N - 1,
+\end{equation}
+where the diagonal entries use the diagonal value of the kernel~\eqref{EQ: 7-DL-Ker}. We evaluate the solution in the domain with the same rule,
+\begin{equation*}
+    u_N(x) = \frac{1}{N}\sum_{j=0}^{N-1}\frac{(x - \gamma(t_j))\cdot\gamma'(t_j)^{\perp}}{|x - \gamma(t_j)|^2}\,\psi_j,\qquad x\in\Omega.
+\end{equation*}
+\begin{theorem}\label{Thm: 7-BIE-Spe}
+    Let $\gamma$ be analytic, and let $g\circ\gamma$ extend analytically to a strip $|\Im t| < a_0$. Then there are constants $C, a > 0$ such that the solution of the Nystr\"om system satisfies
+    \begin{equation}
+        \max_{0\le i<N}|\psi_i - \psi(t_i)|\le Ce^{-aN}.
+    \end{equation}
+    For every compact set $F\subset\Omega$, the computed solution $u_N$ also converges exponentially, uniformly on $F$.
+\end{theorem}
+\begin{proof}
+    For real $t$ and $s$ with $|t - s|\le\pi$, Taylor's formula with the integral remainder gives
+    \begin{equation*}
+        \gamma(t) - \gamma(s) = (t - s)\beta(t, s),\qquad(\gamma(t) - \gamma(s))\cdot\gamma'(s)^{\perp} = (t - s)^2\alpha(t, s),
+    \end{equation*}
+    with
+    \begin{equation*}
+        \begin{aligned}
+            \beta(t, s) &= \int_0^1\gamma'\big(s + \theta(t - s)\big)\,d\theta,\\
+            \alpha(t, s) &= \int_0^1(1 - \theta)\gamma''\big(s + \theta(t - s)\big)\,d\theta\cdot\gamma'(s)^{\perp}.
+        \end{aligned}
+    \end{equation*}
+    Therefore
+    \begin{equation*}
+        K(t, s) = \frac{\alpha(t, s)}{\pi\,\beta(t, s)\cdot\beta(t, s)},
+    \end{equation*}
+    where the dot denotes the bilinear product $a_1b_1 + a_2b_2$, also for complex vectors. Both functions extend analytically to complex arguments. For real arguments, the denominator is positive, since the parametrization is injective and its derivative does not vanish. By compactness, it stays away from zero for small imaginary parts. The kernel is periodic, therefore it extends analytically in each variable to a strip of some width $a_1 > 0$, and it is bounded there uniformly for real values of the other variable.
+
+    The solution satisfies $\psi = -2g\circ\gamma + K\psi$, where $K\psi$ is analytic in the strip of the width $a_1$. Therefore the integrand $K(t, \cdot)\psi$ is analytic in the strip $|\Im s| < \min(a_0, a_1)$, and it is bounded there by a constant for all real $t$. By Theorem~\ref{Thm: 3-Trap-Per}, the quadrature error of the integral operator decays exponentially, uniformly in $t$. By Theorem~\ref{Thm: 7-Nys}, the error of the Nystr\"om solution is bounded by a constant times this quadrature error. For $x\in F$, the integrand of $u$ is analytic in $s$ in a strip whose width depends only on the distance of $F$ to the curve, and the same theorem bounds its quadrature error. The error of the computed density adds a term of the same exponential order.
+\end{proof}
+The number of nodes for an accuracy $\eps$ grows only like $\log(1/\eps)$. The constant depends on the widths of the strips. They shrink when two distant parts of the curve come close to each other, and when the data have singularities close to the curve. For a curve of finite smoothness, the algebraic bound of the periodic trapezoid rule gives an algebraic rate in the same way.
+\begin{example}[ellipse]
+    Let $\gamma(t) = (a\cos t, b\sin t)$ with $a > b > 0$, then $\gamma'(s)^{\perp} = (b\cos s, a\sin s)$, and
+    \begin{equation*}
+        \begin{aligned}
+            (\gamma(t) - \gamma(s))\cdot\gamma'(s)^{\perp} &= ab\big(\cos(t - s) - 1\big) = -2ab\sin^2\frac{t - s}{2},\\
+            |\gamma(t) - \gamma(s)|^2 &= 4\sin^2\frac{t - s}{2}\left(a^2\sin^2\frac{t + s}{2} + b^2\cos^2\frac{t + s}{2}\right).
+        \end{aligned}
+    \end{equation*}
+    We set $\rho = (a - b)/(a + b)$ and use the expansion of the Poisson kernel,
+    \begin{equation*}
+        \frac{1 - \rho^2}{1 - 2\rho\cos\theta + \rho^2} = 1 + 2\sum_{m=1}^{\infty}\rho^m\cos m\theta,
+    \end{equation*}
+    then we obtain
+    \begin{equation*}
+        \begin{aligned}
+            K(t, s) &= -\frac{1}{\pi}\frac{ab}{a^2 + b^2 - (a^2 - b^2)\cos(t + s)}\\
+            &= -\frac{1}{2\pi}\left(1 + 2\sum_{m=1}^{\infty}\rho^m\cos m(t + s)\right).
+        \end{aligned}
+    \end{equation*}
+    The kernel depends only on $t + s$, and it is analytic in the strip $|\Im s| < \log(1/\rho)$. It is easy to check that, for $m\ge 1$,
+    \begin{equation*}
+        K1 = -1,\qquad K\cos(m\,\cdot) = -\rho^m\cos(m\,\cdot),\qquad K\sin(m\,\cdot) = \rho^m\sin(m\,\cdot),
+    \end{equation*}
+    so the eigenvalues of $K$ are $-1$ and $\pm\rho^m$. The kernel is symmetric, and so is the Nystr\"om matrix $K_N$. With the discrete orthogonality of the exponentials, we find its eigenvalues
+    \begin{equation*}
+        -c_0,\qquad\pm c_m\ \ \text{for }1\le m < \frac{N}{2},\qquad-c_{N/2}\ \ \text{for even } N,
+    \end{equation*}
+    where
+    \begin{equation*}
+        c_m = \sum_{l\in\bbZ,\ l\equiv m\ (\mathrm{mod}\ N)}\rho^{|l|} = \rho^m + \cO(\rho^{N-m}).
+    \end{equation*}
+    If $g\circ\gamma$ is entire, the error of the last theorem decays like $e^{-cN}$ for every $c < \log(1/\rho)$. For the circle, we have $\rho = 0$. As the ellipse becomes flat, $\rho$ tends to one, and the rate deteriorates.
+\end{example}
+The single-layer potential appears in the Neumann problem and in Green's representation formula, and the kernels of the Helmholtz equation contain logarithmic terms as well. On the curve, the single layer is
+\begin{equation*}
+    (\cS\varphi)(\gamma(t)) = -\frac{1}{4\pi}\int_0^{2\pi}\log|\gamma(t) - \gamma(s)|^2\,\psi(s)|\gamma'(s)|\,ds,
+\end{equation*}
+and its kernel has a logarithmic singularity at $s = t$. If we drop the singular node, the trapezoid rule converges only like $h|\log h|$ with the step $h = 2\pi/N$. Indeed, the missing integral of the logarithm over the cell around the singular node is of this order. We split the kernel as
+\begin{equation*}
+    \log|\gamma(t) - \gamma(s)|^2 = \log\left(4\sin^2\frac{t - s}{2}\right) + L(t, s),\qquad L(t, s) = \log\frac{|\gamma(t) - \gamma(s)|^2}{4\sin^2\frac{t - s}{2}},
+\end{equation*}
+where $L$ is smooth, analytic for an analytic curve, and $L(t, t) = \log|\gamma'(t)|^2$. The trapezoid rule integrates the smooth part. For the logarithmic part, we interpolate the smooth factor by a trigonometric polynomial at the $2n$ equally spaced nodes and integrate the interpolant exactly. This is possible by the Fourier series
+\begin{equation*}
+    \log\left(4\sin^2\frac{s}{2}\right) = \log|1 - e^{is}|^2 = -2\sum_{m=1}^{\infty}\frac{\cos ms}{m},
+\end{equation*}
+which gives the integrals of all exponentials (Problem~\ref{Prb: 7-Log-Cir}).
+\begin{definition}[Kress's rule]
+    Let $t_j = \pi j/n$ for $j = 0, \dots, 2n - 1$. Kress's quadrature rule is
+    \begin{equation}\label{EQ: 7-Kre}
+        \frac{1}{2\pi}\int_0^{2\pi}\log\left(4\sin^2\frac{t - s}{2}\right)f(s)\,ds\approx\sum_{j=0}^{2n-1}R_j(t)f(t_j),
+    \end{equation}
+    with the weights
+    \begin{equation*}
+        R_j(t) = -\frac{1}{n}\left(\sum_{m=1}^{n-1}\frac{1}{m}\cos m(t - t_j) + \frac{1}{2n}\cos n(t - t_j)\right).
+    \end{equation*}
+\end{definition}
+The rule is exact for the trigonometric polynomials of degree less than $n$. Its error is at most a constant times the interpolation error of $f$, which decays exponentially for an analytic $f$. With the factor $\psi|\gamma'|$ in the role of $f$, we obtain
+\begin{equation*}
+    (\cS\varphi)(\gamma(t_i))\approx-\frac{1}{2}\sum_{j=0}^{2n-1}R_j(t_i)\psi_j|\gamma'(t_j)| - \frac{1}{4n}\sum_{j=0}^{2n-1}L(t_i, t_j)\psi_j|\gamma'(t_j)|.
+\end{equation*}
+The weights at the nodes depend only on the difference of the indices. They form a circulant matrix, which is computed once.
+\begin{remark}
+    The Nystr\"om method with Kress's rule for integral equations with logarithmic kernels is analyzed in the book of~\cite{7kress2014linear}. For analytic curves and data, it converges exponentially as well.
+\end{remark}
+\end{corrblock}
+
+\subsection{\texorpdfstring{\corr{Fast Solvers}}{Fast Solvers}}
+\begin{corrblock}
+The Nystr\"om matrix $I - K_N$ is dense, and Gaussian elimination costs $\frac{2}{3}N^3$ flops. As for every equation of the second kind in Section~\ref{Sec: 7-Nys}, the eigenvalues of $I - K_N$ cluster at one, and GMRES needs a number of iterations that does not grow with $N$. On the ellipse, we see explicitly what this number depends on.
+\begin{example}[GMRES on the ellipse]
+    The Nystr\"om matrix of the ellipse is symmetric, so it is diagonalized by an orthogonal matrix, and $\kappa_2(V) = 1$ in Theorem~\ref{Thm: 8-GMRES-Con}. Let $M\ge 0$. For $N$ large enough, all eigenvalues of $K_N$ except the $2M + 1$ eigenvalues $-c_0, \pm c_1, \dots, \pm c_M$ lie in the interval $[-2\rho^{M+1}, 2\rho^{M+1}]$. Let $q$ be the polynomial of degree $2M + 1$ with $q(0) = 1$ that vanishes at the corresponding eigenvalues of $I - K_N$, and let
+    \begin{equation*}
+        p(z) = q(z)(1 - z)^j.
+    \end{equation*}
+    Then $p$ vanishes at these $2M + 1$ eigenvalues. Every other eigenvalue $\lambda$ satisfies $|1 - \lambda|\le 2\rho^{M+1}$, and we obtain
+    \begin{equation*}
+        \|r_{2M+1+j}\|_2\le C_M\left(2\rho^{M+1}\right)^j\|r_0\|_2,\qquad C_M = \max_{|\lambda - 1|\le 2\rho^{M+1}}|q(\lambda)|,
+    \end{equation*}
+    where $C_M$ depends on $M$ and $\rho$ and is bounded independently of $N$. For a fixed $M$, every step beyond the first $2M + 1$ gains the factor $2\rho^{M+1}$. Since $M$ is arbitrary, this factor becomes smaller as the steps go on. For an elongated ellipse, $\rho$ is close to one, and more iterations are needed.
+\end{example}
+Each GMRES step needs one product with $K_N$, which costs $2N^2$ flops for a dense matrix. We write the nodes as complex numbers $\tau_j = \gamma_1(t_j) + i\gamma_2(t_j)$, and similarly $\tau_j'$ for the derivative. For complex numbers $p$ and $q$, the Euclidean inner product is $\Re(p\bar{q})$, and the vector $\gamma'^{\perp}$ corresponds to $-i\tau'$, so that
+\begin{equation*}
+    \frac{(\gamma(t_i) - \gamma(t_j))\cdot\gamma'(t_j)^{\perp}}{|\gamma(t_i) - \gamma(t_j)|^2} = \Re\frac{-i\tau_j'}{\tau_i - \tau_j}.
+\end{equation*}
+Therefore the product is
+\begin{equation*}
+    (K_N\psi)_i = \frac{2}{N}\Re\sum_{j\neq i}\frac{-i\tau_j'\psi_j}{\tau_i - \tau_j} + \frac{2\pi}{N}K(t_i, t_i)\psi_i,
+\end{equation*}
+which is a sum with the Cauchy kernel. The fast multipole method of Section~\ref{Sec: 8-Fas-Mat} computes all $N$ sums in $\cO(N)$ operations for a fixed accuracy. Since the number of iterations is bounded, GMRES solves the system in $\cO(N)$ operations. The solution at $N'$ points in the domain costs another $\cO(N + N')$ operations.
+
+If the same matrix is used for many right-hand sides, a direct solver is preferable. The blocks of $K_N$ that couple two separated arcs of the curve have a small numerical rank, as for the HSS matrices. Using this structure, \cite{7martinsson2005fast} constructed a compressed factorization of the inverse. Its cost grows linearly with $N$ for the non-oscillatory kernels of potential theory, and afterwards each new right-hand side is cheap.
+\begin{remark}[evaluation near the boundary]
+    For $x$ close to the curve, the integrand of $u$ has singularities close to the real axis, and the trapezoid rule loses its accuracy. For the unit disk and $x = re^{i\theta}$, the Fourier coefficients of the Poisson kernel are $r^{|m|}e^{-im\theta}$. By the aliasing formula~\eqref{EQ: 3-TRAP-ALIAS}, the error is of the order $r^N$. Therefore $N$ must grow like the inverse of the distance to the curve, and on the curve, the rule is useless. A remedy uses the analytic structure of the potential. With the complex variables $\xi = x_1 + ix_2$ and $\tau = y_1 + iy_2$, the double layer of a real density is
+    \begin{equation*}
+        (\cD\varphi)(x) = \Re F(\xi),\qquad F(\xi) = -\frac{1}{2\pi i}\int_\Gamma\frac{\varphi(\tau)}{\tau - \xi}\,d\tau,
+    \end{equation*}
+    and $F$ is analytic in the domain. We choose a center $c$ in the domain at the distance $r$ from the curve and expand
+    \begin{equation*}
+        F(\xi) = \sum_{k=0}^{\infty}a_k(\xi - c)^k,\qquad a_k = -\frac{1}{2\pi i}\int_\Gamma\frac{\varphi(\tau)}{(\tau - c)^{k+1}}\,d\tau.
+    \end{equation*}
+    The coefficients are integrals at the distance $r$ from the curve, which the trapezoid rule on a finer grid computes accurately. We evaluate the expansion, truncated after $p + 1$ terms, at the targets near $c$. If $F$ is smooth up to the curve, Taylor's formula bounds the truncation error by
+    \begin{equation*}
+        \frac{r^{p+1}}{(p+1)!}\max_{\overline{\Omega}}|F^{(p+1)}|,
+    \end{equation*}
+    also for targets on the curve, where the expansion gives the limit from inside. This quadrature by expansion (QBX) was introduced by~\cite{7klockner2013quadrature}, and it is compatible with the fast multipole method.
+\end{remark}
+\end{corrblock}
 
 \subsection{Cubature Formula}
-\subsection{Lattice Rule}
+\begin{corrblock}
+\label{SSec: 7-Cub}
+In two dimensions, the boundary of a domain is a curve, and the boundary integrals are one-dimensional. In three dimensions, the boundary is a surface, which we split into flat triangles, called panels. The Nystr\"om method and the collocation method need the integral of the kernel times a smooth function over every panel. On the panel that contains the collocation point $x$, the single-layer kernel $1/(4\pi|x - y|)$ of the Laplace equation is singular. The Galerkin method of Section~\ref{Sec: 7-Gal} needs integrals over pairs of panels, which are four-dimensional. For a volume integral equation in $\bbR^3$, the Galerkin integrals are even six-dimensional. A \emph{cubature formula} is a rule
+\begin{equation*}
+    Q(f) = \sum_{j=1}^Nw_jf(x_j)\approx\int_{\Omega}f(x)\,dx,\qquad\Omega\subset\bbR^d,\quad d\ge 2,
+\end{equation*}
+with the nodes $x_j\in\Omega$ and the weights $w_j$. Its cost is the number $N$ of values of $f$. We compare cubature formulas by the error that they reach with a given $N$. The Monte Carlo and quasi-Monte Carlo methods of Section~\ref{Sec: 3-Pro-Int} need little regularity of the integrand. However, their rates do not improve when the integrand is smoother. In this subsection, we build cubature formulas from one-dimensional rules in three ways, and each of them uses the smoothness of the integrand. Products of rules work on boxes. Collapsed coordinates remove the singularity of the kernel on a triangle, and sparse grids reduce the number of nodes in higher dimensions.
+
+\subsubsection{\texorpdfstring{\corr{Product Rules}}{Product Rules}}
+We integrate over the unit cube $[0, 1]^d$, since an affine map in each variable takes a box onto the cube. Let $Q_1, \dots, Q_d$ be rules on $[0, 1]$ with $n$ nodes each,
+\begin{equation*}
+    Q_kg = \sum_{i=1}^nw_i^{(k)}g\big(t_i^{(k)}\big),\quad k = 1, \dots, d.
+\end{equation*}
+\begin{definition}[product rule]
+    The product rule of $Q_1, \dots, Q_d$ is
+    \begin{equation}
+        (Q_1\otimes\cdots\otimes Q_d)f = \sum_{i_1 = 1}^n\cdots\sum_{i_d = 1}^nw_{i_1}^{(1)}\cdots w_{i_d}^{(d)}f\big(t_{i_1}^{(1)}, \dots, t_{i_d}^{(d)}\big).
+    \end{equation}
+\end{definition}
+The integral over the cube is an iterated integral. The product rule applies the rule $Q_d$ in the last variable, then the rule $Q_{d-1}$ in the variable before it, and so on. A monomial $x^{\beta} = x_1^{\beta_1}\cdots x_d^{\beta_d}$ is a product of functions of one variable, and both its integral and the product rule factorize. Therefore, if every rule $Q_k$ is exact on $\Pi_r$, the product rule is exact on the space
+\begin{equation*}
+    \cQ_r = \mathrm{span}\left\{x^{\beta} : \beta_k\le r,\ k = 1, \dots, d\right\}.
+\end{equation*}
+Its dimension is $(r + 1)^d$, which is much larger than the dimension $\binom{r + d}{d}$ of the polynomials of total degree at most $r$. For the Gauss rule with $n$ nodes, we have $r = 2n - 1$.
+
+We denote by $I_k$ the integral over $[0, 1]$ in the variable $x_k$, so that the integral over the cube is the product of these operators,
+\begin{equation*}
+    If = I_1I_2\cdots I_df.
+\end{equation*}
+\begin{theorem}\label{Thm: 7-Pro}
+    Let the rules $Q_1, \dots, Q_d$ have positive weights with the sum one, and let
+    \begin{equation*}
+        |I_kg - Q_kg|\le c_k\|g^{(r)}\|_{\infty},\quad g\in C^r([0, 1]),\quad k = 1, \dots, d.
+    \end{equation*}
+    If the derivatives $\partial_k^rf$ are continuous on the cube for $k = 1, \dots, d$, then
+    \begin{equation}
+        |If - (Q_1\otimes\cdots\otimes Q_d)f|\le\sum_{k=1}^dc_k\|\partial_k^rf\|_{\infty}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    The operators $I_k$ and $Q_k$ act on different variables, and we write the error as a telescoping sum,
+    \begin{equation*}
+        I_1\cdots I_d - Q_1\cdots Q_d = \sum_{k=1}^dQ_1\cdots Q_{k-1}(I_k - Q_k)I_{k+1}\cdots I_d.
+    \end{equation*}
+    The function $g = I_{k+1}\cdots I_df$ depends only on the first $k$ variables. We may differentiate under the integral, and for fixed $x_1, \dots, x_{k-1}$, the assumption gives
+    \begin{equation*}
+        |(I_k - Q_k)g|\le c_k\|\partial_k^rg\|_{\infty}\le c_k\|\partial_k^rf\|_{\infty}.
+    \end{equation*}
+    The rules $Q_1, \dots, Q_{k-1}$ average with positive weights of the sum one, and they do not increase the maximum norm. We sum over $k$ and obtain the bound.
+\end{proof}
+The bound decides the number of nodes. Let every rule be a composite rule of order $r$, for example the composite Gauss rule, with $m$ subintervals and $p$ nodes in each of them. Then the constant $c_k$ is of the order $m^{-r}$, and the product rule has $N = (mp)^d$ nodes. Its error is of the order
+\begin{equation*}
+    dm^{-r} = dp^rN^{-r/d}.
+\end{equation*}
+To reduce the error by the factor $2^r$, we need $2^d$ times as many nodes, and this is the curse of dimensionality for cubature.
+
+For an integrand that is analytic in a neighborhood of the cube, we use the Gauss rule with $n$ nodes in every variable. It has positive weights with the sum one, and it is exact on $\Pi_{2n-1}$, therefore
+\begin{equation*}
+    |I_kg - Q_kg| = |I_k(g - q) - Q_k(g - q)|\le 2\|g - q\|_{\infty}\quad\text{for every } q\in\Pi_{2n-1}.
+\end{equation*}
+The best approximation of an analytic function by polynomials of degree $2n - 1$ has an error of the order $\rho^{-2n}$ for some $\rho > 1$, which follows from the decay of its Chebyshev coefficients. With the telescoping sum, the error of the product rule also decays like $\rho^{-2n} = \rho^{-2N^{1/d}}$. This is fast in two or three dimensions and slow in higher dimensions.
+\begin{remark}[lower bound]
+    The exponent $r/d$ is not a weakness of the product rule. We consider the functions on the cube whose derivatives of order at most $r$ are bounded by one. \cite{7bakhvalov1959approximate} proved the following lower bound. For every cubature formula with $N$ nodes, one of these functions has an error of at least $cN^{-r/d}$, where $c > 0$ depends only on $d$ and $r$. The proof is Problem~\ref{Prb: 7-Bak}. Therefore no cubature formula escapes the curse of dimensionality on this class of functions, and a cheaper formula must assume more about the integrand. The sparse grids below assume that its mixed derivatives are bounded.
+\end{remark}
+
+\subsubsection{\texorpdfstring{\corr{Collapsed Coordinates}}{Collapsed Coordinates}}
+A triangle is not the affine image of a square. We map the square onto a triangle by collapsing one side of the square to a vertex. The same map removes a singularity of the integrand at this vertex. Let $T\subset\bbR^3$ be a triangle with the vertices $p_0, p_1, p_2$ and the area $|T|$. The side opposite to $p_0$ consists of the points
+\begin{equation*}
+    q(v) = (1 - v)p_1 + vp_2,\quad v\in[0, 1].
+\end{equation*}
+\begin{definition}[collapsed coordinates]
+    The collapsed coordinates $(u, v)\in[0, 1]^2$ of the triangle $T$ at the vertex $p_0$ are defined by
+    \begin{equation}
+        y(u, v) = p_0 + u\big(q(v) - p_0\big).
+    \end{equation}
+\end{definition}
+For a fixed $v$, the point $y(u, v)$ runs from the vertex $p_0$ to the point $q(v)$ along a straight line. The whole side $u = 0$ of the square is mapped to the vertex. This map is also called the Duffy transformation, since~\cite{7duffy1982quadrature} introduced it for integrands on pyramids and cubes with a singularity at a vertex.
+\begin{theorem}\label{Thm: 7-Duf}
+    Let $g$ be continuous on $T$, and let $h_0$ be the distance of $p_0$ to the line through the other two vertices. Then
+    \begin{equation}
+        \int_T\frac{g(y)}{|y - p_0|}\,dS(y) = 2|T|\int_0^1\int_0^1\frac{g\big(y(u, v)\big)}{|q(v) - p_0|}\,du\,dv,
+    \end{equation}
+    and the integrand on the right-hand side is bounded by $2|T|\|g\|_{\infty}/h_0$. If $g$ is analytic in a neighborhood of $T$, this integrand is analytic in a neighborhood of the square.
+\end{theorem}
+\begin{proof}
+    The partial derivatives of the map are
+    \begin{equation*}
+        \partial_uy = q(v) - p_0,\qquad\partial_vy = u(p_2 - p_1).
+    \end{equation*}
+    We write $p_2 - p_1 = (p_2 - p_0) - (p_1 - p_0)$, and it is not difficult to check that
+    \begin{equation*}
+        (p_1 - p_0)\times(p_2 - p_1) = (p_2 - p_0)\times(p_2 - p_1) = (p_1 - p_0)\times(p_2 - p_0).
+    \end{equation*}
+    Therefore
+    \begin{equation*}
+        \partial_uy\times\partial_vy = u\big((1 - v)(p_1 - p_0) + v(p_2 - p_0)\big)\times(p_2 - p_1) = u(p_1 - p_0)\times(p_2 - p_0),
+    \end{equation*}
+    whose length is $2|T|u$. The surface element is $dS = 2|T|u\,du\,dv$, and the distance to the vertex is
+    \begin{equation*}
+        |y(u, v) - p_0| = u|q(v) - p_0|.
+    \end{equation*}
+    The factor $u$ cancels, which proves the identity. The point $q(v)$ lies on the line through the other two vertices, which gives the lower bound $h_0$ of the denominator. Finally, the square of the denominator is a quadratic polynomial in $v$ that is positive on $[0, 1]$. Its reciprocal square root is analytic in a neighborhood of $[0, 1]$, and the numerator is analytic since the map is a polynomial in both variables.
+\end{proof}
+Before the transformation, the integrand is unbounded at the vertex, and a Gauss rule on the triangle converges only algebraically. After the transformation, we apply the product Gauss rule with $n$ nodes in each variable. The telescoping argument of Theorem~\ref{Thm: 7-Pro}, with the bound for analytic integrands, shows that the error decays like $\rho^{-2n}$. Here $N = n^2$ is the number of values of $g$. If the collocation point lies inside the panel, we split the panel into three triangles with the common vertex $x$ and transform each of them.
+\begin{remark}[other kernels and simplices]
+    For the kernel $|y - p_0|^{-\alpha}$ with $0 < \alpha < 2$, the same computation gives the integrand
+    \begin{equation*}
+        2|T|\,u^{1-\alpha}\,\frac{g\big(y(u, v)\big)}{|q(v) - p_0|^{\alpha}}.
+    \end{equation*}
+    It is bounded for $\alpha\le 1$. For $1 < \alpha < 2$, the singularity is left in the single variable $u$, and the Gauss--Jacobi rule with the weight $u^{1-\alpha}$ integrates it. The double-layer kernel
+    \begin{equation*}
+        \frac{\nu(y)\cdot(x - y)}{4\pi|x - y|^3}
+    \end{equation*}
+    vanishes on a flat panel. On a curved panel of a smooth surface, its numerator is of the order $|x - y|^2$. Therefore the kernel is of the order $|x - y|^{-1}$, which is the case $\alpha = 1$.
+
+    On the simplex
+    \begin{equation*}
+        S_d = \left\{x\in\bbR^d : 1\ge x_1\ge x_2\ge\cdots\ge x_d\ge 0\right\},
+    \end{equation*}
+    the collapsed coordinates are $x_k = u_1u_2\cdots u_k$ with $u$ in the unit cube, and their Jacobian determinant is
+    \begin{equation*}
+        u_1^{d-1}u_2^{d-2}\cdots u_{d-1}.
+    \end{equation*}
+    Its first factor cancels a singularity $|x|^{-\alpha}$ at the vertex $0$ for $\alpha\le d - 1$ (Problem~\ref{Prb: 7-Tet}). For a volume integral equation in $\bbR^3$, this removes the singularity of the kernel $1/|x - y|$ on a tetrahedron with the vertex $x$.
+\end{remark}
+\begin{remark}[pairs of panels]
+    The Galerkin method integrates over pairs of panels, and the integrand is singular if the two panels coincide, share a side, or share a vertex. \cite{7sauter1997quadrature} constructed coordinate transformations for these three cases. They turn each integral into integrals over the cube $[0, 1]^4$ with smooth integrands. Product Gauss rules then keep the exponential convergence of the $hp$-Galerkin method. For all other pairs of panels, the integrand is smooth, and the number of these pairs grows like the square of the number of panels.
+\end{remark}
+\begin{remark}[symmetric rules]
+    Collapsed coordinates cluster the nodes near the vertex, which is right for a singularity there and wasteful for a smooth integrand. The factor $u$ of the surface element raises the degree in $u$ by one. A polynomial of total degree $m$ therefore becomes a polynomial of degree at most $m + 1$ in $u$ and $m$ in $v$. The product Gauss rule with $n$ nodes in each variable is then exact on $\Pi_{2n-2}$. With the Gauss--Jacobi rule for the weight $u$ in the first variable, it is exact on $\Pi_{2n-1}$. Rules whose nodes are invariant under the symmetries of the triangle need fewer nodes. The space $\Pi_5$ in two variables has the dimension $21$, which equals the number of free parameters of $7$ nodes and their weights. In fact,~\cite{7radon1948mechanischen} found a rule with $7$ nodes and positive weights that is exact on $\Pi_5$. The collapsed rules need at least $9$ nodes for this degree. In barycentric coordinates, the nodes of the rule with $7$ nodes are the centroid with the weight $9/40$ and the permutations of the points
+    \begin{equation*}
+        (a, a, 1 - 2a)\ \text{ with the weight } w,\qquad a = \frac{6\mp\sqrt{15}}{21},\quad w = \frac{155\mp\sqrt{15}}{1200},
+    \end{equation*}
+    where the weights are relative to the area.
+\end{remark}
+
+\subsubsection{\texorpdfstring{\corr{Sparse Grids}}{Sparse Grids}}
+The product rule spreads its $n^d$ nodes evenly over all directions and all interactions of the variables. We now write the product rule as a sum of increments from one level of resolution to the next. This is a multi-scale or hierarchical decomposition. We keep only the increments that are large compared with the number of nodes they need. We first do this for piecewise linear interpolation on dyadic grids, where the increments have a simple form.
+
+Let $g$ be continuous on $[0, 1]$ with $g(0) = g(1) = 0$. On the level $\ell\ge 1$, we use the nodes $x_{\ell,j} = j2^{-\ell}$ and the hat functions
+\begin{equation*}
+    \phi_{\ell,j}(x) = \max\left(0, 1 - |2^{\ell}x - j|\right).
+\end{equation*}
+We denote by $P_{\ell}g$ the piecewise linear interpolant of $g$ at the nodes of the level $\ell$, and we set $P_0g = 0$. The difference of two consecutive interpolants is piecewise linear on the finer grid. It vanishes at the nodes of the coarser grid, which are the nodes with an even $j$. Therefore it is a combination of the hats with an odd $j$, whose coefficients are its values at the centers of these hats.
+\begin{definition}[hierarchical surplus]
+    For an odd $j$, the hierarchical surplus of $g$ at the node $x_{\ell,j}$ is
+    \begin{equation}
+        \alpha_{\ell,j}(g) = g(x_{\ell,j}) - \frac{1}{2}\Big(g\big(x_{\ell,j} - 2^{-\ell}\big) + g\big(x_{\ell,j} + 2^{-\ell}\big)\Big).
+    \end{equation}
+\end{definition}
+The surplus is the error of the coarser interpolant at a new node, and we obtain the hierarchical decomposition
+\begin{equation*}
+    P_Lg = \sum_{\ell=1}^L\sum_{j\text{ odd}}\alpha_{\ell,j}(g)\phi_{\ell,j},
+\end{equation*}
+where $j$ runs through the odd numbers between $1$ and $2^{\ell} - 1$. The surplus is a second difference. With $h = 2^{-\ell}$, Taylor's formula with the integral remainder gives
+\begin{equation*}
+    g(x + h) - 2g(x) + g(x - h) = h\int_{x-h}^{x+h}\left(1 - \frac{|t - x|}{h}\right)g''(t)\,dt,
+\end{equation*}
+and the weight in this integral is the hat $\phi_{\ell,j}$ for $x = x_{\ell,j}$. Therefore
+\begin{equation*}
+    \alpha_{\ell,j}(g) = -\frac{h}{2}\int_0^1\phi_{\ell,j}(t)g''(t)\,dt,\qquad|\alpha_{\ell,j}(g)|\le\frac{h^2}{2}\max_{|t - x_{\ell,j}|\le h}|g''(t)|,
+\end{equation*}
+which means that the surpluses decay like $4^{-\ell}$ where $g$ is smooth. Near a kink of $g$, they remain large.
+
+The integral of a hat of the level $\ell$ is $2^{-\ell}$. The integral of the interpolant $P_Lg$ is the trapezoid rule $T_Lg$ with $2^L$ subintervals, and its increments are
+\begin{equation*}
+    \Delta_{\ell}g = T_{\ell}g - T_{\ell-1}g = 2^{-\ell}\sum_{j\text{ odd}}\alpha_{\ell,j}(g) = -\frac{4^{-\ell}}{2}\int_0^1K_{\ell}(t)g''(t)\,dt.
+\end{equation*}
+Here $K_{\ell}$ is the sum of the hats of the level $\ell$ with an odd $j$. Their supports cover the interval without overlap, therefore $0\le K_{\ell}\le 1$, and its integral is $1/2$.
+
+In several variables, let $f$ vanish on the boundary of the cube, and let its mixed derivatives $\partial^{\beta}f$ with $\beta_k\le 2$ be continuous. We use the multi-indices $\boldsymbol\ell = (\ell_1, \dots, \ell_d)$ with the entries $\ell_k\ge 1$ and the sum $|\boldsymbol\ell|_1$. Since $T_0 = 0$, the product of the trapezoid rules with $2^L$ subintervals is
+\begin{equation*}
+    T_L\otimes\cdots\otimes T_L = \Big(\sum_{\ell_1 = 1}^L\Delta_{\ell_1}\Big)\otimes\cdots\otimes\Big(\sum_{\ell_d = 1}^L\Delta_{\ell_d}\Big) = \sum_{\max_k\ell_k\le L}\Delta_{\boldsymbol\ell},
+\end{equation*}
+where $\Delta_{\boldsymbol\ell}$ is the tensor product of the increments $\Delta_{\ell_k}$. The increment $\Delta_{\boldsymbol\ell}$ needs the values of $f$ at the coarser levels and at the new nodes
+\begin{equation*}
+    x_{\boldsymbol\ell,\mathbf j} = \big(j_12^{-\ell_1}, \dots, j_d2^{-\ell_d}\big),\quad j_k\text{ odd},
+\end{equation*}
+and there are $2^{|\boldsymbol\ell|_1 - d}$ of them. We apply the integral form of the increments in each variable and obtain
+\begin{equation*}
+    \Delta_{\boldsymbol\ell}f = \Big(-\frac{1}{2}\Big)^d4^{-|\boldsymbol\ell|_1}\int_{[0, 1]^d}K_{\ell_1}(x_1)\cdots K_{\ell_d}(x_d)\,\partial_1^2\cdots\partial_d^2f(x)\,dx,
+\end{equation*}
+which gives the bound
+\begin{equation*}
+    |\Delta_{\boldsymbol\ell}f|\le 4^{-|\boldsymbol\ell|_1 - d}\|\partial_1^2\cdots\partial_d^2f\|_{\infty}.
+\end{equation*}
+
+Both the bound of an increment and its number of new nodes depend on $\boldsymbol\ell$ only through $|\boldsymbol\ell|_1$. The product rule keeps the increments in the cube $\max_k\ell_k\le L$. It spends $2^{(L-1)d}$ nodes on the increment with all entries equal to $L$, whose bound is $4^{-(L+1)d}$. At the same time, it drops the increment $(L + 1, 1, \dots, 1)$, which needs only $2^L$ nodes and whose bound $4^{-L-2d}$ is much larger. Smolyak's idea is to keep the increments in a simplex instead of a cube.
+\begin{definition}[sparse grid]
+    Let $Q_1, Q_2, \dots$ be rules on $[0, 1]$, and let $\Delta_{\ell} = Q_{\ell} - Q_{\ell-1}$ with $Q_0 = 0$. Smolyak's rule of the level $n$ is
+    \begin{equation}
+        A_{n,d} = \sum_{|\boldsymbol\ell|_1\le n + d - 1}\Delta_{\ell_1}\otimes\cdots\otimes\Delta_{\ell_d},
+    \end{equation}
+    where $\ell_k\ge 1$, and its nodes form the sparse grid. For the trapezoid rules $Q_{\ell} = T_{\ell}$ and functions that vanish on the boundary, the sparse grid is
+    \begin{equation*}
+        H_{n,d} = \left\{x_{\boldsymbol\ell,\mathbf j} : |\boldsymbol\ell|_1\le n + d - 1,\ j_k\text{ odd}\right\}.
+    \end{equation*}
+\end{definition}
+For $d = 1$, the rule $A_{n,1} = Q_n$ is the one-dimensional rule. The full grid of the level $n$ keeps the increments with $\max_k\ell_k\le n$, it contains the sparse grid, and it has $(2^n - 1)^d$ nodes. \cite{7smolyak1963quadrature} introduced this construction for tensor products of classes of functions. The definition does not need nested nodes. However, only nested rules give a small number of nodes. For them, the increment $\Delta_{\ell}$ needs the values of $f$ only at the nodes of $Q_{\ell}$. The increments also show which polynomials the rule integrates exactly.
+\begin{lemma}\label{Lem: 7-Smo-Exa}
+    Let $Q_{\ell}$ be exact on $\Pi_{m_{\ell}}$, where $m_1\le m_2\le\cdots$. Then $A_{n,d}$ is exact on the linear span of the products $g_1(x_1)\cdots g_d(x_d)$ with
+    \begin{equation*}
+        g_k\in\Pi_{m_{j_k}},\quad j_k\ge 1,\quad j_1 + \cdots + j_d\le n + d - 1.
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    If $\ell > j_k$, both rules in the increment $\Delta_{\ell}$ are exact on $\Pi_{m_{j_k}}$, which means $\Delta_{\ell}g_k = 0$. Therefore only the increments with $\ell_k\le j_k$ for all $k$ contribute. All of them satisfy $|\boldsymbol\ell|_1\le j_1 + \cdots + j_d\le n + d - 1$, so they appear in $A_{n,d}$, and their sum factorizes,
+    \begin{equation*}
+        A_{n,d}(g_1\cdots g_d) = \prod_{k=1}^d\sum_{\ell_k = 1}^{j_k}\Delta_{\ell_k}g_k = \prod_{k=1}^dQ_{j_k}g_k = \prod_{k=1}^dI_kg_k,
+    \end{equation*}
+    which is the integral of $g_1\cdots g_d$.
+\end{proof}
+\begin{example}[Gauss rules]
+    Let $Q_{\ell}$ be the Gauss rule with $\ell$ nodes, which is exact on $\Pi_{2\ell-1}$. Let $x^{\beta}$ be a monomial of total degree at most $2n - 1$, and let $j_k = \lceil(\beta_k + 1)/2\rceil$. Then $\beta_k\le 2j_k - 1$ and
+    \begin{equation*}
+        j_1 + \cdots + j_d\le\sum_{k=1}^d\frac{\beta_k + 2}{2}\le n + d - \frac{1}{2}.
+    \end{equation*}
+    The left-hand side is an integer, so it is at most $n + d - 1$. By the lemma, the rule $A_{n,d}$ is exact on all polynomials of total degree at most $2n - 1$.
+\end{example}
+\begin{example}[a rule of degree three]
+    For $n = 2$ and the Gauss rules, the sum contains the increment with all entries equal to one and the $d$ increments with one entry equal to two. Let $c$ be the center of the cube and $e_k$ the unit vectors. Then $A_{2,d}$ has the $2d + 1$ nodes
+    \begin{equation*}
+        c,\qquad c\pm\frac{1}{2\sqrt{3}}e_k,\quad k = 1, \dots, d,
+    \end{equation*}
+    with the weight $1 - d$ at the center and the weight $1/2$ at the other nodes. It is exact on $\Pi_3$, while the product Gauss rule that is exact on $\Pi_3$ needs $2^d$ nodes.
+\end{example}
+The weight $1 - d$ is negative for $d\ge 2$. Unlike the product rules, Smolyak's rules have negative weights, and the argument of Theorem~\ref{Thm: 7-Pro} does not apply to them. We return to the trapezoid rules and count the nodes.
+\begin{theorem}\label{Thm: 7-Spa-Cou}
+    The sparse grid has
+    \begin{equation*}
+        |H_{n,d}| = \sum_{i=0}^{n-1}2^i\binom{i + d - 1}{d - 1}
+    \end{equation*}
+    nodes, and
+    \begin{equation}
+        2^{n-1}\binom{n + d - 2}{d - 1}\le|H_{n,d}|\le 2^n\binom{n + d - 2}{d - 1}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    A coordinate $j2^{-\ell}$ with an odd $j$ determines its level $\ell$. Therefore different multi-indices have disjoint sets of new nodes, and the multi-index $\boldsymbol\ell$ contributes $2^{|\boldsymbol\ell|_1 - d}$ nodes. The number of multi-indices with the sum $i + d$ is the number of ways to distribute $i$ units among $d$ entries, which is
+    \begin{equation*}
+        \binom{i + d - 1}{d - 1}.
+    \end{equation*}
+    We sum over $i = 0, \dots, n - 1$ and obtain the formula. The binomial coefficients increase with $i$, and the largest of them is the one in the bounds. Together with $1 + 2 + \cdots + 2^{n-1} < 2^n$, this gives the upper bound, and the last term alone gives the lower bound.
+\end{proof}
+Let $N = 2^n$. The binomial coefficient is at most $(n + d - 2)^{d-1}/(d - 1)!$, therefore the sparse grid has
+\begin{equation*}
+    |H_{n,d}|\le\frac{N(\log_2N + d - 2)^{d-1}}{(d - 1)!} = \cO\big(N(\log N)^{d-1}\big)
+\end{equation*}
+nodes for a fixed dimension, against the $(N - 1)^d$ nodes of the full grid.
+\begin{theorem}\label{Thm: 7-Spa-Err}
+    Let $f$ vanish on the boundary of the cube, let its derivatives $\partial^{\beta}f$ with $\beta_k\le 2$ be continuous, and let $A_{n,d}$ be built from the trapezoid rules. If $n\ge d$, then
+    \begin{equation}
+        |If - A_{n,d}f|\le 2\cdot 16^{-d}\binom{n + d - 1}{d - 1}4^{-n}\|\partial_1^2\cdots\partial_d^2f\|_{\infty}.
+    \end{equation}
+\end{theorem}
+\begin{proof}
+    The product rules $T_L\otimes\cdots\otimes T_L$ are Riemann sums, and they converge to $If$ as $L\to\infty$. By the bound of the increments, the series of all increments converges absolutely. Therefore $If$ is the sum of all increments, and the error of $A_{n,d}$ is the sum of the omitted ones. We group them by $m = |\boldsymbol\ell|_1$ and obtain
+    \begin{equation*}
+        |If - A_{n,d}f|\le 4^{-d}\|\partial_1^2\cdots\partial_d^2f\|_{\infty}\sum_{m\ge n+d}\binom{m - 1}{d - 1}4^{-m}.
+    \end{equation*}
+    For $m\ge n + d$, the ratio of two consecutive terms of this series is
+    \begin{equation*}
+        \frac{1}{4}\binom{m}{d - 1}\Big/\binom{m - 1}{d - 1} = \frac{m}{4(m - d + 1)}\le\frac{n + d}{4(n + 1)}\le\frac{1}{2},
+    \end{equation*}
+    since $n\ge d$. Therefore the series is at most twice its first term $\binom{n + d - 1}{d - 1}4^{-n-d}$.
+\end{proof}
+We combine the two theorems for $N = |H_{n,d}|$ nodes. The upper bound on the number of nodes gives
+\begin{equation*}
+    4^{-n}\le\binom{n + d - 2}{d - 1}^2N^{-2},
+\end{equation*}
+and the lower bound gives $n\le 1 + \log_2N$. Therefore the error of the sparse grid is
+\begin{equation*}
+    |If - A_{n,d}f|\le C_dN^{-2}(\log N)^{3(d-1)}\|\partial_1^2\cdots\partial_d^2f\|_{\infty},
+\end{equation*}
+where $C_d$ depends only on $d$. The full grid with $N = (2^n - 1)^d$ nodes needs only the derivatives $\partial_k^2f$. By Theorem~\ref{Thm: 7-Pro}, its error is of the order $4^{-n}$, which is $N^{-2/d}$. The sparse grid reaches the one-dimensional rate $N^{-2}$ up to the logarithm. The price is the mixed derivative of the order $2d$, and for this reason the lower bound for the class $C^2$ does not apply.
+\begin{remark}[higher order]
+    The trapezoid rule has the order two, and the sparse grid inherits this order. Let the rules $Q_{\ell}$ have positive weights and $\cO(2^{\ell})$ nodes, and let their error be $\cO(2^{-\ell r})$ for the functions in $C^r([0, 1])$. An example is the Clenshaw--Curtis rule, the interpolatory rule at the $2^{\ell-1} + 1$ extrema of the Chebyshev polynomial of degree $2^{\ell-1}$, whose nodes are nested. \cite{7wasilkowski1995explicit} proved that for the functions whose mixed derivatives $\partial^{\beta}f$ with $\beta_k\le r$ are bounded, the error of the sparse grid rule with $N$ nodes is then
+    \begin{equation*}
+        \cO\big(N^{-r}(\log N)^{(d-1)(r+1)}\big).
+    \end{equation*} For $r = 2$, this is the rate above.
+\end{remark}
+\begin{remark}[adaptive refinement]
+    The surpluses are computed level by level. Each of them needs one new value of $f$ and a few values at coarser nodes. In $d$ variables, the surplus $\alpha_{\boldsymbol\ell,\mathbf j}$ and the hat $\phi_{\boldsymbol\ell,\mathbf j}$ are the tensor products of the one-dimensional ones. The integral form of the second difference in each variable gives the local bound
+    \begin{equation*}
+        |\alpha_{\boldsymbol\ell,\mathbf j}(f)|\le 2^{-d}4^{-|\boldsymbol\ell|_1}\max_{\mathrm{supp}\,\phi_{\boldsymbol\ell,\mathbf j}}|\partial_1^2\cdots\partial_d^2f|.
+    \end{equation*}
+    Large surpluses therefore mark the regions where $f$ is not smooth, for example near an edge of a panel. An adaptive sparse grid refines only the nodes whose surplus exceeds a tolerance. It adds the nodes of the next level in each direction inside the support of their hats. The refinement stops when no new surplus exceeds the tolerance.
+\end{remark}
+We expand every factor $\Delta_{\ell_k} = Q_{\ell_k} - Q_{\ell_k-1}$ in Smolyak's rule and collect the terms. This gives the combination formula
+\begin{equation*}
+    A_{n,d} = \sum_{i=0}^{d-1}(-1)^i\binom{d - 1}{i}\sum_{|\boldsymbol\ell|_1 = n + d - 1 - i}Q_{\ell_1}\otimes\cdots\otimes Q_{\ell_d}.
+\end{equation*}
+The proof is Problem~\ref{Prb: 7-Com}. A code for product rules therefore computes the sparse grid rule as a combination of product rules on anisotropic grids. The alternating signs of the coefficients explain the negative weights.
+
+The tensor train format of Chapter~\ref{Ch: 9-Ten-Com} avoids the $n^d$ values of the product rule~\eqref{EQ: 9-TT-Qua} under a different assumption, small ranks $r$ of the tensor of values, and then costs $\cO(dnr^2)$ operations.
+\end{corrblock}
+
+\section{\texorpdfstring{\corr{Exercises}}{Exercises}}
+\begin{corrblock}
+\subsection{\texorpdfstring{\corr{Theoretical Part}}{Theoretical Part}}
+\begin{problem}[Volterra equations]
+\label{Prb: 7-Vol}
+    Let $k$ be continuous on the triangle $a\le y\le x\le b$ with $|k|\le M$, and let
+    \begin{equation*}
+        (Ku)(x) = \int_a^xk(x, y)u(y)\,dy,\quad x\in[a, b].
+    \end{equation*}
+    \begin{enumerate}
+        \item Show by induction that for $u\in C[a, b]$ and $m\ge 0$,
+        \begin{equation*}
+            |(K^mu)(x)|\le\frac{M^m(x - a)^m}{m!}\|u\|_\infty.
+        \end{equation*}
+        \item Conclude that $u - Ku = f$ has a unique solution in $C[a, b]$ for every continuous $f$, and that $\|(I - K)^{-1}\|\le e^{M(b - a)}$. Show that the iterates $u_{m+1} = f + Ku_m$ converge to $u$ from every continuous $u_0$.
+        \item Compare the last bound with the stability estimate of the initial value problem $y' = f(t, y)$ for an $L$-Lipschitz function $f$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[product integration for the kernel $|x - y|^{-\alpha}$]
+\label{Prb: 7-Pow}
+    Let $0 < \alpha < 1$, let $a = y_0 < \dots < y_n = b$, and let $\ell_j$ be the piecewise linear hat functions with $\ell_j(y_i) = \delta_{ij}$. The product integration weights are $w_j(x) = \int_a^b|x - y|^{-\alpha}\ell_j(y)\,dy$.
+    \begin{enumerate}
+        \item Show that $F_0(t) = \mathrm{sgn}(t)|t|^{1-\alpha}/(1 - \alpha)$ and $F_1(t) = |t|^{2-\alpha}/(2 - \alpha)$ are primitives of $|t|^{-\alpha}$ and $t|t|^{-\alpha}$, and derive formulas for $w_j(x)$ as for the logarithmic kernel.
+        \item For the uniform mesh $y_j = a + jh$ and $1\le j\le n - 1$, show that
+        \begin{equation*}
+            w_j(y_i) = h^{1-\alpha}\big(G(m + 1) - 2G(m) + G(m - 1)\big),\quad m = i - j,
+        \end{equation*}
+        with $G(t) = |t|^{2-\alpha}/((1 - \alpha)(2 - \alpha))$, and that $w_0(y_i) = h^{1-\alpha}\big(G(i - 1) - G(i) + G'(i)\big)$.
+        \item Show that the weights are positive and that $\sum_{j=0}^nw_j(y_i) = \int_a^b|y_i - y|^{-\alpha}\,dy$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[collective compactness]
+\label{Prb: 7-Nor}
+    Let $k$ be continuous on $[a, b]^2$, and let $K_n$ be the Nystr\"om operators of a quadrature rule with the nodes $y_1, \dots, y_n$ on $C[a, b]$ with the maximum norm.
+    \begin{enumerate}
+        \item Show that $(K - K_n)v = Kv$ for every $v\in C[a, b]$ that vanishes at the nodes.
+        \item Show that $\|K\| = \max_x\int_a^b|k(x, y)|\,dy$. Show that the supremum of $\|Kv\|_\infty$ over the functions $v$ with $\|v\|_\infty\le 1$ that vanish at the nodes is also $\|K\|$. Conclude that $\|K - K_n\|\ge\|K\|$, so that $K_n$ does not converge to $K$ in the operator norm unless $K = 0$.
+        \item Let the rules satisfy the assumptions of Lemma~\ref{Lem: 7-Col-Com}. Show that
+        \begin{equation*}
+            \big((K - K_n)Kv\big)(x) = \int_a^be_n(x, s)v(s)\,ds,
+        \end{equation*}
+        with the function $e_n$ of the lemma, and conclude that $\|(K - K_n)K\|\to 0$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[bounded solutions of the airfoil equation]
+\label{Prb: 7-Air}
+    Let $T_n$ and $U_n$ be the Chebyshev polynomials of the first and the second kind.
+    \begin{enumerate}
+        \item Show that $\sqrt{1 - y^2}\,U_{n-1}(y) = \frac{T_{n-1}(y) - T_{n+1}(y)}{2\sqrt{1 - y^2}}$ for $n\ge 1$, and use Lemma~\ref{Lem: 7-Gla} to prove
+        \begin{equation*}
+            \frac{1}{\pi}\,\mathrm{p.v.}\int_{-1}^1\frac{\sqrt{1 - y^2}\,U_{n-1}(y)}{y - x}\,dy = -T_n(x),\quad -1 < x < 1.
+        \end{equation*}
+        \item Let $f = \sum_{m=0}^Nc_mT_m$ be a polynomial. Show that the airfoil equation
+        \begin{equation*}
+            \frac{1}{\pi}\,\mathrm{p.v.}\int_{-1}^1\frac{u(y)}{y - x}\,dy = f(x)
+        \end{equation*}
+        has a solution $u(y) = \sqrt{1 - y^2}\,\phi(y)$ with a polynomial $\phi$ if and only if $\int_{-1}^1f(x)(1 - x^2)^{-1/2}\,dx = 0$, and find $\phi$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[iterated Galerkin method with piecewise constants]
+\label{Prb: 7-Pie-Con}
+    Let $k\in C^1([0, 1]^2)$, let $I - K$ be invertible on $L^2(0, 1)$ for the operator $(Ku)(x) = \int_0^1k(x, y)u(y)\,dy$, and let the solution $u$ of $u - Ku = f$ be continuously differentiable. Let $X_N$ be the space of piecewise constant functions on the uniform mesh of $[0, 1]$ with $N$ cells of size $h = 1/N$, and let $P_N$ be the orthogonal projection onto $X_N$.
+    \begin{enumerate}
+        \item Show that $(P_Nw)(x)$ is the mean value of $w$ over the cell that contains $x$, and that $\|w - P_Nw\|\le h\|w'\|$ for $w\in C^1[0, 1]$.
+        \item Show that $\|(I - P_N)K^{\ast}\|\le h\|\partial_yk\|_{L^2([0, 1]^2)}$.
+        \item Conclude from Theorems~\ref{Thm: 7-Gal} and~\ref{Thm: 7-Slo} that the Galerkin solution and the iterated Galerkin solution satisfy $\|u - u_N\| = \cO(h)$ and $\|u - \tilde{u}_N\| = \cO(h^2)$.
+        \item Let $f(x) = x$ and $k(x, y) = xy$. Show that $u(x) = \frac{3}{2}x$, and that
+        \begin{equation*}
+            u_N = \frac{P_Nf}{1 - \sigma_N},\qquad\tilde{u}_N(x) = \frac{x}{1 - \sigma_N},\qquad\sigma_N = \int_0^1(P_Nf)^2\,dx = \frac{1}{3} - \frac{h^2}{12}.
+        \end{equation*}
+        Verify that $\|u - u_N\|$ is of the order $h$ and $\|u - \tilde{u}_N\|$ of the order $h^2$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[normal derivative of the single layer]
+\label{Prb: 7-Sin-Jum}
+    Let $\Gamma$ be a closed $C^2$ curve with the outward unit normal $\nu$, let $\psi\in C(\Gamma)$, and let $v = \cS\psi$ be the single-layer potential with the fundamental solution $\Phi(x, y) = \frac{1}{2\pi}\log\frac{1}{|x - y|}$.
+    \begin{enumerate}
+        \item Show that $\int_\Gamma\big|\log|x - y|\big|\,ds(y)$ is bounded uniformly for $x$ in a neighborhood of $\Gamma$, and that $v$ is continuous in $\bbR^2$.
+        \item Let $z\in\Gamma$ and $x = z + h\nu(z)$. Show that
+        \begin{equation*}
+            \frac{\partial\Phi(x, y)}{\partial\nu(y)} + \nu(z)\cdot\nabla_x\Phi(x, y) = \frac{1}{2\pi}\frac{(x - y)\cdot\big(\nu(y) - \nu(z)\big)}{|x - y|^2},
+        \end{equation*}
+        and that this function is bounded for $y\in\Gamma$ and $|h|$ small. Hint: $|\nu(y) - \nu(z)|\le c|y - z|$ and $|x - y|^2\ge\frac{1}{2}(h^2 + |z - y|^2)$ for small $|h|$.
+        \item Conclude that $h\mapsto\nu(z)\cdot\nabla v(z + h\nu(z)) + (\cD\psi)(z + h\nu(z))$ is continuous at $h = 0$, and derive from the jump relation of the double layer that
+        \begin{equation*}
+            \lim_{h\to 0\pm}\nu(z)\cdot\nabla v\big(z + h\nu(z)\big) = \int_\Gamma\frac{\partial\Phi(z, y)}{\partial\nu(z)}\psi(y)\,ds(y)\mp\frac{1}{2}\psi(z).
+        \end{equation*}
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}[logarithmic kernel on the circle]
+\label{Prb: 7-Log-Cir}
+    In this problem, we compute the action of the logarithmic kernel on the exponentials and its consequences for the single layer.
+    \begin{enumerate}
+        \item Show that $\log|1 - e^{is}|^2 = \log\left(4\sin^2\frac{s}{2}\right)$ and
+        \begin{equation*}
+            \log\left(4\sin^2\frac{s}{2}\right) = -2\sum_{m=1}^{\infty}\frac{\cos ms}{m},\qquad 0 < s < 2\pi,
+        \end{equation*}
+        where the series converges in $L^2(0, 2\pi)$. Deduce that
+        \begin{equation*}
+            \frac{1}{2\pi}\int_0^{2\pi}\log\left(4\sin^2\frac{t - s}{2}\right)e^{ims}\,ds = \begin{cases}-\frac{1}{|m|}e^{imt}, & m\neq 0,\\ 0, & m = 0.\end{cases}
+        \end{equation*}
+        \item Let $\Gamma$ be the unit circle and $\psi(t) = \varphi(\cos t, \sin t)$. Show that the single layer on $\Gamma$ acts as
+        \begin{equation*}
+            \cS\varphi = \sum_{m\neq 0}\frac{\hat{\psi}_m}{2|m|}e^{imt},
+        \end{equation*}
+        where $\hat{\psi}_m$ are the Fourier coefficients of $\psi$. Show that the equation of the first kind $\cS\varphi = g$ has no solution if the mean of $g$ is not zero, and that the inverse multiplies the $m$-th Fourier coefficient by $2|m|$. Explain why the condition numbers of its discretizations grow with $N$, while those of the equation~\eqref{EQ: 7-BIE} stay bounded.
+        \item Let $L_j$ be the trigonometric polynomial with $L_j(t_k) = \delta_{jk}$ at the nodes $t_k = \pi k/n$, $k = 0, \dots, 2n - 1$,
+        \begin{equation*}
+            L_j(s) = \frac{1}{2n}\left(1 + 2\sum_{m=1}^{n-1}\cos m(s - t_j) + \cos n(s - t_j)\right).
+        \end{equation*}
+        Use the first part to derive the weights $R_j(t)$ of Kress's rule~\eqref{EQ: 7-Kre}, and show that the rule is exact for all trigonometric polynomials of degree less than $n$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}\label{Prb: 7-Bak}
+    Let $Q(f) = \sum_{j=1}^Nw_jf(x_j)$ be a cubature formula on $[0, 1]^d$ with $N$ nodes, let $If$ denote the integral of $f$ over $[0, 1]^d$, and let $r\ge 1$. Let $\varphi\in C^{\infty}(\bbR^d)$ be nonnegative and not identically zero, with its support in the open cube $(0, 1)^d$, and let $M = \max_{|\beta|\le r}\|\partial^{\beta}\varphi\|_{\infty}$.
+    \begin{enumerate}
+        \item Let $m$ be the smallest integer with $m^d\ge 2N$. Split $[0, 1]^d$ into $m^d$ cubes of the side $h = 1/m$, and show that at least $m^d/2$ of them contain no node in their interior.
+        \item Let
+        \begin{equation*}
+            f(x) = \frac{h^r}{M}\sum_c\varphi\Big(\frac{x - c}{h}\Big),
+        \end{equation*}
+        where $c$ runs through the corners closest to the origin of the cubes in the first part. Show that $\|\partial^{\beta}f\|_{\infty}\le 1$ for $|\beta|\le r$, and that $Q(f) = 0$.
+        \item Show that
+        \begin{equation*}
+            |If - Q(f)|\ge\frac{1}{2M}\Big(\int\varphi\,dx\Big)m^{-r}\ge c\,N^{-r/d},
+        \end{equation*}
+        where $c > 0$ depends only on $d$, $r$ and $\varphi$. Conclude that no cubature formula with $N$ nodes has an error of a smaller order than $N^{-r/d}$ on the functions whose derivatives of order at most $r$ are bounded by one.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}\label{Prb: 7-Tet}
+    Let $S = \{x\in\bbR^3 : 1\ge x_1\ge x_2\ge x_3\ge 0\}$ be a tetrahedron with the vertex $0$.
+    \begin{enumerate}
+        \item Show that $x(u) = (u_1, u_1u_2, u_1u_2u_3)$ maps the cube $[0, 1]^3$ onto $S$, and that its Jacobian determinant is $u_1^2u_2$.
+        \item Let $g$ be continuous on $S$, and let $0\le\alpha\le 2$. Show that
+        \begin{equation*}
+            \int_S\frac{g(x)}{|x|^{\alpha}}\,dx = \int_{[0, 1]^3}\frac{u_1^{2-\alpha}u_2\,g\big(x(u)\big)}{\big(1 + u_2^2 + u_2^2u_3^2\big)^{\alpha/2}}\,du,
+        \end{equation*}
+        and that the integrand on the right-hand side is bounded. For which $\alpha$ is it smooth for every smooth $g$?
+        \item Generalize the first two parts to the simplex $\{x\in\bbR^d : 1\ge x_1\ge\cdots\ge x_d\ge 0\}$ with the coordinates $x_k = u_1\cdots u_k$, and show that the singularity $|x|^{-\alpha}$ becomes bounded for $\alpha\le d - 1$.
+    \end{enumerate}
+\end{problem}
+
+\begin{problem}\label{Prb: 7-Com}
+    Let $Q_{\ell}$, $\ell\ge 1$, be rules on $[0, 1]$, let $Q_0 = 0$ and $\Delta_{\ell} = Q_{\ell} - Q_{\ell-1}$, and let $q$ be an integer. All multi-indices $\boldsymbol\ell = (\ell_1, \dots, \ell_d)$ below have the entries $\ell_k\ge 1$, and $|\boldsymbol\ell|_1 = \ell_1 + \cdots + \ell_d$.
+    \begin{enumerate}
+        \item Show that
+        \begin{equation*}
+            \sum_{k=0}^s(-1)^k\binom{d}{k} = (-1)^s\binom{d - 1}{s},\quad 0\le s\le d - 1,
+        \end{equation*}
+        and that the sum vanishes for $s\ge d$.
+        \item Prove the combination formula
+        \begin{equation*}
+            \sum_{|\boldsymbol\ell|_1\le q}\Delta_{\ell_1}\otimes\cdots\otimes\Delta_{\ell_d} = \sum_{i=0}^{d-1}(-1)^i\binom{d - 1}{i}\sum_{|\boldsymbol\ell|_1 = q - i}Q_{\ell_1}\otimes\cdots\otimes Q_{\ell_d}.
+        \end{equation*}
+        Hint: expand the differences, and show that the coefficient of $Q_{m_1}\otimes\cdots\otimes Q_{m_d}$ is the sum of $(-1)^{e_1 + \cdots + e_d}$ over all $e\in\{0, 1\}^d$ with $m_1 + \cdots + m_d + e_1 + \cdots + e_d\le q$.
+        \item Let $d = 2$ and $q = n + 1$, and let $Q_{\ell}$ be the trapezoid rule with $2^{\ell}$ subintervals, applied to functions that vanish at $0$ and $1$. Write the left-hand side of the combination formula as a combination of $2n - 1$ product rules, and show that the union of their nodes has $(n - 1)2^n + 1$ points.
+    \end{enumerate}
+\end{problem}
+\subsection{\texorpdfstring{\corr{Computational Part}}{Computational Part}}
+\samplecodes
+\begin{problem}
+    Implement a Nystr\"om solver with the periodic trapezoid rule for the interior Dirichlet problem of the Laplace equation on a smooth closed curve, using the double-layer formulation~\eqref{EQ: 7-BIE-Nys}, and evaluate the solution inside the domain.
+\end{problem}
+
+\begin{problem}
+    Implement the Nystr\"om method with the product integration weights~\eqref{EQ: 7-Pro-Wei} for the equation $u(x) - \int_0^1\log|x - y|\,u(y)\,dy = 1$, on the uniform mesh and on the graded mesh with $q = 3$, and compare the orders of convergence.
+\end{problem}
+\end{corrblock}
+\bibliographystyle{apalike}
+\bibliography{chap7}
