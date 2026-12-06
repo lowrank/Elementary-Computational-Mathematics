@@ -49,6 +49,7 @@ class Page(HTMLParser):
 
 
 VOID = {"br", "img", "hr", "input", "meta", "link", "source", "wbr", "col", "area", "base"}
+RAW_LEAK = re.compile(r'&lt;/?(div|figure|figcaption|p|table)\b|\smarkdown="')
 LEAK = re.compile(r"\\[A-Za-z]{2,}|\$\$|\\\(|\\\[|^/{3,}|\{:|\{#|\?\?|\]\(|&#\d+;")
 
 
@@ -58,8 +59,11 @@ def main(site: str) -> int:
     for f in root.rglob("index.html"):
         if f.parent.name == "404":
             continue
+        html = f.read_text(encoding="utf-8")
         p = Page()
-        p.feed(f.read_text(encoding="utf-8"))
+        p.feed(html)
+        art = html[html.find("<article"):html.find("</article>")]
+        p.raw_leaks = [m.group(0) for m in RAW_LEAK.finditer(art)]
         pages[f] = p
     problems = []
     for f, p in pages.items():
@@ -81,6 +85,8 @@ def main(site: str) -> int:
                     continue
                 if unquote(target.fragment) not in tp.ids:
                     problems.append(f"{url}: missing anchor {href}")
+        for leak in p.raw_leaks:
+            problems.append(f"{url}: leaked markup {leak!r} in the HTML")
         for line in "".join(p.text).splitlines():
             m = LEAK.search(line.strip())
             if m:

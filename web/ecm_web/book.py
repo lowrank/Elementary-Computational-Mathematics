@@ -10,7 +10,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from .builddata import Label, mathjax_macros, parse_bbl, read_aux_dir
+from collections import Counter
+
+from .builddata import Label, mathjax_macros, parse_bbl, read_aux_dir, read_floats
 from .latex import Cmd, Env, Group, Math, Raw, Text, parse, strip_comments
 from .render import (THEOREM_NAMES, Context, Target, _split_rows, ref_anchor, render_blocks,
                      render_inline, simplify, tex_text)
@@ -191,6 +193,7 @@ class Numberer:
         self.anon = 0
         self.targets: dict[str, Target] = {}
         self.mismatches: list[str] = []
+        self.floats: list[tuple[str, str]] = []      # (kind, number) as the .aux files name them
         self.page = ""
         self.current: Optional[Target] = None
 
@@ -270,25 +273,34 @@ class Numberer:
             self.current = Target(self.page, n.anchor, n.number)
             self.walk(n.body)
         elif name in ("figure", "figure*", "table", "algorithm"):
-            for m in n.body:
-                if isinstance(m, Cmd) and m.name == "caption":
-                    if name == "algorithm":
-                        self.alg += 1
-                        n.number = str(self.alg)
-                        n.anchor = f"alg-{self.alg}"
-                    elif name == "table":
-                        self.tab += 1
-                        n.number = f"{self.chapter}.{self.tab}"
-                        n.anchor = f"tab-{self.chapter}-{self.tab}"
-                    else:
-                        self.fig += 1
-                        n.number = f"{self.chapter}.{self.fig}"
-                        n.anchor = f"fig-{self.chapter}-{self.fig}"
-                    self.current = Target(self.page, n.anchor, n.number)
-                self.node(m)
+            self._float_walk(n, n.body)
         else:
             self.walk(n.body)
         self.current = saved
+
+    def _float_walk(self, flt: Env, nodes: list) -> None:
+        """Walk a float; its \\caption (at any depth) steps the counter."""
+        for m in nodes:
+            if isinstance(m, Cmd) and m.name == "caption" and flt.number is None:
+                if flt.name == "algorithm":
+                    self.alg += 1
+                    flt.number, flt.anchor, kind = str(self.alg), f"alg-{self.alg}", "algocf"
+                elif flt.name == "table":
+                    self.tab += 1
+                    flt.number = f"{self.chapter}.{self.tab}"
+                    flt.anchor, kind = f"tab-{self.chapter}-{self.tab}", "table"
+                else:
+                    self.fig += 1
+                    flt.number = f"{self.chapter}.{self.fig}"
+                    flt.anchor, kind = f"fig-{self.chapter}-{self.fig}", "figure"
+                self.floats.append((kind, flt.number))
+                self.current = Target(self.page, flt.anchor, flt.number)
+                self.node(m)
+            elif isinstance(m, Group) or (isinstance(m, Env) and m.name in ("center", "minipage",
+                                                                             "flushleft", "flushright")):
+                self._float_walk(flt, m.body)
+            else:
+                self.node(m)
 
     def math(self, m: Math) -> None:
         src = m.src
@@ -424,6 +436,18 @@ def build_book(src_dir: Path, aux_dir: Path, out_dir: Path, base_config: Path,
     book.parts = [p for p in book.parts if p.chapters]
     book.labels = numberer.targets
     report = Report(mismatches=numberer.mismatches)
+    ours, latex = Counter(numberer.floats), Counter(read_floats(aux_dir))
+    for kind, number in sorted((latex - ours).elements()):
+        report.mismatches.append(f"{kind} {number} is in the PDF but the converter numbered no such float")
+    for kind, number in sorted((ours - latex).elements()):
+        report.mismatches.append(f"{kind} {number} was numbered by the converter but is not in the PDF")
+    # numbered navigation titles ("2.1 Polynomial Interpolation"), needed by the chapter index
+    for part in book.parts:
+        for ch in part.chapters:
+            for page in ch.pages[1:]:
+                sec = page.nodes[0]
+                if sec.number and not sec.star:
+                    page.nav_title = f"{sec.number} {page.nav_title}"
     for key in aux_labels:
         if key not in book.labels:
             report.missing_labels.append(key)
@@ -453,8 +477,6 @@ def build_book(src_dir: Path, aux_dir: Path, out_dir: Path, base_config: Path,
                     title = render_inline(sec.args[0], ctx).strip()
                     head = f"# {sec.number} {title}" if sec.number and not sec.star else f"# {title}"
                     page.heading = head
-                    if sec.number and not sec.star:
-                        page.nav_title = f"{sec.number} {page.nav_title}"
                     body = render_blocks(nodes[1:], ctx)
                     text = head + "\n\n" + body + "\n"
                     nav_items.append({page.nav_title: page.path})
@@ -496,7 +518,7 @@ def build_book(src_dir: Path, aux_dir: Path, out_dir: Path, base_config: Path,
 
 
 def _nav_label(page: Page) -> str:
-    return page.nav_title
+    return re.sub(r"([\\`*_\[\]<>])", r"\\\1", page.nav_title)
 
 
 def _toml_value(v) -> str:

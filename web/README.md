@@ -9,9 +9,11 @@ the generated Markdown.
 ## How it works
 
 1. **LaTeX build.** `latexmk -xelatex main.tex` produces the PDF and the `.aux`/`.bbl`
-   files. The website takes every theorem, equation, figure, algorithm and section
-   number from the `.aux` files and the Extended Reading lists from the `.bbl` files,
-   so its numbering and citations are the PDF's.
+   files. The converter numbers theorems, equations, figures, algorithms and sections
+   with LaTeX's rules, takes the number of every labelled object from the `.aux` files,
+   and stops if its own numbering disagrees with them (or with the list of figures,
+   tables and algorithms). The Extended Reading lists come from the `.bbl` files. So
+   the website's numbering and citations are the PDF's.
 2. **Conversion.** `web/convert.py` parses `main.tex` (parts, chapter order, title,
    macros) and each `chapN.tex`, and writes one Markdown page per section into
    `web/build/docs/`, plus `web/build/zensical.toml` (the settings in
@@ -23,9 +25,10 @@ the generated Markdown.
      clean PDF.
    - Chapters without content (the Lean and Solutions stubs) get no page until
      they are written.
-3. **Site.** `zensical build` turns `web/build/docs` into `web/build/site`, and
-   `web/check_site.py` checks every internal link and anchor and that no LaTeX leaked
-   into the text.
+3. **Site.** `zensical build` turns `web/build/docs` into `web/build/site`.
+   `web/check_site.py` checks every internal link and anchor and that no LaTeX or
+   Markdown leaked into the page, and `web/check_math.mjs` typesets every formula with
+   MathJax and fails on errors and undefined macros.
 
 ## Local preview
 

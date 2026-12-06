@@ -90,6 +90,21 @@ def read_aux_dir(aux_dir: Path) -> tuple[dict[str, Label], dict[str, dict[str, B
     return labels, cites
 
 
+_FLOAT = re.compile(r"\\@writefile\{lo[fta]\}\{\\contentsline \{(\w+)\}\{\\numberline \{([^}]*)\}")
+
+
+def parse_floats(text: str) -> list[tuple[str, str]]:
+    """(kind, number) of every figure, table and algorithm caption in an .aux file."""
+    return [(m.group(1), m.group(2)) for m in _FLOAT.finditer(text)]
+
+
+def read_floats(aux_dir: Path) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for aux in sorted(Path(aux_dir).glob("*.aux")):
+        out += parse_floats(aux.read_text(encoding="utf-8", errors="replace"))
+    return out
+
+
 _BIBITEM = re.compile(r"\\bibitem(?:\[[^\]]*\])?\{([^}]*)\}")
 
 
@@ -112,6 +127,10 @@ _TEXT_ONLY = {"rv", "samplecodes", "corr", "corrcolor", "hotspring", "leaves", "
 _OVERRIDES = {
     "fl": [r"\mathrm{fl}(#1)", 1],
     "sfrac": [r"{}^{#1}\!/\!{}_{#2}", 2],
+    # text-mode commands that the book also uses inside math; MathJax 3 lacks them
+    "textsc": [r"\mathrm{#1}", 1],
+    "allowbreak": "",
+    "qedhere": "",
 }
 
 

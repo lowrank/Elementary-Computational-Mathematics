@@ -122,19 +122,21 @@ def test_algorithm_while_if():
     (env,) = nodes("\\begin{algorithm}\\caption{Wynn}\\KwData{$s$}\\While{$c$}{$x\\gets 1$\n\n\\If{$d$}{return}}\\end{algorithm}")
     env.number, env.anchor = "4", "alg-4"
     out = render_blocks([env], ctx)
-    assert out.startswith('<div class="algorithm" id="alg-4" markdown>')
-    assert '<p class="algorithm-caption" markdown="span">**Algorithm 4:** Wynn</p>' in out
+    assert out.split("\n")[0].endswith("/ html | div.algorithm#alg-4")
+    assert "**Algorithm 4:** Wynn\n{: .algorithm-caption }" in out
     assert "**Data:** \\(s\\)" in out
     assert "**while** \\(c\\) **do**" in out
     assert "**if** \\(d\\) **then**" in out
-    assert out.count('<div class="algo-block" markdown>') == 2
+    assert out.count("html | div.algo-block") == 2
+    html = to_html(out)
+    assert '<div class="algorithm" id="alg-4">' in html and html.count('<div class="algo-block">') == 2
     assert out.count("**end**") == 2
 
 
 def test_labeled_items_render_inside_labeled_list():
     ctx = make_ctx()
     out = render_blocks(nodes("\\begin{enumerate}\\item[(i)] one\\item[(ii)] two\\end{enumerate}"), ctx)
-    assert out.startswith('<div class="labeled-list" markdown>')
+    assert out.startswith("/// html | div.labeled-list")
     assert "- **(i)** one" in out and "- **(ii)** two" in out
 
 
@@ -156,3 +158,62 @@ def test_angle_brackets_in_math_are_html_safe():
     assert out == "\\(|x|\\lt a\\) and \\(b\\gt c\\)"
     out = render_blocks(nodes("$$ x<a $$"), ctx)
     assert "x\\lt a" in out and "<a" not in out
+
+
+# ---- review fixes -----------------------------------------------------------
+import markdown  # noqa: E402
+
+MD_EXTENSIONS = ["attr_list", "md_in_html", "tables", "pymdownx.arithmatex",
+                 "pymdownx.blocks.admonition", "pymdownx.blocks.details", "pymdownx.blocks.html"]
+
+
+def to_html(md: str) -> str:
+    return markdown.Markdown(extensions=MD_EXTENSIONS,
+                             extension_configs={"pymdownx.arithmatex": {"generic": True}}).convert(md)
+
+
+def test_texttt_has_no_typographic_quotes():
+    ctx = make_ctx()
+    assert render_inline(nodes("\\texttt{'RK45'} and \\texttt{a--b}"), ctx) == "`'RK45'` and `a--b`"
+
+
+def test_custom_tag_with_label_in_numbered_equation():
+    ctx = make_ctx()
+    (m,) = nodes("\\begin{equation}a=b\\tag{$\\ast$}\\label{x}\\end{equation}")
+    m.tags = [(0, None, "eq-x1")]
+    out = render_blocks([m], ctx)
+    assert out.count("\\tag{") == 1 and "None" not in out
+    assert '<div id="eq-x1" class="eq-anchor"></div>' in out
+
+
+def test_figure_keeps_resized_tikz_and_panel_text():
+    ctx = make_ctx()
+    ctx.tikz = lambda src: "assets/figures/t.svg"
+    (env,) = nodes("\\begin{figure}\\resizebox{.6\\textwidth}{!}{\\begin{tikzpicture}\\draw (0,0)--(1,1);"
+                   "\\end{tikzpicture}}\\textbf{(a)} left \\foo{x}\\caption{C}\\end{figure}")
+    env.number, env.anchor = "1.1", "fig-1-1"
+    out = render_blocks([env], ctx)
+    assert "assets/figures/t.svg" in out
+    assert "**(a)** left" in out
+    assert ctx.unknown["foo"] == 1
+
+
+def test_resized_tikz_outside_figure_is_an_image():
+    ctx = make_ctx()
+    ctx.tikz = lambda src: "assets/figures/t.svg"
+    out = render_blocks(nodes("\\resizebox{.5\\textwidth}{!}{\\begin{tikzpicture}\\draw (0,0);\\end{tikzpicture}}"), ctx)
+    assert "assets/figures/t.svg" in out
+
+
+def test_wrappers_nest_inside_list_items():
+    ctx = make_ctx()
+    src = ("\\begin{enumerate}\\item[(a)] Fill in the table. \\begin{center}\\begin{tabular}{cc} x & y\\\\ 1 & 2"
+           "\\end{tabular}\\end{center} Then continue.\\begin{algorithm}\\caption{A}\\While{$c$}{x}\\end{algorithm}"
+           "\\item[(b)] Next.\\end{enumerate}")
+    tree = nodes(src)
+    alg = tree[0].body[2] if False else None  # numbering is not needed for this test
+    html = to_html(render_blocks(tree, ctx))
+    assert "&lt;div" not in html and "<pre>" not in html and "markdown=" not in html
+    assert html.count("<ul>") == 1
+    assert '<div class="algorithm">' in html and "<table>" in html
+    assert "Then continue." in html and "Next." in html

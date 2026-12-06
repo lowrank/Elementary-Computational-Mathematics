@@ -113,3 +113,35 @@ def test_slugify_transliterates():
     assert slugify("Nyström Method") == "nystrom-method"
     assert slugify("Klein’s Inequality") == "kleins-inequality"
     assert slugify("Padé Approximation") == "pade-approximation"
+
+
+def test_nested_caption_is_numbered_and_floats_are_checked():
+    from ecm_web.book import Numberer
+    from ecm_web.builddata import Label
+    from ecm_web.latex import parse
+    from ecm_web.render import simplify
+    tree = simplify(parse("\\chapter{A}\\section{S}\\begin{figure}\\begin{center}X\\caption{C}\\label{F1}"
+                          "\\end{center}\\end{figure}\\begin{figure}\\caption{D}\\label{F2}\\end{figure}"))
+    n = Numberer({"F1": Label("1.1", "figure.1.1", ""), "F2": Label("1.2", "figure.1.2", "")})
+    n.page = "p.md"
+    n.walk(tree)
+    figs = [x for x in tree if getattr(x, "name", None) == "figure"]
+    assert [f.number for f in figs] == ["1.1", "1.2"]
+    assert n.mismatches == []
+    assert n.floats == [("figure", "1.1"), ("figure", "1.2")]
+
+
+def test_float_count_mismatch_with_aux_is_reported(tmp_path):
+    src = make_src(tmp_path)
+    (src / "chA.tex").write_text(CHA.replace("\\section{Exercises}",
+                                             "\\begin{figure}\\caption{Un}\\end{figure}\n\\section{Exercises}"))
+    (src / "chA.aux").write_text(AUX_A + r"\@writefile{lof}{\contentsline {figure}{\numberline {0.2}{\ignorespaces Un}}{1}{figure.0.2}}" "\n")
+    report = build_book(src, src, tmp_path / "out", tmp_path / "base.toml")
+    assert any("figure" in m and "0.2" in m for m in report.mismatches)
+
+
+def test_chapter_index_lists_numbered_sections(tmp_path):
+    src = make_src(tmp_path)
+    build_book(src, src, tmp_path / "out", tmp_path / "base.toml")
+    index = (tmp_path / "out" / "docs" / "ch00" / "index.md").read_text()
+    assert "- [0.1 One](01-one.md)" in index

@@ -146,6 +146,8 @@ def simplify(nodes: list) -> list:
                 out.extend(n.args[0])
             elif n.name in ("corrcolor", "color"):
                 continue
+            elif n.name in ("scalebox", "resizebox") and n.args and isinstance(n.args[-1], list):
+                out.extend(n.args[-1])
             else:
                 out.append(n)
         elif isinstance(n, Group):
@@ -320,6 +322,7 @@ def _inline_node(n, ctx: Context) -> str:
             ctx.unknown["env:" + n.name] += 1
         return render_inline(n.body, ctx)
     if isinstance(n, Raw):
+        ctx.warn("TikZ picture inside running text is not shown")
         return ""
     assert isinstance(n, Cmd), n
     name = n.name
@@ -334,6 +337,15 @@ def _inline_node(n, ctx: Context) -> str:
     if name == "textsc":
         return _wrap(render_inline(n.args[0], ctx), '<span class="sc">', "</span>")
     if name == "texttt":
+        if all(isinstance(x, Text) for x in n.args[0]):
+            raw = re.sub(r"\s+", " ", "".join(x.s for x in n.args[0]).replace("~", NBSP))
+            core = raw.strip()
+            if not core:
+                return raw
+            tick = "``" if "`" in core else "`"
+            pad = " " if tick == "``" else ""
+            return raw[:len(raw) - len(raw.lstrip())] + f"{tick}{pad}{core}{pad}{tick}" + \
+                raw[len(raw.rstrip()):]
         inner = render_inline(n.args[0], ctx)
         if "\\(" in inner or "`" in inner:
             return _wrap(inner, "<code>", "</code>")
@@ -457,7 +469,7 @@ def _clean_math_lines(src: str) -> str:
 
 def _display(m: Math, ctx: Context) -> str:
     src = re.sub(r"\\label\{[^}]*\}", "", m.src)
-    tags = {row: num for row, num, _ in m.tags}
+    tags = {row: num for row, num, _ in m.tags if num is not None}
     anchors = [anchor for _, _, anchor in m.tags if anchor]
     env = m.env
     if env in (None, "equation*", "displaymath"):
@@ -538,8 +550,34 @@ def _list(env: Env, ctx: Context) -> str:
         out.append(item)
     text = "\n\n".join(out)
     if labeled:
-        text = f'<div class="labeled-list" markdown>\n\n{text}\n\n</div>'
+        text = _html_block("div.labeled-list", text)
     return text
+
+
+def _html_block(selector: str, body: str, markdown: Optional[str] = None) -> str:
+    """A pymdownx.blocks.html block; unlike md_in_html it also works inside list items."""
+    fence = "/" * max(3, _max_fence(body) + 1)
+    head = f"{fence} html | {selector}"
+    if markdown:
+        head += f"\n    markdown: {markdown}"
+    return head + "\n\n" + (body + "\n\n" if body else "") + fence
+
+
+def _extract_caption(nodes: list) -> tuple[Optional[list], list]:
+    """Find the first \\caption at any depth; return it and the nodes without it."""
+    caption = None
+    out = []
+    for n in nodes:
+        if caption is None and isinstance(n, Cmd) and n.name == "caption":
+            caption = n.args[0]
+            continue
+        if caption is None and isinstance(n, (Env, Group)):
+            cap, rest = _extract_caption(n.body)
+            if cap is not None:
+                caption = cap
+                n = Env(n.name, n.opt, n.args, rest, n.number, n.anchor) if isinstance(n, Env) else Group(rest)
+        out.append(n)
+    return caption, out
 
 
 def _image_md(path_docs: str, ctx: Context, width: Optional[str]) -> str:
@@ -562,10 +600,10 @@ def _width(opt) -> Optional[str]:
 
 def _figure(env: Env, ctx: Context) -> str:
     images: list[str] = []
-    caption = None
+    extra: list = []
+    caption, body = _extract_caption(env.body)
 
     def walk(nodes):
-        nonlocal caption
         for n in nodes:
             if isinstance(n, Cmd) and n.name == "includegraphics":
                 path = ctx.image(n.args[0])
@@ -579,19 +617,25 @@ def _figure(env: Env, ctx: Context) -> str:
                     ctx.warn("TikZ picture without SVG")
                 else:
                     images.append(_image_md(path, ctx, "60%"))
-            elif isinstance(n, Cmd) and n.name == "caption":
-                caption = n.args[0]
-            elif isinstance(n, (Env, Group)):
+            elif isinstance(n, (Env, Group)) and not (isinstance(n, Env) and n.name in BLOCK_ENVS
+                                                       and n.name not in ("center", "minipage")):
                 walk(n.body)
+            elif isinstance(n, Cmd) and n.name in ("label", "centering", "hfill", "vspace", "hspace",
+                                                    "small", "footnotesize"):
+                continue
+            else:
+                extra.append(n)
 
-    walk(env.body)
-    anchor = f' id="{env.anchor}"' if env.anchor else ""
-    lines = [f'<figure markdown="span"{anchor}>'] + images
+    walk(body)
+    parts = list(images)
+    leftover = render_blocks(extra, ctx)
+    if leftover:
+        parts.append(leftover)
     if caption is not None:
         cap = _paragraph(render_inline(caption, ctx))
-        lines.append(f'<figcaption markdown="span">Figure {env.number}: {cap}</figcaption>')
-    lines.append("</figure>")
-    return "\n".join(lines)
+        parts.append(_html_block("figcaption", f"Figure {env.number}: {cap}", markdown="inline"))
+    selector = "figure" + (f"#{env.anchor}" if env.anchor else "")
+    return _html_block(selector, "\n\n".join(parts))
 
 
 def _width_raw(cmd: Cmd) -> Optional[str]:
@@ -632,18 +676,16 @@ def _tabular(env: Env, ctx: Context) -> str:
 
 
 def _table(env: Env, ctx: Context) -> str:
-    caption = None
+    caption, body_nodes = _extract_caption(env.body)
     parts = []
-    for n in env.body:
-        if isinstance(n, Cmd) and n.name == "caption":
-            caption = n.args[0]
-    body = render_blocks([n for n in env.body if not (isinstance(n, Cmd) and n.name == "caption")], ctx)
-    anchor = f' id="{env.anchor}"' if env.anchor else ""
     if caption is not None:
         cap = _paragraph(render_inline(caption, ctx))
-        parts.append(f'<p class="table-caption" markdown="span">Table {env.number}: {cap}</p>')
-    parts.append(body)
-    return f'<div class="table-wrap"{anchor} markdown>\n\n' + "\n\n".join(parts) + "\n\n</div>"
+        parts.append(f"Table {env.number}: {cap}\n{{: .table-caption }}")
+    body = render_blocks(body_nodes, ctx)
+    if body:
+        parts.append(body)
+    selector = "div.table-wrap" + (f"#{env.anchor}" if env.anchor else "")
+    return _html_block(selector, "\n\n".join(parts))
 
 
 # --------------------------------------------------------------------------
@@ -657,8 +699,7 @@ _ALGO_KW = {"KwData": "Data:", "KwResult": "Result:", "KwIn": "Input:", "KwOut":
 
 
 def _algo_block(nodes: list, ctx: Context) -> str:
-    inner = "\n\n".join(_algo_lines(nodes, ctx))
-    return f'<div class="algo-block" markdown>\n\n{inner}\n\n</div>'
+    return _html_block("div.algo-block", "\n\n".join(_algo_lines(nodes, ctx)))
 
 
 def _algo_lines(nodes: list, ctx: Context) -> list[str]:
@@ -741,18 +782,13 @@ def _algo_lines(nodes: list, ctx: Context) -> list[str]:
 
 
 def _algorithm(env: Env, ctx: Context) -> str:
-    caption = None
-    for n in env.body:
-        if isinstance(n, Cmd) and n.name == "caption":
-            caption = n.args[0]
-    anchor = f' id="{env.anchor}"' if env.anchor else ""
+    caption, body_nodes = _extract_caption(env.body)
     head = f"**Algorithm {env.number}:**"
     if caption is not None:
         head += " " + _paragraph(render_inline(caption, ctx))
-    lines = _algo_lines(env.body, ctx)
-    body = "\n\n".join(lines)
-    return (f'<div class="algorithm"{anchor} markdown>\n'
-            f'<p class="algorithm-caption" markdown="span">{head}</p>\n\n{body}\n\n</div>')
+    body = "\n\n".join([f"{head}\n{{: .algorithm-caption }}"] + _algo_lines(body_nodes, ctx))
+    selector = "div.algorithm" + (f"#{env.anchor}" if env.anchor else "")
+    return _html_block(selector, body)
 
 
 # --------------------------------------------------------------------------
@@ -787,7 +823,7 @@ def render_blocks(nodes: list, ctx: Context) -> str:
         elif isinstance(n, Raw):
             path = ctx.tikz(n.src)
             if path:
-                blocks.append(f'<figure markdown="span">\n{_image_md(path, ctx, "60%")}\n</figure>')
+                blocks.append(_html_block("figure", _image_md(path, ctx, "60%")))
             else:
                 ctx.warn("TikZ picture without SVG")
         elif isinstance(n, Cmd):
@@ -825,10 +861,10 @@ def render_blocks(nodes: list, ctx: Context) -> str:
                 blocks.append("\n".join("> " + ln if ln else ">" for ln in inner.split("\n")))
             elif name == "center":
                 inner = render_blocks(n.body, ctx)
-                blocks.append(f'<div class="center" markdown>\n\n{inner}\n\n</div>')
+                blocks.append(_html_block("div.center", inner))
             elif name == "tcolorbox":
                 inner = render_blocks(n.body, ctx)
-                blocks.append(f'<div class="tcolorbox" markdown>\n\n{inner}\n\n</div>')
+                blocks.append(_html_block("div.tcolorbox", inner))
             else:
                 inner = render_blocks(n.body, ctx)
                 if inner:

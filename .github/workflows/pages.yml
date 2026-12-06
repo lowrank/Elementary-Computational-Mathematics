@@ -52,6 +52,11 @@ jobs:
       - name: Check links and leftover markup
         run: python web/check_site.py web/build/site
 
+      - name: Check that MathJax typesets every formula
+        run: |
+          npm install --silent --prefix web/build/node mathjax-full@3.2.2
+          node web/check_math.mjs web/build/site web/build/node/node_modules/mathjax-full
+
       - name: Upload the site
         uses: actions/upload-pages-artifact@v3
         with:

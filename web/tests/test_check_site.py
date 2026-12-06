@@ -32,3 +32,9 @@ def test_broken_anchor_and_leaked_tex_fail(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "missing anchor ../b/#thm-2" in out
     assert "leaked markup '\\\\emph'" in out
+
+
+def test_escaped_html_in_code_blocks_is_flagged(tmp_path, capsys):
+    site = make_site(tmp_path, '<pre><code>&lt;div class="algorithm" markdown&gt;</code></pre>')
+    assert check_site.main(str(site)) == 1
+    assert "leaked markup" in capsys.readouterr().out

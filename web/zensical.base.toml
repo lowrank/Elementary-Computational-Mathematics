@@ -69,5 +69,6 @@ types = [
   "problem", "example", "remark", "exercise", "convention", "statement", "fact",
   "axiom", "notation", "assumption",
 ]
+[project.markdown_extensions.pymdownx.blocks.html]
 [project.markdown_extensions.pymdownx.blocks.details]
 types = [ { name = "proof", class = "proof" } ]

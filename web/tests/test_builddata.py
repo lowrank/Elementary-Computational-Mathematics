@@ -62,3 +62,17 @@ def test_mathjax_macros():
     assert "rv" not in m
     assert m["fl"] == [r"\mathrm{fl}(#1)", 1]
     assert m["sfrac"][1] == 2
+
+
+def test_mathjax_macros_cover_text_mode_commands_used_in_math():
+    m = mathjax_macros(PREAMBLE)
+    assert m["textsc"][1] == 1
+    assert m["allowbreak"] == "" and m["qedhere"] == ""
+
+
+def test_parse_floats_from_aux():
+    from ecm_web.builddata import parse_floats
+    aux = (r"\@writefile{lof}{\addvspace {10\p@ }}" "\n"
+           r"\@writefile{lof}{\contentsline {figure}{\numberline {3.1}{\ignorespaces X}}{92}{figure.3.1}}" "\n"
+           r"\@writefile{loa}{\contentsline {algocf}{\numberline {21}{\ignorespaces M}}{582}{algocf.21}}" "\n")
+    assert parse_floats(aux) == [("figure", "3.1"), ("algocf", "21")]

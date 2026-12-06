@@ -13,4 +13,10 @@ latexmk -xelatex -interaction=nonstopmode -halt-on-error -outdir="$OUT/latex" ma
 python3 web/convert.py --aux-dir "$OUT/latex" --pdf "$OUT/latex/main.pdf" --strict
 (cd "$OUT" && zensical build --clean --strict)
 python3 web/check_site.py "$OUT/site"
+if command -v node >/dev/null && command -v npm >/dev/null; then
+  [ -d "$OUT/node/node_modules/mathjax-full" ] || npm install --silent --prefix "$OUT/node" mathjax-full@3.2.2
+  node web/check_math.mjs "$OUT/site" "$OUT/node/node_modules/mathjax-full"
+else
+  echo "node/npm not found: skipped the MathJax check (web/check_math.mjs)"
+fi
 echo "Site built in $OUT/site. Preview: cd $OUT && zensical serve"
