@@ -1,0 +1,159 @@
+/* Titles in Lora; the text font (Gentium Book Plus) is set in zensical.base.toml. */
+@import url("https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&display=swap");
+
+:root {
+  --ecm-title-font: "Lora", Georgia, serif;
+  --ecm-teal: #00807f;
+  --ecm-brickred: #b6321c;
+  --ecm-darkmagenta: #8b008b;
+  --ecm-azure: #0072e5;
+  --ecm-violet: #5b3fa3;
+  --ecm-cobalt: #0047ab;
+  --ecm-periwinkle: #6765b0;
+  --ecm-gray: #616161;
+}
+[data-md-color-scheme="slate"] {
+  --ecm-teal: #4fc3c1;
+  --ecm-brickred: #ef8a74;
+  --ecm-darkmagenta: #da7fda;
+  --ecm-azure: #6cb4ff;
+  --ecm-violet: #b39ddb;
+  --ecm-cobalt: #82aaff;
+  --ecm-periwinkle: #a9a7e6;
+  --ecm-gray: #bdbdbd;
+}
+
+/* ---- typography ---------------------------------------------------------- */
+.md-typeset {
+  font-size: 0.86rem;
+  line-height: 1.65;
+}
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4,
+.md-header__topic,
+.md-nav__title,
+.md-typeset .admonition-title,
+.md-typeset details > summary {
+  font-family: var(--ecm-title-font);
+}
+.md-typeset h1 { font-weight: 600; letter-spacing: -0.01em; color: var(--md-default-fg-color); }
+.md-typeset h2 { font-weight: 600; }
+.md-typeset h3 { font-weight: 600; }
+.md-header__topic:first-child { font-weight: 600; }
+.md-typeset .sc { font-variant: small-caps; }
+
+/* ---- theorem-like environments -------------------------------------------- */
+.md-typeset .admonition {
+  font-size: inherit;
+  border-width: 0;
+  border-left: 0.2rem solid var(--ecm-env-color, var(--ecm-gray));
+  border-radius: 0.2rem;
+  box-shadow: none;
+  background-color: color-mix(in srgb, var(--ecm-env-color, var(--ecm-gray)) 4%, transparent);
+  scroll-margin-top: 3.6rem;
+}
+.md-typeset .admonition > .admonition-title {
+  padding-left: 0.8rem;
+  background-color: color-mix(in srgb, var(--ecm-env-color, var(--ecm-gray)) 12%, transparent);
+  color: var(--ecm-env-color, var(--ecm-gray));
+  font-weight: 700;
+}
+.md-typeset .admonition > .admonition-title::before { display: none; }
+.md-typeset .admonition > .admonition-title a { color: inherit; text-decoration: underline dotted; }
+.md-typeset .admonition:target { box-shadow: 0 0 0 0.1rem var(--md-accent-fg-color); }
+
+.md-typeset .admonition.theorem,
+.md-typeset .admonition.lemma,
+.md-typeset .admonition.corollary,
+.md-typeset .admonition.proposition { --ecm-env-color: var(--ecm-teal); }
+.md-typeset .admonition.definition { --ecm-env-color: var(--ecm-brickred); }
+.md-typeset .admonition.example { --ecm-env-color: var(--ecm-darkmagenta); }
+.md-typeset .admonition.remark { --ecm-env-color: var(--ecm-azure); }
+.md-typeset .admonition.problem { --ecm-env-color: var(--ecm-violet); }
+.md-typeset .admonition.exercise { --ecm-env-color: var(--ecm-cobalt); }
+.md-typeset .admonition.question { --ecm-env-color: var(--ecm-periwinkle); }
+/* statement, theorem body text in italics as in amsthm's plain style */
+.md-typeset .admonition.theorem > :not(.admonition-title):not(details):not(.arithmatex),
+.md-typeset .admonition.lemma > :not(.admonition-title):not(details):not(.arithmatex),
+.md-typeset .admonition.corollary > :not(.admonition-title):not(details):not(.arithmatex),
+.md-typeset .admonition.proposition > :not(.admonition-title):not(details):not(.arithmatex) {
+  font-style: italic;
+}
+
+/* ---- proofs ---------------------------------------------------------------- */
+.md-typeset details.proof {
+  font-size: inherit;
+  border: 0;
+  border-left: 0.1rem solid var(--md-default-fg-color--lighter);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0 0 0 0.8rem;
+  margin: 0.6em 0 1em;
+}
+.md-typeset details.proof > summary {
+  background: transparent;
+  padding: 0.2rem 1.8rem 0.2rem 0;
+  font-style: italic;
+  font-weight: 600;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset details.proof > summary::before { display: none; }
+.md-typeset details.proof > summary::after { right: auto; left: auto; margin-left: 0.4rem; position: relative; display: inline-block; vertical-align: middle; top: 0; }
+.md-typeset details.proof[open]::after {
+  content: "∎";
+  display: block;
+  text-align: right;
+  color: var(--md-default-fg-color--light);
+}
+
+/* ---- equations, anchors --------------------------------------------------- */
+.md-typeset .eq-anchor { height: 0; scroll-margin-top: 4rem; }
+.md-typeset div.arithmatex { overflow-x: auto; overflow-y: hidden; }
+.md-typeset [id] { scroll-margin-top: 3.6rem; }
+
+/* ---- lists ---------------------------------------------------------------- */
+.md-typeset ol ol { list-style-type: lower-alpha; }
+.md-typeset ol ol ol { list-style-type: lower-roman; }
+.md-typeset .labeled-list > ul { list-style: none; margin-left: 0.4rem; }
+.md-typeset .labeled-list > ul > li { margin-left: 0; }
+
+/* ---- algorithms ----------------------------------------------------------- */
+.md-typeset .algorithm {
+  border-top: 0.12rem solid var(--md-default-fg-color--light);
+  border-bottom: 0.12rem solid var(--md-default-fg-color--light);
+  padding: 0.3rem 0.6rem 0.5rem;
+  margin: 1.2em 0;
+}
+.md-typeset .algorithm p { margin: 0.2rem 0; }
+.md-typeset .algorithm .algorithm-caption {
+  border-bottom: 0.06rem solid var(--md-default-fg-color--lighter);
+  padding-bottom: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+.md-typeset .algo-block {
+  border-left: 0.06rem solid var(--md-default-fg-color--lighter);
+  margin-left: 0.35rem;
+  padding-left: 1.1rem;
+}
+
+/* ---- figures and tables --------------------------------------------------- */
+.md-typeset figure img { background: #fff; border-radius: 0.2rem; padding: 0.3rem; }
+.md-typeset figcaption { font-style: normal; max-width: 36rem; }
+.md-typeset .table-caption { text-align: center; }
+.md-typeset .table-wrap table:not([class]) { margin: 0 auto; display: table; }
+.md-typeset .tcolorbox {
+  border: 0.06rem solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  padding: 0 0.8rem;
+  overflow-x: auto;
+}
+.md-typeset .center { text-align: center; }
+
+/* ---- home page and references ------------------------------------------- */
+.md-typeset .book-subtitle { font-family: var(--ecm-title-font); font-size: 1.1rem; margin-top: -0.8rem; color: var(--md-default-fg-color--light); }
+.md-typeset .book-author { font-size: 0.95rem; }
+.md-typeset .book-cover img { background: transparent; }
+.md-typeset .bib-entry { padding-left: 1.6em; text-indent: -1.6em; }
