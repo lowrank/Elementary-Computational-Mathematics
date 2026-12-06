@@ -1,0 +1,76 @@
+name: Website
+
+# Builds the HTML version of the book from the LaTeX sources (see web/README.md).
+# Pull requests build and check the site; pushes to main also deploy it to GitHub Pages.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Compile the LaTeX (numbers, citations and the PDF)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          latexmk_use_xelatex: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: web/requirements.txt
+
+      - name: Install Zensical
+        run: pip install -r web/requirements.txt pytest
+
+      - name: Test the converter
+        working-directory: web
+        run: python -m pytest -q
+
+      - name: Convert the book to Markdown
+        run: python web/convert.py --aux-dir . --pdf main.pdf --strict
+
+      - name: Build the site
+        working-directory: web/build
+        run: zensical build --clean --strict
+
+      - name: Check links and leftover markup
+        run: python web/check_site.py web/build/site
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/build/site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: website-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
