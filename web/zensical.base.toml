@@ -1,0 +1,74 @@
+# Base configuration of the website. web/convert.py copies this file to
+# web/build/zensical.toml and inserts the navigation (generated from main.tex) at
+# the marker line below. Edit settings here, never in web/build/.
+
+[project]
+site_name = "Elementary Computational Mathematics"
+site_description = "Lecture notes on computational mathematics: floating point arithmetic, root finding, interpolation, quadrature, approximation, differential and integral equations, matrix and tensor computation, optimization, sampling and optimal transport."
+site_author = "Yimin Zhong"
+site_url = "https://lowrank.github.io/Elementary-Computational-Mathematics/"
+repo_url = "https://github.com/lowrank/Elementary-Computational-Mathematics"
+repo_name = "Elementary-Computational-Mathematics"
+copyright = "© Yimin Zhong. Partially supported by NSF-DMS 2309530."
+docs_dir = "docs"
+site_dir = "site"
+extra_css = ["stylesheets/book.css"]
+extra_javascript = [
+  "javascripts/macros.js",
+  "javascripts/mathjax.js",
+  "https://unpkg.com/mathjax@3.2.2/es5/tex-chtml-full.js",
+]
+#@NAV@
+
+[project.theme]
+language = "en"
+features = [
+  "navigation.instant",
+  "navigation.instant.progress",
+  "navigation.tracking",
+  "navigation.sections",
+  "navigation.indexes",
+  "navigation.top",
+  "navigation.footer",
+  "toc.follow",
+  "search.highlight",
+  "content.tooltips",
+]
+
+[project.theme.font]
+text = "Gentium Book Plus"
+code = "JetBrains Mono"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "teal"
+accent = "deep purple"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "teal"
+accent = "deep purple"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions.abbr]
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.tables]
+[project.markdown_extensions.toc]
+permalink = true
+[project.markdown_extensions.pymdownx.arithmatex]
+generic = true
+[project.markdown_extensions.pymdownx.blocks.admonition]
+types = [
+  "note", "theorem", "lemma", "definition", "corollary", "proposition", "question",
+  "problem", "example", "remark", "exercise", "convention", "statement", "fact",
+  "axiom", "notation", "assumption",
+]
+[project.markdown_extensions.pymdownx.blocks.html]
+[project.markdown_extensions.pymdownx.blocks.details]
+types = [ { name = "proof", class = "proof" } ]
