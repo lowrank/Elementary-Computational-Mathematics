@@ -165,5 +165,4 @@ mjx-container mjx-assistive-mml { max-width: 100% !important; }
 /* ---- home page and references ------------------------------------------- */
 .md-typeset .book-subtitle { font-family: var(--ecm-title-font); font-size: 1.1rem; margin-top: -0.8rem; color: var(--md-default-fg-color--light); }
 .md-typeset .book-author { font-size: 0.95rem; }
-.md-typeset .book-cover img { background: transparent; }
 .md-typeset .bib-entry { padding-left: 1.6em; text-indent: -1.6em; }

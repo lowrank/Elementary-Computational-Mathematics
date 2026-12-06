@@ -51,7 +51,6 @@ class Book:
     subtitle: str
     author: str
     affiliation: str
-    cover: Optional[str]
     coderepo: str
     preamble: str
     preface_stem: Optional[str]
@@ -105,10 +104,6 @@ def read_book(src_dir: Path) -> Book:
     title = plain(simplify(parse(_brace_arg(preamble, "title") or "")))
     subtitle = plain(simplify(parse(_brace_arg(preamble, "subtitle") or "")))
     author_src = _brace_arg(preamble, "author") or ""
-    cover = None
-    m = re.search(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}", author_src)
-    if m:
-        cover = m.group(1)
     author = plain(simplify(parse(author_src.split("\\\\")[0])))
     affil_src = _brace_arg(preamble, "affil") or ""
     affiliation = ", ".join(plain(simplify(parse(x))).rstrip(",") for x in affil_src.split("\\\\"))
@@ -133,7 +128,7 @@ def read_book(src_dir: Path) -> Book:
                 parts.append(Part(title=""))
             parts[-1].chapters.append(Chapter(stem=arg.strip(), number="", title="", dir=""))
     return Book(title=title, subtitle=subtitle, author=author, affiliation=affiliation,
-                cover=cover, coderepo=coderepo, preamble=preamble, preface_stem=preface,
+                coderepo=coderepo, preamble=preamble, preface_stem=preface,
                 parts=parts)
 
 
@@ -470,7 +465,7 @@ def build_book(src_dir: Path, aux_dir: Path, out_dir: Path, base_config: Path,
                     toc = "\n".join(f"- [{_nav_label(p)}]({ctx.link(p.path)})" for p in sections)
                     if ch.references:
                         toc += f"\n- [Extended Reading]({ctx.link(ch.references.path)})"
-                    text = head + "\n\n" + body + ("\n\n" if body else "") + toc + "\n"
+                    text = head + "\n\n" + body + ("\n\n" if body else "") + "## Contents\n\n" + toc + "\n"
                     nav_items.append(page.path)
                 else:
                     sec = nodes[0]
@@ -559,10 +554,6 @@ def _home(book: Book, ctx: Context, src_dir: Path, pdf_name: Optional[str]) -> s
     if book.subtitle:
         lines += [f'<p class="book-subtitle">{tex_text(book.subtitle)}</p>', ""]
     lines += [f'<p class="book-author">{tex_text(book.author)}<br>{tex_text(book.affiliation)}</p>', ""]
-    if book.cover:
-        path = ctx.image(book.cover)
-        if path:
-            lines += [f'<figure markdown="span" class="book-cover">\n![]({path}){{ width="260" }}\n</figure>', ""]
     if pdf_name:
         lines += [f"[Download the PDF]({pdf_name}){{ .md-button .md-button--primary }}", ""]
     if book.preface_stem:

@@ -882,4 +882,17 @@ def render_blocks(nodes: list, ctx: Context) -> str:
                 if inner:
                     blocks.append(inner)
     flush()
-    return "\n\n".join(b for b in blocks if b)
+    return "\n\n".join(_separate_lists([b for b in blocks if b]))
+
+
+_LIST_START = re.compile(r"^(\d+\.|[-*+]) ")
+
+
+def _separate_lists(blocks: list[str]) -> list[str]:
+    """Markdown merges a list into the list right before it; an HTML comment ends a list."""
+    out: list[str] = []
+    for b in blocks:
+        if out and _LIST_START.match(b) and _LIST_START.match(out[-1].split("\n")[0]):
+            out.append("<!-- -->")
+        out.append(b)
+    return out
