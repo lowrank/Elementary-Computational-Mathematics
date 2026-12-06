@@ -26,7 +26,7 @@ def nodes(src):
 def test_cross_chapter_ref():
     ctx = make_ctx()
     out = render_inline(nodes("Theorem~\\ref{Thm: X} and \\eqref{EQ: Y}"), ctx)
-    assert out == f"Theorem{NB}[2.3.4](../ch02/03-b.md#thm-2-3-4) and [(3.5)](01-a.md#eq-3-5)"
+    assert out == f"Theorem{NB}[2.3.4](../ch02/03-b.md#thm-2-3-4) and [(3.5)](#eq-3-5)"
 
 
 def test_unresolved_ref_is_warned():
@@ -44,7 +44,7 @@ def test_ref_inside_display_math_becomes_href_to_final_url():
 def test_math_survives_markdown():
     ctx = make_ctx()
     out = render_blocks(nodes("a $x*y_1$\n\\begin{equation*}\n  x*y_1\n\n  |z| < w\n\\end{equation*}\nb"), ctx)
-    assert out == "a \\(x*y_1\\)\n\n$$\nx*y_1\n|z| < w\n$$\n\nb"
+    assert out == "a \\(x*y_1\\)\n\n$$\nx*y_1\n|z| \\lt  w\n$$\n\nb"
 
 
 def test_numbered_equation_gets_tag_and_anchor():
@@ -148,3 +148,11 @@ def test_corr_and_corrblock_are_transparent():
     ctx = make_ctx()
     out = render_blocks(nodes("a \\corr{b} \\begin{corrblock}c\\end{corrblock} \\texorpdfstring{d}{e}"), ctx)
     assert out == "a b c d"
+
+
+def test_angle_brackets_in_math_are_html_safe():
+    ctx = make_ctx()
+    out = render_inline(nodes("$|x|<a$ and $b>c$"), ctx)
+    assert out == "\\(|x|\\lt a\\) and \\(b\\gt c\\)"
+    out = render_blocks(nodes("$$ x<a $$"), ctx)
+    assert "x\\lt a" in out and "<a" not in out

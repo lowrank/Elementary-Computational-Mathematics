@@ -39,6 +39,8 @@ class Context:
         return posixpath.join(posixpath.dirname(self.page), "references.md")
 
     def link(self, page: str, anchor: str = "") -> str:
+        if page == self.page and anchor:
+            return f"#{anchor}"
         rel = posixpath.relpath(page, posixpath.dirname(self.page) or ".")
         return rel + (f"#{anchor}" if anchor else "")
 
@@ -250,7 +252,12 @@ def _inline_math(src: str, ctx: Context) -> str:
     src = re.sub(r"\s+", " ", src).strip()
     if ctx.in_table:
         src = src.replace("\\|", "\\Vert ").replace("|", "\\vert ")
-    return f"\\({src}\\)"
+    return f"\\({html_safe_math(src)}\\)"
+
+
+def html_safe_math(src: str) -> str:
+    """Write < and > as \\lt and \\gt, so math never looks like an HTML tag."""
+    return src.replace("<", "\\lt ").replace(">", "\\gt ")
 
 
 def _cite(cmd: Cmd, ctx: Context) -> str:
@@ -469,7 +476,7 @@ def _display(m: Math, ctx: Context) -> str:
                 row = f"{row} \\tag{{{_number_text(tags[k], True)}}}"
             new_rows.append(row)
         body = f"\\begin{{{base}*}}\n" + "\\\\\n".join(new_rows) + f"\n\\end{{{base}*}}"
-    body = _math_refs(body, ctx)
+    body = html_safe_math(_math_refs(body, ctx))
     out = "$$\n" + _clean_math_lines(body) + "\n$$"
     if anchors:
         divs = "\n".join(f'<div id="{a}" class="eq-anchor"></div>' for a in anchors)
