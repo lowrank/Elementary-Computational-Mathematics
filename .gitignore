@@ -21,3 +21,8 @@
 *.url 
 *.svn 
 *.toc
+
+# website build output
+web/build/
+__pycache__/
+.pytest_cache/

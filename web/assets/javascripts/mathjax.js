@@ -12,14 +12,36 @@ window.MathJax = {
     packages: { "[+]": ["textmacros", "cancel", "color", "boldsymbol", "mathtools"] },
   },
   chtml: { scale: 1.0, mtextInheritFont: false },
+  startup: {
+    pageReady() {
+      return MathJax.startup.defaultPageReady().then(ecmMarkWide);
+    },
+  },
   options: {
     ignoreHtmlClass: ".*|",
     processHtmlClass: "arithmatex",
   },
 };
 
-// MathJax typesets the first page itself; after instant navigation loads a new page,
-// typeset that one. (Clearing the output cache here would drop the glyph styles.)
+// Inline formulas wider than their paragraph (on phones) scroll in their own box
+// instead of widening the page.
+function ecmMarkWide() {
+  document.querySelectorAll(".md-typeset span.arithmatex").forEach((span) => {
+    span.classList.remove("wide");
+    const box = span.parentElement;
+    if (box && span.getBoundingClientRect().width > box.clientWidth) span.classList.add("wide");
+  });
+}
+let ecmResizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(ecmResizeTimer);
+  ecmResizeTimer = setTimeout(ecmMarkWide, 200);
+});
+
+// MathJax typesets the first page itself. Instant navigation replaces the page head,
+// which drops MathJax's glyph stylesheet, so later pages clear the output cache (a new
+// stylesheet is made) before typesetting. Doing this on the first page as well would
+// race with MathJax's own first typeset and lose glyphs.
 let ecmFirstPage = true;
 document$.subscribe(() => {
   if (ecmFirstPage) {
@@ -27,7 +49,8 @@ document$.subscribe(() => {
     return;
   }
   if (!window.MathJax || !MathJax.typesetPromise) return;
+  MathJax.startup.output.clearCache();
   MathJax.typesetClear();
   MathJax.texReset();
-  MathJax.typesetPromise();
+  MathJax.typesetPromise().then(ecmMarkWide);
 });

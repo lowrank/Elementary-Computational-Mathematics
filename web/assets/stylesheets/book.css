@@ -112,6 +112,16 @@
 /* ---- equations, anchors --------------------------------------------------- */
 .md-typeset .eq-anchor { height: 0; scroll-margin-top: 4rem; }
 .md-typeset div.arithmatex { overflow-x: auto; overflow-y: hidden; }
+/* MathJax's hidden copy for screen readers can be wider than the formula and would
+   let the whole page scroll sideways on phones. */
+mjx-container mjx-assistive-mml { max-width: 100% !important; }
+.md-typeset span.arithmatex.wide {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+}
 .md-typeset [id] { scroll-margin-top: 3.6rem; }
 
 /* ---- lists ---------------------------------------------------------------- */

@@ -109,7 +109,7 @@ def read_book(src_dir: Path) -> Book:
         cover = m.group(1)
     author = plain(simplify(parse(author_src.split("\\\\")[0])))
     affil_src = _brace_arg(preamble, "affil") or ""
-    affiliation = ", ".join(plain(simplify(parse(x))) for x in affil_src.split("\\\\"))
+    affiliation = ", ".join(plain(simplify(parse(x))).rstrip(",") for x in affil_src.split("\\\\"))
     m = re.search(r"\\newcommand\{\\coderepo\}\{([^}]*)\}", preamble)
     coderepo = m.group(1).strip() if m else ""
 
