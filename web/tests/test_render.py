@@ -232,3 +232,10 @@ def test_figure_alt_text_comes_from_caption():
     env.number = "2.1"
     out = render_blocks([env], ctx)
     assert "![Runge’s f curve](" in out
+
+
+def test_consecutive_lists_stay_separate():
+    ctx = make_ctx()
+    out = render_blocks(nodes("\\begin{itemize}\\item a\\end{itemize}\n\n\\begin{enumerate}\\item b\\end{enumerate}"), ctx)
+    html = to_html(out)
+    assert html.count("<ul>") == 1 and html.count("<ol>") == 1

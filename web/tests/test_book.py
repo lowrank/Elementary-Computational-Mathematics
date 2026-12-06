@@ -153,3 +153,28 @@ def test_unknown_commands_in_preface_and_bibliography_are_reported(tmp_path):
     (src / "chB.bbl").write_text(BBL_B.replace("{\\em Things}", "{\\em Things} \\bibfoo{y}"))
     report = build_book(src, src, tmp_path / "out", tmp_path / "base.toml")
     assert "prefacefoo" in report.unknown and "bibfoo" in report.unknown
+
+
+def test_chapter_index_keeps_intro_list_and_section_list_apart(tmp_path):
+    import markdown
+    src = make_src(tmp_path)
+    (src / "chA.tex").write_text(CHA.replace("Intro text.", "Intro text.\n\\begin{enumerate}\\item first\\item second\\end{enumerate}"))
+    build_book(src, src, tmp_path / "out", tmp_path / "base.toml")
+    index = (tmp_path / "out" / "docs" / "ch00" / "index.md").read_text()
+    html = markdown.Markdown(extensions=["attr_list", "md_in_html"]).convert(index)
+    assert "<h2>Contents</h2>" in html or '<h2 id="contents">Contents</h2>' in html
+    intro_list = html[html.index("<ol>"):html.index("</ol>")]
+    assert "0.1 One" not in intro_list
+    assert html.index("</ol>") < html.index("Contents") < html.index("0.1 One")
+
+
+def test_home_page_has_no_cover_image(tmp_path):
+    src = make_src(tmp_path)
+    (src / "Figures").mkdir()
+    (src / "Figures" / "mountain.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (src / "main.tex").write_text(MAIN.replace("\\author{A. Author\\\\\\vspace{1cm}}",
+                                               "\\author{A. Author\\\\\\vspace{1cm}\n\\includegraphics[scale=0.6]{Figures/mountain.png}}"))
+    build_book(src, src, tmp_path / "out", tmp_path / "base.toml")
+    home = (tmp_path / "out" / "docs" / "index.md").read_text()
+    assert "A. Author" in home
+    assert "mountain" not in home and "![" not in home
