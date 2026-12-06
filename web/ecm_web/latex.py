@@ -58,6 +58,9 @@ class Cmd:
     star: bool = False
     opt: Optional[list] = None
     args: list = field(default_factory=list)
+    # Filled in by the numbering pass (sectioning commands).
+    number: Optional[str] = None
+    anchor: Optional[str] = None
 
 
 @dataclass
