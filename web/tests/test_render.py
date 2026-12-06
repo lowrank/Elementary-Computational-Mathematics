@@ -217,3 +217,18 @@ def test_wrappers_nest_inside_list_items():
     assert html.count("<ul>") == 1
     assert '<div class="algorithm">' in html and "<table>" in html
     assert "Then continue." in html and "Next." in html
+
+
+def test_split_rows_after_inner_environment():
+    from ecm_web.render import _split_rows
+    rows = _split_rows("a&=\\begin{cases}x\\\\y\\end{cases}\\\\ b&=c")
+    assert [r.strip() for r in rows] == ["a&=\\begin{cases}x\\\\y\\end{cases}", "b&=c"]
+
+
+def test_figure_alt_text_comes_from_caption():
+    ctx = make_ctx()
+    ctx.image = lambda path: "assets/figures/x.png"
+    (env,) = nodes("\\begin{figure}\\includegraphics{x.png}\\caption{Runge's $f$ curve}\\end{figure}")
+    env.number = "2.1"
+    out = render_blocks([env], ctx)
+    assert "![Runge’s f curve](" in out

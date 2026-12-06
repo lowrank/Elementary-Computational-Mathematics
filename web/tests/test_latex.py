@@ -75,3 +75,8 @@ def test_unknown_command_parsed_without_args_and_group_kept():
 def test_control_word_swallows_following_space():
     nodes = parse("\\ldots and")
     assert isinstance(nodes[1], Text) and nodes[1].s == "and"
+
+
+def test_bracket_inside_braces_does_not_close_optional_argument():
+    (env,) = [n for n in parse("\\begin{theorem}[Title {a]b}] x\\end{theorem}") if isinstance(n, Env)]
+    assert any(isinstance(n, Group) and any(isinstance(t, Text) and t.s == "a]b" for t in n.body) for n in env.opt)

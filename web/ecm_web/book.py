@@ -486,7 +486,7 @@ def build_book(src_dir: Path, aux_dir: Path, out_dir: Path, base_config: Path,
                 for name, c in ctx.unknown.items():
                     report.unknown[name] = report.unknown.get(name, 0) + c
             if ch.references:
-                text = _references(ch, aux_dir, book)
+                text = _references(ch, aux_dir, book, report)
                 _write(docs / ch.references.path, text)
                 report.pages += 1
                 nav_items.append({"Extended Reading": ch.references.path})
@@ -504,6 +504,8 @@ def build_book(src_dir: Path, aux_dir: Path, out_dir: Path, base_config: Path,
     _write(docs / "index.md", _home(book, home_ctx, src_dir, pdf_name))
     report.pages += 1
     report.warnings += home_ctx.warnings
+    for name, c in home_ctx.unknown.items():
+        report.unknown[name] = report.unknown.get(name, 0) + c
     macros = mathjax_macros(book.preamble)
     _write(docs / "javascripts" / "macros.js",
            "window.ECM_MACROS = " + json.dumps(macros, indent=1, ensure_ascii=False) + ";\n")
@@ -537,7 +539,7 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def _references(ch: Chapter, aux_dir: Path, book: Book) -> str:
+def _references(ch: Chapter, aux_dir: Path, book: Book, report: "Report") -> str:
     entries = parse_bbl((aux_dir / f"{ch.stem}.bbl").read_text(encoding="utf-8"))
     ctx = Context(labels=book.labels, bibcites={}, page=ch.references.path)
     out = [f"# Extended Reading", ""]
@@ -546,6 +548,9 @@ def _references(ch: Chapter, aux_dir: Path, book: Book) -> str:
         out.append(text)
         out.append(f"{{: #{ref_anchor(e.key)} .bib-entry }}")
         out.append("")
+    report.warnings += ctx.warnings
+    for name, c in ctx.unknown.items():
+        report.unknown[name] = report.unknown.get(name, 0) + c
     return "\n".join(out)
 
 

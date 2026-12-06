@@ -192,11 +192,15 @@ class _Parser:
         s = self.s
         assert s[self.i] == open_
         depth = 0
+        braces = 0          # brace depth inside an optional argument
         j = self.i
         while j < len(s):
             c = s[j]
             if c == "\\":
                 j += 2
+                continue
+            if open_ == "[" and braces and c not in "{}":
+                j += 1
                 continue
             if c == "$" and open_ == "[":
                 # skip inline math inside optional arguments
@@ -206,9 +210,9 @@ class _Parser:
                 j = k + 1
                 continue
             if c == "{" and open_ == "[":
-                depth += 1
+                braces += 1
             elif c == "}" and open_ == "[":
-                depth -= 1
+                braces -= 1
             elif c == open_:
                 depth += 1
             elif c == close:

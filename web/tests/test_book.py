@@ -145,3 +145,11 @@ def test_chapter_index_lists_numbered_sections(tmp_path):
     build_book(src, src, tmp_path / "out", tmp_path / "base.toml")
     index = (tmp_path / "out" / "docs" / "ch00" / "index.md").read_text()
     assert "- [0.1 One](01-one.md)" in index
+
+
+def test_unknown_commands_in_preface_and_bibliography_are_reported(tmp_path):
+    src = make_src(tmp_path)
+    (src / "preface.tex").write_text("\\chapter*{Preface}\nHello \\prefacefoo{x}.\n")
+    (src / "chB.bbl").write_text(BBL_B.replace("{\\em Things}", "{\\em Things} \\bibfoo{y}"))
+    report = build_book(src, src, tmp_path / "out", tmp_path / "base.toml")
+    assert "prefacefoo" in report.unknown and "bibfoo" in report.unknown

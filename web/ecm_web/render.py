@@ -436,11 +436,11 @@ def _split_rows(src: str) -> list[str]:
     while i < len(src):
         if src.startswith("\\begin{", i):
             env += 1
-            i += 7
+            i = src.index("}", i) + 1
             continue
         if src.startswith("\\end{", i):
             env -= 1
-            i += 5
+            i = src.index("}", i) + 1
             continue
         c = src[i]
         if c == "\\":
@@ -580,9 +580,20 @@ def _extract_caption(nodes: list) -> tuple[Optional[list], list]:
     return caption, out
 
 
-def _image_md(path_docs: str, ctx: Context, width: Optional[str]) -> str:
+def _image_md(path_docs: str, ctx: Context, width: Optional[str], alt: str = "") -> str:
     style = f'{{ style="width: {width}" }}' if width else ""
-    return f"![]({ctx.link(path_docs)}){style}"
+    return f"![{alt}]({ctx.link(path_docs)}){style}"
+
+
+def _alt_text(caption: Optional[list]) -> str:
+    """Plain text of a caption, for the image's alternative text."""
+    if not caption:
+        return ""
+    md = render_inline(caption, Context(labels={}, bibcites={}, page="index.md"))
+    md = re.sub(r"\\\((.*?)\\\)", lambda m: re.sub(r"\\[A-Za-z]+|[{}^_\\]", "", m.group(1)), md)
+    md = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", md)
+    md = re.sub(r"&#\d+;|&\w+;|[*`\\\[\]<>]", "", md)
+    return re.sub(r"\s+", " ", md).strip()
 
 
 def _width(opt) -> Optional[str]:
@@ -602,6 +613,7 @@ def _figure(env: Env, ctx: Context) -> str:
     images: list[str] = []
     extra: list = []
     caption, body = _extract_caption(env.body)
+    alt = _alt_text(caption)
 
     def walk(nodes):
         for n in nodes:
@@ -610,13 +622,13 @@ def _figure(env: Env, ctx: Context) -> str:
                 if path is None:
                     ctx.warn(f"missing image {n.args[0]}")
                 else:
-                    images.append(_image_md(path, ctx, _width_raw(n)))
+                    images.append(_image_md(path, ctx, _width_raw(n), alt))
             elif isinstance(n, Raw):
                 path = ctx.tikz(n.src)
                 if path is None:
                     ctx.warn("TikZ picture without SVG")
                 else:
-                    images.append(_image_md(path, ctx, "60%"))
+                    images.append(_image_md(path, ctx, "60%", alt))
             elif isinstance(n, (Env, Group)) and not (isinstance(n, Env) and n.name in BLOCK_ENVS
                                                        and n.name not in ("center", "minipage")):
                 walk(n.body)
